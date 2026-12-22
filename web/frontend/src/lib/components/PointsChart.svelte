@@ -74,7 +74,7 @@
 
 <!-- markup -->
 <div class="w-full bg-card-bg rounded-[6px] overflow-hidden">
-	<svg viewBox="0 0 {W} {H}" class="w-full h-[400px] block" preserveAspectRatio="none">
+	<svg viewBox="0 0 {W} {H}" class="w-full h-auto md:h-[400px] block" preserveAspectRatio="xMidYMid meet">
 		<!-- y-axis grid lines + labels -->
 		{#each chart.yTicks as tick}
 			<line

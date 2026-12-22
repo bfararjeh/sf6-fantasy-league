@@ -72,9 +72,9 @@
 </script>
 
 <!-- markup -->
-<header class="w-full min-h-[60px] p-[10px] flex items-center gap-[10px] shrink-0">
+<header class="w-full min-h-[52px] sm:min-h-[60px] p-2 sm:p-[10px] flex items-center gap-1.5 sm:gap-[10px] shrink-0">
 	<div
-		class="flex-1 rounded-[6px] px-[12px] py-[8px] text-[13px] font-medium leading-snug"
+		class="flex-1 min-w-0 rounded-[6px] px-2.5 py-1.5 sm:px-[12px] sm:py-[8px] text-[11px] sm:text-[13px] font-medium leading-snug line-clamp-2 sm:line-clamp-none"
 		style="background-color: {bannerConfig.bg}; color: {bannerConfig.color};"
 	>
 		{bannerConfig.text}
@@ -86,9 +86,9 @@
 			title="Refresh"
 			disabled={refreshCooldown}
 			onclick={onRefresh}
-			class="btn-b w-[40px] h-[40px] flex items-center justify-center shrink-0"
+			class="btn-b w-[34px] h-[34px] sm:w-[40px] sm:h-[40px] flex items-center justify-center shrink-0"
 		>
-			<img src="/icons/refresh.svg" alt="Refresh" class="w-8 h-8" />
+			<img src="/icons/refresh.svg" alt="Refresh" class="w-6 h-6 sm:w-8 sm:h-8" />
 		</button>
 	{/if}
 
@@ -99,9 +99,9 @@
 			SoundManager.play("button");
 			sessionStore.helpOpen = true;
 		}}
-		class="btn-b w-[40px] h-[40px] flex items-center justify-center shrink-0"
+		class="btn-b w-[34px] h-[34px] sm:w-[40px] sm:h-[40px] flex items-center justify-center shrink-0"
 	>
-		<img src="/icons/help.svg" alt="Help" class="w-8 h-8" />
+		<img src="/icons/help.svg" alt="Help" class="w-6 h-6 sm:w-8 sm:h-8" />
 	</button>
 
 	<button
@@ -111,18 +111,18 @@
 			SoundManager.play("button");
 			sessionStore.settingsOpen = true;
 		}}
-		class="btn-b w-[40px] h-[40px] flex items-center justify-center shrink-0"
+		class="btn-b w-[34px] h-[34px] sm:w-[40px] sm:h-[40px] flex items-center justify-center shrink-0"
 	>
-		<img src="/icons/settings.svg" alt="Settings" class="w-8 h-8" />
+		<img src="/icons/settings.svg" alt="Settings" class="w-6 h-6 sm:w-8 sm:h-8" />
 	</button>
 
 	<button
 		type="button"
 		title="Logout"
 		onclick={onLogout}
-		class="btn-c w-[40px] h-[40px] flex items-center justify-center shrink-0"
+		class="btn-c w-[34px] h-[34px] sm:w-[40px] sm:h-[40px] flex items-center justify-center shrink-0"
 	>
-		<img src="/icons/logout.svg" alt="Logout" class="w-8 h-8" />
+		<img src="/icons/logout.svg" alt="Logout" class="w-6 h-6 sm:w-8 sm:h-8" />
 	</button>
 </header>
 <!-- end of markup -->

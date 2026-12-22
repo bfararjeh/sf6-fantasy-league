@@ -18,8 +18,10 @@
 	let animId = null;
 
 	let frozen = $derived(selected !== null);
-	let cardW = $derived(Math.max(80, Math.floor(containerW / 7)));
-	let wrapping = $derived(players.length > 7);
+	let visibleSlots = $derived(containerW < 480 ? 3 : containerW < 720 ? 5 : 7);
+	let halfSlots = $derived(Math.floor(visibleSlots / 2));
+	let cardW = $derived(Math.max(80, Math.floor(containerW / visibleSlots)));
+	let wrapping = $derived(players.length > visibleSlots);
 
 	// reset when player list changes (e.g. search filter)
 	let prevListRef = null;
@@ -54,7 +56,7 @@
 				return;
 			}
 			let diff = targetIndex - currentIndex;
-			if (n > 7) {
+			if (n > visibleSlots) {
 				if (diff > n / 2) diff -= n;
 				else if (diff < -n / 2) diff += n;
 			}
@@ -63,7 +65,7 @@
 				animId = null;
 			} else {
 				currentIndex += diff * 0.2;
-				if (n > 7) {
+				if (n > visibleSlots) {
 					currentIndex = ((currentIndex % n) + n) % n;
 				}
 				animId = requestAnimationFrame(step);
@@ -79,7 +81,7 @@
 	function snapTo(idx) {
 		const n = players.length;
 		if (n === 0) return;
-		if (n > 7) {
+		if (n > visibleSlots) {
 			targetIndex = ((idx % n) + n) % n;
 		} else {
 			targetIndex = Math.max(0, Math.min(idx, n - 1));
@@ -90,7 +92,7 @@
 	function getPlayerAt(i) {
 		const n = players.length;
 		if (n === 0) return null;
-		if (n <= 7) {
+		if (n <= visibleSlots) {
 			return i < 0 || i >= n ? null : players[i];
 		}
 		return players[((i % n) + n) % n];
@@ -135,7 +137,7 @@
 			return;
 		}
 		const n = players.length;
-		const resolved = n > 7 ? ((rawIdx % n) + n) % n : rawIdx;
+		const resolved = n > visibleSlots ? ((rawIdx % n) + n) % n : rawIdx;
 		snapTo(resolved);
 		setTimeout(() => onSelect(player), 180);
 	}
@@ -144,9 +146,9 @@
 		const baseIdx = Math.round(currentIndex);
 		const frac = currentIndex - baseIdx;
 		const items = [];
-		const baseSize = 115;
+		const baseSize = containerW < 480 ? 96 : 115;
 
-		for (let offset = -3; offset <= 3; offset++) {
+		for (let offset = -halfSlots; offset <= halfSlots; offset++) {
 			const i = baseIdx + offset;
 			const player = getPlayerAt(i);
 			if (!player) continue;
@@ -176,7 +178,7 @@
 <!-- markup -->
 <div
 	bind:this={containerEl}
-	class="relative w-full h-[140px] select-none cursor-pointer overflow-hidden"
+	class="relative w-full h-[140px] select-none cursor-pointer overflow-hidden touch-pan-y"
 	onpointerdown={handlePointerDown}
 	onpointermove={handlePointerMove}
 	onpointerup={handlePointerUp}

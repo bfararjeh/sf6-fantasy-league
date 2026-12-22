@@ -4,21 +4,29 @@
 
 	let { region = "" } = $props();
 
-	let rawSvg = $state("");
+	let rawSvg = $state(cachedWorldSvg);
 
 	$effect(() => {
-		if (typeof fetch === "undefined") return;
-		if (!rawSvg) {
-			fetch("/images/world.svg")
-				.then((r) => r.text())
-				.then((txt) => {
-					rawSvg = txt;
-				})
-				.catch(() => {});
+		if (typeof fetch === "undefined" || rawSvg) return;
+		if (cachedWorldSvg) {
+			rawSvg = cachedWorldSvg;
+			return;
 		}
+		fetch("/images/world.svg")
+			.then((r) => r.text())
+			.then((txt) => {
+				cachedWorldSvg = txt;
+				rawSvg = txt;
+			})
+			.catch(() => {});
 	});
 
 	let renderedSvg = $derived(rawSvg ? highlightWorldSvg(rawSvg, region) : "");
+</script>
+
+<script module>
+// @ts-nocheck
+	let cachedWorldSvg = "";
 </script>
 
 <!-- markup -->

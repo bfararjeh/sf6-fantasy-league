@@ -343,12 +343,12 @@
 
 <!-- markup -->
 <div class="flex-1 flex flex-col min-h-0">
-	<div class="flex-1 flex flex-col min-h-0 px-[50px] pt-[15px] gap-[30px] overflow-y-auto">
+	<div class="flex-1 flex flex-col min-h-0 px-4 sm:px-[50px] pt-[15px] gap-4 sm:gap-[30px] overflow-y-auto">
 		<!-- title row -->
-		<div class="w-full max-w-[1100px] mx-auto grid grid-cols-3 items-start gap-5 shrink-0">
-			<div></div>
-			<h1 class="text-[64px] font-bold text-center leading-none">Trades</h1>
-			<div class="flex justify-end pr-[10px]">
+		<div class="w-full max-w-[1100px] mx-auto flex flex-col md:grid md:grid-cols-3 items-center md:items-start gap-3 md:gap-5 shrink-0">
+			<div class="hidden md:block"></div>
+			<h1 class="text-[36px] sm:text-[48px] md:text-[64px] font-bold text-center leading-none">Trades</h1>
+			<div class="flex justify-center md:justify-end md:pr-[10px]">
 				<button
 					type="button"
 					class="btn-a"
@@ -372,7 +372,7 @@
 				</div>
 			{:else if subView === "history"}
 				<!-- TRADE HISTORY -->
-				<div class="flex-1 overflow-y-auto px-[20px] pb-6 flex flex-col gap-[30px]">
+				<div class="flex-1 overflow-y-auto px-0 sm:px-[20px] pb-6 flex flex-col gap-[30px]">
 					{#if tradeHistory.length === 0}
 						<div class="flex-1 flex items-center justify-center pb-[100px]">
 							<EmptyLogo />
@@ -380,13 +380,13 @@
 					{:else}
 						{#each historyGroups as group}
 							<div class="flex flex-col gap-3">
-								<h2 class="text-[20px] font-bold text-white border-b border-[#333333] pb-1">
+								<h2 class="text-[18px] sm:text-[20px] font-bold text-white border-b border-[#333333] pb-1">
 									{group.header}
 								</h2>
-								<div class="border-2 border-[#444444] rounded-[4px] overflow-hidden">
-									<table class="w-full text-center border-collapse">
+								<div class="border-2 border-[#444444] rounded-[4px] overflow-x-auto">
+									<table class="w-full min-w-[540px] text-center border-collapse">
 										<thead class="bg-card-bg border-b-2 border-[#444444]">
-											<tr class="text-[16px] font-bold text-white">
+											<tr class="text-[14px] sm:text-[16px] font-bold text-white">
 												<th class="py-2 px-3">Initiator</th>
 												<th class="py-2 px-3">Out</th>
 												<th class="py-2 px-3">In</th>
@@ -461,7 +461,7 @@
 				<!-- COUNTDOWN PAGE -->
 				<div class="flex-1 flex flex-col items-center justify-between py-4 gap-8">
 					<div class="flex flex-col items-center gap-2">
-						<div class="text-[32px] font-bold text-white bg-badge-red px-[20px] py-[10px] rounded-[8px]">
+						<div class="text-[22px] sm:text-[32px] font-bold text-white bg-badge-red px-[20px] py-[10px] rounded-[8px] text-center">
 							{countdownText}
 						</div>
 						<p class="text-[12px] text-[#AAAAAA] text-center">
@@ -475,7 +475,7 @@
 						</p>
 					</div>
 
-					<div class="w-[500px] max-w-full flex flex-col gap-[8px] pb-4">
+					<div class="w-full max-w-[500px] flex flex-col gap-[8px] pb-4">
 						{#each windows as w}
 							{@const startMs = new Date(w.start_date).getTime()}
 							{@const endMs = new Date(w.end_date).getTime()}
@@ -506,32 +506,36 @@
 				<div class="flex-1 flex flex-col justify-between pb-4">
 					<div class="grid grid-cols-1 md:grid-cols-[1fr_1px_1fr] items-center gap-6 py-4">
 						<div class="flex flex-col items-center gap-4 text-center p-2">
-							<h2 class="text-[48px] font-bold text-white leading-none">Market Trade</h2>
-							<HoverImage
-								src="/images/u2p.png"
-								alt="Market Trade"
-								size={250}
-								hoverScale={1.08}
-								onclick={goToUtp}
-							/>
-							<p class="text-[16px] text-[#AAAAAA] max-w-[340px]">
+							<h2 class="text-[30px] sm:text-[48px] font-bold text-white leading-none">Market Trade</h2>
+							<div class="w-[180px] sm:w-[250px] flex justify-center">
+								<HoverImage
+									src="/images/u2p.png"
+									alt="Market Trade"
+									size={250}
+									hoverScale={1.08}
+									onclick={goToUtp}
+								/>
+							</div>
+							<p class="text-[14px] sm:text-[16px] text-[#AAAAAA] max-w-[340px]">
 								Trade with any free player in the open player pool.
 							</p>
-							<div class="h-[22px]"></div>
+							<div class="hidden md:block h-[22px]"></div>
 						</div>
 
 						<div class="hidden md:block w-[1px] h-[340px] bg-[#444444]"></div>
 
 						<div class="flex flex-col items-center gap-4 text-center p-2">
-							<h2 class="text-[48px] font-bold text-white leading-none">Manager Trade</h2>
-							<HoverImage
-								src="/images/u2u.png"
-								alt="Manager Trade"
-								size={250}
-								hoverScale={1.08}
-								onclick={goToUtu}
-							/>
-							<p class="text-[16px] text-[#AAAAAA] max-w-[340px]">
+							<h2 class="text-[30px] sm:text-[48px] font-bold text-white leading-none">Manager Trade</h2>
+							<div class="w-[180px] sm:w-[250px] flex justify-center">
+								<HoverImage
+									src="/images/u2u.png"
+									alt="Manager Trade"
+									size={250}
+									hoverScale={1.08}
+									onclick={goToUtu}
+								/>
+							</div>
+							<p class="text-[14px] sm:text-[16px] text-[#AAAAAA] max-w-[340px]">
 								Accept, reject, and create trades for owned players.
 							</p>
 							<div
@@ -646,17 +650,17 @@
 									</div>
 								{:else}
 									{#each incomingRequests as r}
-										<div class="bg-card-dark border border-[#333333] rounded-[8px] p-[10px] flex flex-col gap-[8px]">
-											<div class="flex items-center justify-around gap-[10px]">
-												<div class="flex flex-col items-center gap-1">
+										<div class="bg-card-dark border border-[#333333] rounded-[8px] p-2.5 sm:p-[10px] flex flex-col gap-[8px]">
+											<div class="flex items-center justify-around gap-2 sm:gap-[10px]">
+												<div class="flex flex-col items-center gap-1 w-[110px] sm:w-[140px]">
 													<HoverImage src={getPlayerUrl(r.initiator_player)} alt={r.initiator_player} size={140} />
-													<div class="text-[16px] font-bold text-[#36D136] text-center leading-tight">
+													<div class="text-[14px] sm:text-[16px] font-bold text-[#36D136] text-center leading-tight">
 														You Get<br />{r.initiator_player}
 													</div>
 												</div>
-												<div class="flex flex-col items-center gap-1">
+												<div class="flex flex-col items-center gap-1 w-[110px] sm:w-[140px]">
 													<HoverImage src={getPlayerUrl(r.receiver_player)} alt={r.receiver_player} size={140} />
-													<div class="text-[16px] font-bold text-[#FF4545] text-center leading-tight">
+													<div class="text-[14px] sm:text-[16px] font-bold text-[#FF4545] text-center leading-tight">
 														You Give<br />{r.receiver_player}
 													</div>
 												</div>
@@ -709,17 +713,17 @@
 									</div>
 								{:else}
 									{#each outgoingRequests as r}
-										<div class="bg-card-dark border border-[#333333] rounded-[8px] p-[10px] flex flex-col gap-[8px]">
-											<div class="flex items-center justify-around gap-[10px]">
-												<div class="flex flex-col items-center gap-1">
+										<div class="bg-card-dark border border-[#333333] rounded-[8px] p-2.5 sm:p-[10px] flex flex-col gap-[8px]">
+											<div class="flex items-center justify-around gap-2 sm:gap-[10px]">
+												<div class="flex flex-col items-center gap-1 w-[110px] sm:w-[140px]">
 													<HoverImage src={getPlayerUrl(r.initiator_player)} alt={r.initiator_player} size={140} />
-													<div class="text-[16px] font-bold text-[#FF4545] text-center leading-tight">
+													<div class="text-[14px] sm:text-[16px] font-bold text-[#FF4545] text-center leading-tight">
 														You Give<br />{r.initiator_player}
 													</div>
 												</div>
-												<div class="flex flex-col items-center gap-1">
+												<div class="flex flex-col items-center gap-1 w-[110px] sm:w-[140px]">
 													<HoverImage src={getPlayerUrl(r.receiver_player)} alt={r.receiver_player} size={140} />
-													<div class="text-[16px] font-bold text-[#36D136] text-center leading-tight">
+													<div class="text-[14px] sm:text-[16px] font-bold text-[#36D136] text-center leading-tight">
 														You Get<br />{r.receiver_player}
 													</div>
 												</div>

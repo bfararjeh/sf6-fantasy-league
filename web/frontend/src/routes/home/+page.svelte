@@ -61,9 +61,9 @@
 		<EmptyLogo />
 	</div>
 {:else}
-	<div class="flex-1 flex flex-col justify-between overflow-y-auto px-[25px] py-[25px]">
+	<div class="flex-1 flex flex-col justify-between overflow-y-auto px-4 sm:px-[25px] py-4 sm:py-[25px]">
 		<!-- top row -->
-		<div class="flex flex-col md:flex-row items-center gap-8">
+		<div class="flex flex-col md:flex-row items-center gap-6 md:gap-8">
 			<div class="flex flex-col items-center gap-3 shrink-0">
 				<img
 					src={getAvatarUrl(sessionStore.userId, sessionStore.avatarVersion)}
@@ -71,7 +71,7 @@
 					onerror={(e) => {
 						e.currentTarget.src = "/images/uni_placeholder.png";
 					}}
-					class="w-[250px] h-[250px] object-cover border-[5px] border-white rounded-[5px]"
+					class="w-[170px] h-[170px] sm:w-[250px] sm:h-[250px] object-cover border-[5px] border-white rounded-[5px]"
 				/>
 
 				<input
@@ -95,23 +95,23 @@
 				</button>
 			</div>
 
-			<div class="flex-1 flex flex-col items-center justify-center gap-5 min-w-0">
+			<div class="flex-1 flex flex-col items-center justify-center gap-4 sm:gap-5 min-w-0 w-full">
 				<h1
-					class="font-bold text-center leading-tight break-words max-w-full"
-					style="font-size: {welcomeFontSize}px;"
+					class="font-bold text-center leading-tight break-words max-w-full text-[28px] sm:text-[44px] md:text-[56px]"
+					style="font-size: clamp(26px, 5vw, {welcomeFontSize}px);"
 				>
 					Welcome back, {sessionStore.user || ""}.
 				</h1>
-				<p class="text-[14px] text-center select-text text-white/90">
+				<p class="text-[12px] sm:text-[14px] text-center select-text text-white/90 break-all">
 					User ID: {sessionStore.userId}
 				</p>
 			</div>
 		</div>
 
 		<!-- home yap -->
-		<div class="flex-1 flex flex-col items-center justify-center px-[50px] py-6 gap-4 max-w-[1050px] mx-auto">
+		<div class="flex-1 flex flex-col items-center justify-center px-2 sm:px-[50px] py-6 gap-4 max-w-[1050px] mx-auto">
 			{#each HOME_YAP as paragraph}
-				<p class="text-[16px] text-center leading-relaxed select-text">
+				<p class="text-[14px] sm:text-[16px] text-center leading-relaxed select-text">
 					{paragraph}
 				</p>
 			{/each}

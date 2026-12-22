@@ -113,12 +113,12 @@
 		SoundManager.play("button");
 
 		slideTransition = true;
-		slideOffset = delta > 0 ? -700 : 700;
+		slideOffset = delta > 0 ? -100 : 100;
 
 		setTimeout(() => {
 			currentEventIdx = targetIdx;
 			slideTransition = false;
-			slideOffset = delta > 0 ? 700 : -700;
+			slideOffset = delta > 0 ? 100 : -100;
 
 			requestAnimationFrame(() => {
 				requestAnimationFrame(() => {
@@ -232,14 +232,14 @@
 
 <!-- markup -->
 {#if !detailEvent}
-	<div class="flex-1 flex flex-col items-center justify-between px-[50px] py-[15px] overflow-y-auto">
+	<div class="flex-1 flex flex-col items-center justify-between px-4 sm:px-[50px] py-[15px] gap-4 overflow-y-auto">
 		<!-- top header -->
-		<div class="w-full max-w-[1100px] grid grid-cols-3 items-start gap-5">
-			<div></div>
-			<h1 class="text-[64px] font-bold text-center leading-none whitespace-nowrap">
+		<div class="w-full max-w-[1100px] flex flex-col md:grid md:grid-cols-3 items-center md:items-start gap-3 md:gap-5">
+			<div class="hidden md:block"></div>
+			<h1 class="text-[32px] sm:text-[48px] md:text-[64px] font-bold text-center leading-none whitespace-nowrap">
 				CPT Season XIII
 			</h1>
-			<div class="flex justify-end pr-[10px]">
+			<div class="flex justify-center md:justify-end md:pr-[10px]">
 				<button
 					type="button"
 					class="btn-a"
@@ -260,20 +260,20 @@
 					e.preventDefault();
 					handleSearch();
 				}}
-				class="flex items-center justify-center gap-2 py-1"
+				class="w-full max-w-[420px] flex items-center justify-center gap-2 py-1"
 			>
 				<input
 					type="text"
 					placeholder="Search events..."
 					bind:value={searchQuery}
-					class="w-[300px] h-[34px] bg-card-bg text-white border-2 border-[#2A3380] focus:border-[#4200FF] rounded-[8px] px-[10px] text-[13px] outline-none placeholder-[#AAAAAA]"
+					class="flex-1 min-w-0 max-w-[300px] h-[34px] bg-card-bg text-white border-2 border-[#2A3380] focus:border-[#4200FF] rounded-[8px] px-[10px] text-[13px] outline-none placeholder-[#AAAAAA]"
 				/>
-				<button type="submit" class="btn-a w-[100px] h-[34px] py-0 flex items-center justify-center">
+				<button type="submit" class="btn-a w-[72px] sm:w-[100px] h-[34px] py-0 flex items-center justify-center shrink-0">
 					Go
 				</button>
 			</form>
 
-			<div class="h-[36px] flex items-center justify-center gap-2">
+			<div class="min-h-[36px] flex flex-wrap items-center justify-center gap-2">
 				{#if searchChips !== null}
 					{#if searchChips.length === 0}
 						<span class="text-[12px] text-[#888888]">No match found.</span>
@@ -304,35 +304,35 @@
 		</div>
 
 		<!-- carousel -->
-		<div class="flex items-center justify-center gap-[12px]">
+		<div class="w-full max-w-[974px] flex items-center justify-center gap-1 sm:gap-[12px]">
 			<button
 				type="button"
-				class="w-[125px] h-[320px] flex items-center justify-center bg-transparent cursor-pointer"
+				class="w-[36px] sm:w-[64px] md:w-[125px] h-auto py-4 md:h-[320px] flex items-center justify-center bg-transparent cursor-pointer shrink-0"
 				onclick={() => changeEvent(-1)}
 				aria-label="Previous event"
 			>
-				<img src="/icons/arrow_left.svg" alt="Previous" class="w-8 h-8" />
+				<img src="/icons/arrow_left.svg" alt="Previous" class="w-6 h-6 sm:w-8 sm:h-8" />
 			</button>
 
-			<div class="w-[700px] h-[320px] overflow-hidden relative">
+			<div class="flex-1 min-w-0 max-w-[700px] md:w-[700px] md:flex-none h-auto md:h-[320px] overflow-hidden relative">
 				{#if currentEvent}
 					<button
 						type="button"
 						onclick={() => openEventDetail(currentEvent)}
-						class="w-[700px] h-[320px] bg-card-bg border-2 border-white rounded-[12px] pl-[40px] pr-[30px] py-[30px] flex items-center gap-[30px] text-left cursor-pointer"
-						style="transform: translateX({slideOffset}px); transition: {slideTransition ? 'transform 150ms cubic-bezier(0.33, 1, 0.68, 1)' : 'none'};"
+						class="w-full h-auto md:h-[320px] bg-card-bg border-2 border-white rounded-[12px] p-4 sm:pl-[40px] sm:pr-[30px] sm:py-[30px] flex flex-col-reverse sm:flex-row items-center gap-4 sm:gap-[30px] text-center sm:text-left cursor-pointer"
+						style="transform: translateX({slideOffset}%); transition: {slideTransition ? 'transform 150ms cubic-bezier(0.33, 1, 0.68, 1)' : 'none'};"
 					>
-						<div class="flex-1 flex flex-col justify-center gap-[12px] h-full min-w-0">
-							<h2 class="text-[26px] font-bold text-white leading-tight break-words">
+						<div class="flex-1 flex flex-col justify-center gap-2 sm:gap-[12px] h-full min-w-0">
+							<h2 class="text-[20px] sm:text-[26px] font-bold text-white leading-tight break-words">
 								{currentEvent.name || "N/A"}
 							</h2>
-							<p class="text-[18px] text-[#AAAAAA]">
+							<p class="text-[15px] sm:text-[18px] text-[#AAAAAA]">
 								{formatUtcTimestamp(currentEvent.start_weekend, "date")}
 							</p>
-							<p class="text-[16px] text-[#666666]">
+							<p class="text-[14px] sm:text-[16px] text-[#666666]">
 								{currentEvent.tier > 0 ? `Tier ${currentEvent.tier}` : "Non-standard Tier"}
 							</p>
-							<div class="flex-1"></div>
+							<div class="hidden sm:block flex-1"></div>
 							<span class="text-[13px] text-white">Click to view details →</span>
 						</div>
 
@@ -342,7 +342,7 @@
 							onerror={(e) => {
 								e.currentTarget.src = "/images/event_placeholder.png";
 							}}
-							class="w-[260px] h-[260px] object-contain shrink-0"
+							class="w-[150px] h-[150px] sm:w-[220px] sm:h-[220px] md:w-[260px] md:h-[260px] object-contain shrink-0"
 						/>
 					</button>
 				{/if}
@@ -350,83 +350,85 @@
 
 			<button
 				type="button"
-				class="w-[125px] h-[320px] flex items-center justify-center bg-transparent cursor-pointer"
+				class="w-[36px] sm:w-[64px] md:w-[125px] h-auto py-4 md:h-[320px] flex items-center justify-center bg-transparent cursor-pointer shrink-0"
 				onclick={() => changeEvent(1)}
 				aria-label="Next event"
 			>
-				<img src="/icons/arrow_right.svg" alt="Next" class="w-8 h-8" />
+				<img src="/icons/arrow_right.svg" alt="Next" class="w-6 h-6 sm:w-8 sm:h-8" />
 			</button>
 		</div>
 
 		<!-- status pill -->
 		<div
-			class="w-[200px] text-center text-[18px] font-bold text-white px-[10px] py-[6px] rounded-[8px]"
+			class="w-[200px] text-center text-[16px] sm:text-[18px] font-bold text-white px-[10px] py-[6px] rounded-[8px]"
 			style="background-color: {statusBadge.color};"
 		>
 			{statusBadge.text}
 		</div>
 
 		<!-- 13-month timeline -->
-		<div class="flex flex-col items-center gap-1 pb-2">
-			<div class="flex items-center justify-center">
-				{#each timelineDots as dot, i}
-					<button
-						type="button"
-						disabled={dot.eventIdx === null}
-						onclick={() => jumpToEvent(dot.eventIdx)}
-						class="w-[40px] flex items-center justify-center bg-transparent border-0 {dot.eventIdx !== null ? 'cursor-pointer' : 'cursor-default'}"
-						aria-label={dot.label}
-					>
-						<span
-							class="w-[12px] h-[12px] rounded-full block"
-							style="background-color: {dot.color};"
-						></span>
-					</button>
-					{#if i < timelineDots.length - 1}
-						<div class="w-[40px] h-[2px] bg-[#333]"></div>
-					{/if}
-				{/each}
-			</div>
+		<div class="w-full overflow-x-auto pb-2">
+			<div class="w-max mx-auto flex flex-col items-center gap-1">
+				<div class="flex items-center justify-center">
+					{#each timelineDots as dot, i}
+						<button
+							type="button"
+							disabled={dot.eventIdx === null}
+							onclick={() => jumpToEvent(dot.eventIdx)}
+							class="w-[40px] flex items-center justify-center bg-transparent border-0 {dot.eventIdx !== null ? 'cursor-pointer' : 'cursor-default'}"
+							aria-label={dot.label}
+						>
+							<span
+								class="w-[12px] h-[12px] rounded-full block"
+								style="background-color: {dot.color};"
+							></span>
+						</button>
+						{#if i < timelineDots.length - 1}
+							<div class="w-[40px] h-[2px] bg-[#333]"></div>
+						{/if}
+					{/each}
+				</div>
 
-			<div class="flex items-center justify-center">
-				{#each timelineDots as dot, i}
-					<button
-						type="button"
-						disabled={dot.eventIdx === null}
-						onclick={() => jumpToEvent(dot.eventIdx)}
-						class="w-[40px] text-center text-[12px] font-bold text-[#AAAAAA] bg-transparent border-0 {dot.eventIdx !== null ? 'cursor-pointer hover:text-white' : 'cursor-default'}"
-					>
-						{dot.label}
-					</button>
-					{#if i < timelineDots.length - 1}
-						<div class="w-[40px]"></div>
-					{/if}
-				{/each}
+				<div class="flex items-center justify-center">
+					{#each timelineDots as dot, i}
+						<button
+							type="button"
+							disabled={dot.eventIdx === null}
+							onclick={() => jumpToEvent(dot.eventIdx)}
+							class="w-[40px] text-center text-[12px] font-bold text-[#AAAAAA] bg-transparent border-0 {dot.eventIdx !== null ? 'cursor-pointer hover:text-white' : 'cursor-default'}"
+						>
+							{dot.label}
+						</button>
+						{#if i < timelineDots.length - 1}
+							<div class="w-[40px]"></div>
+						{/if}
+					{/each}
+				</div>
 			</div>
 		</div>
 	</div>
 {:else}
 	<!-- event detail view -->
-	<div class="flex-1 flex flex-col md:flex-row min-h-0 p-4 gap-5">
+	<div class="flex-1 flex flex-col md:flex-row min-h-0 overflow-y-auto md:overflow-hidden p-4 gap-5">
 		<!-- left side -->
-		<div class="w-full md:w-[320px] flex flex-col items-center justify-between py-2 shrink-0">
-			<div></div>
-			<div class="flex flex-col items-center gap-3 text-center">
+		<div class="w-full md:w-[320px] flex flex-col items-center justify-between py-2 gap-4 shrink-0">
+			<div class="hidden md:block"></div>
+			<div class="flex flex-col items-center gap-2 sm:gap-3 text-center">
 				<img
 					src={detailEvent.image_url}
 					alt={detailEvent.name}
 					onerror={(e) => {
 						e.currentTarget.src = "/images/event_placeholder.png";
 					}}
-					class="w-[300px] h-[300px] object-contain"
+					class="w-[180px] h-[180px] md:w-[300px] md:h-[300px] object-contain"
 				/>
-				<h2 class="text-[28px] font-bold leading-tight max-w-[280px] break-words">
+				<h2 class="text-[22px] md:text-[28px] font-bold leading-tight max-w-[280px] break-words">
 					{detailEvent.name || "N/A"}
 				</h2>
-				<p class="text-[20px] font-bold">
+				<p class="text-[16px] md:text-[20px] font-bold">
 					{formatUtcTimestamp(detailEvent.start_weekend, "date")}
 				</p>
-				<p class="text-[20px] font-bold">
+				<p class="text-[16px] md:text-[20px] font-bold">
 					{detailEvent.tier > 0 ? `Tier ${detailEvent.tier}` : "Non-standard Tier"}
 				</p>
 			</div>
@@ -444,7 +446,7 @@
 		</div>
 
 		<!-- right side -->
-		<div class="flex-1 flex flex-col min-h-0 gap-3">
+		<div class="flex-1 flex flex-col min-h-[420px] md:min-h-0 gap-3">
 			<div class="grid grid-cols-3 gap-2">
 				<button
 					type="button"

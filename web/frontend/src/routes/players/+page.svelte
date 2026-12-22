@@ -85,41 +85,45 @@
 
 <!-- markup -->
 {#if !selectedPlayer}
-	<div class="flex-1 overflow-y-auto px-[50px] py-[15px]">
-		<div class="max-w-[1100px] mx-auto flex flex-col items-center gap-[50px]">
+	<div class="flex-1 overflow-y-auto px-4 sm:px-[50px] py-[15px]">
+		<div class="max-w-[1100px] mx-auto flex flex-col items-center gap-6 sm:gap-[50px]">
 			<!-- header + controls -->
 			<div class="w-full flex flex-col items-center gap-[15px]">
-				<div class="w-full grid grid-cols-3 items-start gap-5">
-					<div class="flex justify-start">
-						<button
-							type="button"
-							class="btn-a"
-							onclick={() => {
-								SoundManager.play("loaded");
-								goto("/globals");
-							}}
-						>
-							Global Stats
-						</button>
-					</div>
+				<div class="w-full flex flex-col md:grid md:grid-cols-3 items-center md:items-start gap-3 md:gap-5">
+					<h1 class="order-first md:order-2 text-[36px] sm:text-[48px] md:text-[64px] font-bold text-center leading-none">
+						Player Pool
+					</h1>
 
-					<h1 class="text-[64px] font-bold text-center leading-none">Player Pool</h1>
+					<div class="flex w-full justify-between md:contents">
+						<div class="flex justify-start md:order-1">
+							<button
+								type="button"
+								class="btn-a"
+								onclick={() => {
+									SoundManager.play("loaded");
+									goto("/globals");
+								}}
+							>
+								Global Stats
+							</button>
+						</div>
 
-					<div class="flex justify-end">
-						<button
-							type="button"
-							class="btn-a"
-							onclick={() => {
-								SoundManager.play("loaded");
-								goto("/leaderboards");
-							}}
-						>
-							Leaderboards
-						</button>
+						<div class="flex justify-end md:order-3">
+							<button
+								type="button"
+								class="btn-a"
+								onclick={() => {
+									SoundManager.play("loaded");
+									goto("/leaderboards");
+								}}
+							>
+								Leaderboards
+							</button>
+						</div>
 					</div>
 				</div>
 
-				<div class="flex items-center justify-center gap-[10px]">
+				<div class="w-full flex flex-wrap items-center justify-center gap-[10px]">
 					<button type="button" class="btn-a w-[110px]" onclick={cycleSort}>
 						{SORT_LABELS[currentSort]}
 					</button>
@@ -127,17 +131,17 @@
 						type="text"
 						placeholder="Search players..."
 						bind:value={searchQuery}
-						class="sf-input w-[250px] h-[34px]"
+						class="sf-input w-full max-w-[250px] h-[34px]"
 					/>
 				</div>
 			</div>
 
 			<!-- 5-column player grid -->
-			<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-[18px] gap-y-[24px] justify-items-center pb-8">
+			<div class="w-full grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-x-[18px] sm:gap-y-[24px] justify-items-center pb-8">
 				{#each visiblePlayers as player (player.name)}
 					<button
 						type="button"
-						class="flex flex-col items-center gap-[10px] bg-transparent border-0 cursor-pointer p-0 text-white"
+						class="w-full flex flex-col items-center gap-[10px] bg-transparent border-0 cursor-pointer p-0 text-white"
 						onclick={() => openPlayerDetail(player)}
 					>
 						<HoverImage
@@ -148,8 +152,8 @@
 							borderWidth={3}
 						/>
 						<div class="text-center leading-tight">
-							<div class="text-[20px] font-bold">{player.name}</div>
-							<div class="inline-flex items-center gap-1.5 text-[14px] text-[#BBBBBB]">
+							<div class="text-[15px] sm:text-[20px] font-bold">{player.name}</div>
+							<div class="inline-flex items-center gap-1.5 text-[12px] sm:text-[14px] text-[#BBBBBB]">
 								<span>{player.region}</span>
 								<img
 									src={getFlagUrl(player.region)}
@@ -169,10 +173,10 @@
 {:else}
 	<!-- detail page -->
 	<div class="flex-1 flex flex-col min-h-0">
-		<div class="flex-1 overflow-y-auto px-[50px] py-[15px]">
-			<div class="max-w-[1000px] mx-auto px-4 md:px-[60px] py-[10px] flex flex-col gap-[25px]">
+		<div class="flex-1 overflow-y-auto px-4 sm:px-[50px] py-[15px]">
+			<div class="max-w-[1000px] mx-auto px-0 sm:px-[60px] py-[10px] flex flex-col gap-[25px]">
 				<div class="flex flex-col items-center gap-2">
-					<h1 class="text-[64px] font-bold text-center leading-none">Player Pool</h1>
+					<h1 class="text-[36px] sm:text-[64px] font-bold text-center leading-none">Player Pool</h1>
 					<p class="text-[14px] text-[#666666] text-center">
 						Point breakdown and event history for {selectedPlayer.name}.
 					</p>

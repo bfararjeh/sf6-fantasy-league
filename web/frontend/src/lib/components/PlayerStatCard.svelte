@@ -67,25 +67,25 @@
 	</div>
 
 	<!-- stats row -->
-	<div class="bg-card-bg rounded-[6px] px-[15px] py-[12px] grid grid-cols-5 divide-x divide-white/10">
+	<div class="bg-card-bg rounded-[6px] px-3 sm:px-[15px] py-[12px] grid grid-cols-2 sm:grid-cols-5 gap-y-3 sm:gap-y-0 sm:divide-x divide-white/10">
 		<div class="flex flex-col items-center justify-center gap-0.5 px-2">
-			<span class="text-[14px] text-[#AAAAAA] text-center">Events Played</span>
+			<span class="text-[13px] sm:text-[14px] text-[#AAAAAA] text-center">Events Played</span>
 			<span class="text-[18px] font-bold text-white">{timeline.length}</span>
 		</div>
 		<div class="flex flex-col items-center justify-center gap-0.5 px-2">
-			<span class="text-[14px] text-[#AAAAAA] text-center">Total Points</span>
+			<span class="text-[13px] sm:text-[14px] text-[#AAAAAA] text-center">Total Points</span>
 			<span class="text-[18px] font-bold text-white">{points}</span>
 		</div>
 		<div class="flex flex-col items-center justify-center gap-0.5 px-2">
-			<span class="text-[14px] text-[#AAAAAA] text-center">AVG. Pts/Event</span>
+			<span class="text-[13px] sm:text-[14px] text-[#AAAAAA] text-center">AVG. Pts/Event</span>
 			<span class="text-[18px] font-bold text-white">{avgGained}</span>
 		</div>
 		<div class="flex flex-col items-center justify-center gap-0.5 px-2">
-			<span class="text-[14px] text-[#AAAAAA] text-center">Best Event</span>
+			<span class="text-[13px] sm:text-[14px] text-[#AAAAAA] text-center">Best Event</span>
 			<span class="text-[18px] font-bold text-white">+{bestGained}</span>
 		</div>
-		<div class="flex flex-col items-center justify-center gap-0.5 px-2">
-			<span class="text-[14px] text-[#AAAAAA] text-center">Worst Event</span>
+		<div class="flex flex-col items-center justify-center gap-0.5 px-2 col-span-2 sm:col-span-1">
+			<span class="text-[13px] sm:text-[14px] text-[#AAAAAA] text-center">Worst Event</span>
 			<span class="text-[18px] font-bold text-white">+{worstGained}</span>
 		</div>
 	</div>
@@ -100,12 +100,12 @@
 
 		{#if showEventList}
 			<div class="border-t border-white/15 my-2"></div>
-			<div class="px-6 flex flex-col gap-1.5">
+			<div class="px-2 sm:px-6 flex flex-col gap-1.5">
 				{#each timeline as entry}
-					<div class="grid grid-cols-[1fr_auto_auto] items-center gap-5">
-						<span class="text-[20px] font-bold">{entry.event_name}</span>
-						<span class="text-[20px] text-right">#{entry.rank}</span>
-						<span class="text-[16px] text-[#888888] text-right">
+					<div class="grid grid-cols-[1fr_auto_auto] items-center gap-3 sm:gap-5">
+						<span class="text-[15px] sm:text-[20px] font-bold truncate">{entry.event_name}</span>
+						<span class="text-[15px] sm:text-[20px] text-right">#{entry.rank}</span>
+						<span class="text-[13px] sm:text-[16px] text-[#888888] text-right">
 							{formatUtcTimestamp(entry.event_date, "date")}
 						</span>
 					</div>

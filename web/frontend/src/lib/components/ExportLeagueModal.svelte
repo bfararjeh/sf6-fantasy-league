@@ -151,12 +151,12 @@
 			}
 		}}
 	>
-		<div class="bg-[#0A0F2E] border border-[#2A2F5A] rounded-[8px] w-[980px] max-w-[95vw] max-h-[90vh] overflow-y-auto px-[20px] py-[16px] flex flex-col gap-3">
-			<div class="flex items-center justify-between">
+		<div class="bg-[#0A0F2E] border border-[#2A2F5A] rounded-[8px] w-[980px] max-w-[95vw] max-h-[90vh] overflow-y-auto px-3 sm:px-[20px] py-[16px] flex flex-col gap-3">
+			<div class="flex flex-wrap items-center justify-between gap-2">
 				<button type="button" class="btn-f px-4" disabled={saving} onclick={downloadPng}>
 					{saving ? "Exporting..." : "Save PNG"}
 				</button>
-				<h2 class="text-[48px] font-bold text-white text-center">{leagueName}</h2>
+				<h2 class="text-[24px] sm:text-[48px] font-bold text-white text-center">{leagueName}</h2>
 				<button
 					type="button"
 					class="btn-e w-[90px]"
@@ -169,7 +169,8 @@
 				</button>
 			</div>
 
-			<div class="flex flex-col gap-[14px]">
+			<div class="overflow-x-auto">
+				<div class="flex flex-col gap-[14px] min-w-[820px]">
 				{#each rankedTeams as team}
 					{@const rankColor = RANK_STYLES[team.rank] || "#FFFFFF"}
 					<div class="bg-card-bg border border-[#2A2F5A] rounded-[8px] h-[160px] px-[12px] py-[8px] flex items-center gap-[12px]">
@@ -214,6 +215,7 @@
 						</div>
 					</div>
 				{/each}
+				</div>
 			</div>
 		</div>
 	</div>

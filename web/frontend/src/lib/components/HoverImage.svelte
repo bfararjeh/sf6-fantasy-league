@@ -20,7 +20,7 @@
 <!-- markup -->
 <div
 	class="relative inline-flex items-center justify-center shrink-0 select-none"
-	style="width:{size}px; height:{size}px;"
+	style="width: min({size}px, 100%); max-width: {size}px; aspect-ratio: 1 / 1;"
 	role={onclick ? "button" : undefined}
 	tabindex={onclick ? 0 : undefined}
 	onclick={onclick}
@@ -42,6 +42,8 @@
 		<img
 			src={currentSrc}
 			{alt}
+			loading="lazy"
+			decoding="async"
 			onerror={(e) => {
 				if (e.currentTarget.src !== window.location.origin + fallback) {
 					e.currentTarget.src = fallback;

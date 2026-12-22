@@ -46,73 +46,77 @@
 </script>
 
 <!-- markup -->
-<div class="flex-1 overflow-y-auto px-[50px] py-[15px]">
+<div class="flex-1 overflow-y-auto px-4 sm:px-[50px] py-[15px]">
 	<div class="max-w-[1100px] mx-auto flex flex-col items-center pb-8">
 		<!-- header -->
-		<div class="w-full grid grid-cols-3 items-start gap-5">
-			<div class="flex justify-start">
-				<button
-					type="button"
-					class="btn-a"
-					onclick={() => {
-						SoundManager.play("loaded");
-						goto("/leaderboards");
-					}}
-				>
-					Leaderboards
-				</button>
-			</div>
+		<div class="w-full flex flex-col md:grid md:grid-cols-3 items-center md:items-start gap-3 md:gap-5">
+			<h1 class="order-first md:order-2 text-[36px] sm:text-[48px] md:text-[64px] font-bold text-center leading-none">
+				Global Stats
+			</h1>
 
-			<h1 class="text-[64px] font-bold text-center leading-none">Global Stats</h1>
+			<div class="flex w-full justify-between md:contents">
+				<div class="flex justify-start md:order-1">
+					<button
+						type="button"
+						class="btn-a"
+						onclick={() => {
+							SoundManager.play("loaded");
+							goto("/leaderboards");
+						}}
+					>
+						Leaderboards
+					</button>
+				</div>
 
-			<div class="flex justify-end">
-				<button
-					type="button"
-					class="btn-a"
-					onclick={() => {
-						SoundManager.play("loaded");
-						goto("/players");
-					}}
-				>
-					Player Pool
-				</button>
+				<div class="flex justify-end md:order-3">
+					<button
+						type="button"
+						class="btn-a"
+						onclick={() => {
+							SoundManager.play("loaded");
+							goto("/players");
+						}}
+					>
+						Player Pool
+					</button>
+				</div>
 			</div>
 		</div>
 
-		<p class="text-[#666666] italic text-center mt-2 mb-6">
+		<p class="text-[#666666] italic text-center text-[13px] sm:text-[16px] mt-2 mb-6">
 			Global stats are updated every 24 hours.
 		</p>
 
 		{#if stats}
 			<div class="w-full flex flex-col items-center gap-[30px]">
 				{#if bestTeam && Object.keys(bestTeam).length > 0}
-					<div class="flex flex-col items-center gap-[10px]">
-						<h2 class="text-[32px] font-bold text-center">Global Best Team:</h2>
-						<div class="border-2 border-[#555555] rounded-[4px] p-4 flex flex-col sm:flex-row items-center gap-[15px]">
+					<div class="w-full flex flex-col items-center gap-[10px]">
+						<h2 class="text-[24px] sm:text-[32px] font-bold text-center">Global Best Team:</h2>
+						<div class="w-full max-w-[560px] border-2 border-[#555555] rounded-[4px] p-4 flex flex-col sm:flex-row items-center gap-[15px]">
 							<img
 								src={getAvatarUrl(bestTeam.user_id, sessionStore.avatarVersion)}
 								alt={bestTeam.username}
 								onerror={(e) => {
 									e.currentTarget.src = "/images/uni_placeholder.png";
 								}}
-								class="w-[200px] h-[200px] object-cover border-[3px] border-white rounded-[5px]"
+								class="w-[150px] h-[150px] sm:w-[200px] sm:h-[200px] object-cover border-[3px] border-white rounded-[5px] shrink-0"
 							/>
-							<div class="w-[300px] flex flex-col items-center justify-center gap-1.5 text-center">
+							<div class="w-full sm:w-[300px] flex flex-col items-center justify-center gap-1.5 text-center">
 								<div
-									class="text-[46px] font-bold text-[#FFD700] leading-tight"
+									class="text-[30px] sm:text-[46px] font-bold text-[#FFD700] leading-tight break-words max-w-full"
 									style="filter: drop-shadow(0 0 12px #FFD700);"
 								>
 									#1 {bestTeam.username}
 								</div>
-								<div class="text-[28px] font-bold">{bestTeam.teamname}</div>
-								<div class="text-[24px] font-bold mt-2">{bestTeam.total_points}pts</div>
+								<div class="text-[20px] sm:text-[28px] font-bold break-words max-w-full">{bestTeam.teamname}</div>
+								<div class="text-[18px] sm:text-[24px] font-bold mt-1 sm:mt-2">{bestTeam.total_points}pts</div>
 							</div>
 						</div>
 					</div>
 				{/if}
 
 				<!-- main stats grid -->
-				<div class="grid grid-cols-2 gap-x-[20px] gap-y-[6px] text-[16px]">
+				<div class="grid grid-cols-2 gap-x-3 sm:gap-x-[20px] gap-y-[6px] text-[14px] sm:text-[16px]">
 					<span class="font-bold text-right">Total Number of Managers:</span>
 					<span class="text-left">{stats.managers_count ?? 0}</span>
 

@@ -20,7 +20,7 @@
 			}
 		}}
 	>
-		<div class="bg-primary-bg border border-[#353f8f] rounded-[8px] w-[800px] max-w-[92vw] min-h-[600px] px-[30px] py-[20px] shadow-2xl flex flex-col justify-between gap-5">
+		<div class="bg-primary-bg border border-[#353f8f] rounded-[8px] w-[800px] max-w-[92vw] min-h-0 sm:min-h-[600px] max-h-[90dvh] overflow-y-auto px-4 sm:px-[30px] py-[20px] shadow-2xl flex flex-col justify-between gap-5">
 			<div class="flex items-center justify-between">
 				<span class="w-8"></span>
 				<h2 class="text-[28px] font-bold text-white text-center">Credits</h2>
@@ -36,7 +36,7 @@
 				</button>
 			</div>
 
-			<div class="flex items-center justify-center gap-10">
+			<div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-10">
 				<button
 					type="button"
 					class="flex flex-col items-center gap-1.5 cursor-pointer bg-transparent"
@@ -45,17 +45,17 @@
 						SoundManager.play("button");
 					}}
 				>
-					<div class="p-5">
+					<div class="p-3 sm:p-5">
 						<img
 							src="/images/fararjeh.png"
 							alt="Fararjeh"
-							class="w-[180px] h-[180px] object-contain transition-all"
+							class="w-[130px] h-[130px] sm:w-[180px] sm:h-[180px] object-contain transition-all"
 							style={selected === "fararjeh"
 								? "filter: drop-shadow(0 0 18px rgba(123, 156, 255, 0.86));"
 								: ""}
 						/>
 					</div>
-					<span class="text-[18px] text-[#aaa]">Fararjeh - Developer</span>
+					<span class="text-[16px] sm:text-[18px] text-[#aaa]">Fararjeh - Developer</span>
 				</button>
 
 				<button
@@ -66,17 +66,17 @@
 						SoundManager.play("button");
 					}}
 				>
-					<div class="p-5">
+					<div class="p-3 sm:p-5">
 						<img
 							src="/images/nabil.png"
 							alt="Nabil"
-							class="w-[180px] h-[180px] object-contain transition-all"
+							class="w-[130px] h-[130px] sm:w-[180px] sm:h-[180px] object-contain transition-all"
 							style={selected === "nabil"
 								? "filter: drop-shadow(0 0 18px rgba(123, 156, 255, 0.86));"
 								: ""}
 						/>
 					</div>
-					<span class="text-[18px] text-[#aaa]">Nabil - Chief Creative Officer</span>
+					<span class="text-[16px] sm:text-[18px] text-[#aaa]">Nabil - Chief Creative Officer</span>
 				</button>
 			</div>
 

@@ -51,16 +51,16 @@
 </script>
 
 <!-- markup -->
-<div class="flex flex-col flex-1 min-h-0 justify-between py-4 px-4">
+<div class="flex flex-col flex-1 min-h-0 justify-between py-4 px-4 overflow-y-auto">
 	<div class="flex-1 flex items-center justify-center">
 		<form
 			onsubmit={attemptLogin}
-			class="w-[350px] flex flex-col gap-[15px] items-center"
+			class="w-full max-w-[350px] flex flex-col gap-[15px] items-center"
 		>
 			<img
 				src="/images/logo.png"
 				alt="Fantasy SF6 Logo"
-				class="w-[300px] h-[300px] object-contain select-none"
+				class="w-[200px] h-[200px] sm:w-[300px] sm:h-[300px] object-contain select-none"
 			/>
 
 			<input

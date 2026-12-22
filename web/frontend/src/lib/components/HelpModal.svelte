@@ -52,14 +52,14 @@
 							<img
 								src="/images/draft_example.png"
 								alt="Draft example"
-								class="max-w-[260px] max-h-[260px] object-contain shrink-0"
+								class="w-full max-w-[260px] h-auto object-contain shrink-0"
 							/>
 						</div>
 					{:else if sessionStore.activeHelpKey === "trades" && idx === 1}
 						<img
 							src="/images/trade_example.png"
 							alt="Trade example"
-							class="max-w-[500px] max-h-[500px] object-contain my-1"
+							class="w-full max-w-[500px] h-auto object-contain my-1"
 						/>
 						<p>{line}</p>
 					{:else}

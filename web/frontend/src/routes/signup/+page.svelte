@@ -59,12 +59,12 @@
 		<img
 			src="/images/logo.png"
 			alt="Fantasy SF6 Logo"
-			class="w-[150px] h-[150px] object-contain select-none"
+			class="w-[120px] h-[120px] sm:w-[150px] sm:h-[150px] object-contain select-none"
 		/>
 
 		<form
 			onsubmit={attemptSignup}
-			class="w-[320px] flex flex-col gap-[15px] items-center"
+			class="w-full max-w-[320px] flex flex-col gap-[15px] items-center"
 		>
 			<p class="text-center text-[14px] leading-snug min-h-[85px] flex flex-col justify-center gap-3">
 				<span>Username must be 2-16 characters, letters, numbers, and underscores only.</span>

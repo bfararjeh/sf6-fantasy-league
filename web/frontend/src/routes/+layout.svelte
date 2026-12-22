@@ -53,7 +53,7 @@
 </script>
 
 <!-- markup -->
-<div class="flex flex-col h-screen w-full overflow-hidden bg-primary-bg text-white">
+<div class="flex flex-col h-dvh w-full overflow-hidden bg-primary-bg text-white">
 	{#if !isAuthPage}
 		<HeaderBar />
 	{/if}
