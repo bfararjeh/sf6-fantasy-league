@@ -1,0 +1,247 @@
+@font-face {
+	font-family: "Century Gothic";
+	src: url("/fonts/centurygothic.ttf") format("truetype");
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Century Gothic";
+	src: url("/fonts/centurygothic_bold.ttf") format("truetype");
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+@import "tailwindcss";
+
+@theme {
+	--font-gothic: "Century Gothic", "Trebuchet MS", sans-serif;
+
+	--color-primary-bg: #10194D;
+	--color-base: #1E2466;
+	--color-card-bg: #090E2B;
+	--color-card-dark: #0d0d1a;
+	--color-btn-primary: #4200FF;
+	--color-btn-primary-hover: #642bff;
+	--color-btn-primary-active: #7A4AFF;
+	--color-btn-danger: #B80000;
+	--color-btn-logout: #700000;
+	--color-btn-confirm: #2faf15;
+	--color-badge-red: #b0131e;
+	--color-highlight: #FFD166;
+	--color-forfeit: #ff8168;
+	--color-gain: #3EA702;
+}
+
+html,
+body {
+	background-color: #10194D;
+	color: #FFFFFF;
+	font-family: var(--font-gothic);
+	font-size: 16px;
+}
+
+/* Qt SCROLL_STYLESHEET equivalent */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: #5A1DFF #0c133b;
+}
+
+*::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+	background: #0c133b;
+	border-radius: 5px;
+}
+
+*::-webkit-scrollbar-thumb {
+	background: #5A1DFF;
+	border-radius: 5px;
+	min-height: 20px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+	background: #7747ff;
+}
+
+.scrollbar-hidden {
+	scrollbar-width: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+	width: 0;
+	display: none;
+}
+
+/* Qt input style equivalent */
+.sf-input {
+	background-color: #1E2466;
+	color: #FFFFFF;
+	border: 1px solid #353f8f;
+	border-radius: 4px;
+	padding: 0 8px;
+	font-size: 14px;
+	outline: none;
+}
+
+.sf-input::placeholder {
+	color: #AAAAAA;
+}
+
+.sf-input:focus {
+	border-color: #FFD166;
+}
+
+.sf-input:disabled,
+.sf-input:read-only {
+	color: #888888;
+	background-color: #232138;
+}
+
+/* Qt theme.py button equivalents */
+.btn-a {
+	background-color: #4200FF;
+	color: #FFFFFF;
+	border-radius: 6px;
+	padding: 8px 8px;
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+	transition: background-color 120ms ease;
+}
+
+.btn-a:hover:not(:disabled) {
+	background-color: #642bff;
+}
+
+.btn-a:active:not(:disabled) {
+	background-color: #3900d5;
+}
+
+.btn-a:disabled {
+	background-color: #444F9C;
+	color: #888888;
+	cursor: default;
+}
+
+.btn-a-active {
+	background-color: #7A4AFF;
+	color: #FFFFFF;
+	border-radius: 6px;
+	padding: 8px 8px;
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.btn-a-active:active:not(:disabled) {
+	background-color: #6435e5;
+}
+
+.btn-b {
+	background-color: #4200FF;
+	border-radius: 6px;
+	cursor: pointer;
+	transition: background-color 120ms ease;
+}
+
+.btn-b:hover:not(:disabled) {
+	background-color: #642bff;
+}
+
+.btn-b:active:not(:disabled) {
+	background-color: #3900d5;
+}
+
+.btn-b:disabled {
+	background-color: #6C6FA3;
+	cursor: default;
+}
+
+.btn-c {
+	background-color: #700000;
+	border-radius: 6px;
+	cursor: pointer;
+	transition: background-color 120ms ease;
+}
+
+.btn-c:hover:not(:disabled) {
+	background-color: #930000;
+}
+
+.btn-c:active:not(:disabled) {
+	background-color: #540000;
+}
+
+.btn-e {
+	background-color: #B80000;
+	color: #FFFFFF;
+	border-radius: 6px;
+	padding: 8px 8px;
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+	transition: background-color 120ms ease;
+}
+
+.btn-e:hover:not(:disabled) {
+	background-color: #df1b1b;
+}
+
+.btn-e:active:not(:disabled) {
+	background-color: #910000;
+}
+
+.btn-e:disabled {
+	background-color: #9C4444;
+	color: #888888;
+	cursor: default;
+}
+
+.btn-f {
+	background-color: #2faf15;
+	color: #FFFFFF;
+	border-radius: 6px;
+	padding: 8px 8px;
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+	transition: background-color 120ms ease;
+}
+
+.btn-f:hover:not(:disabled) {
+	background-color: #3ad31c;
+}
+
+.btn-f:active:not(:disabled) {
+	background-color: #248a10;
+}
+
+.btn-f:disabled {
+	background-color: #31522B;
+	color: #888888;
+	cursor: default;
+}
+
+.footer-btn {
+	background-color: #4200ff;
+	color: #FFFFFF;
+	font-size: 14px;
+	font-weight: 700;
+	height: 48px;
+	cursor: pointer;
+	transition: background-color 120ms ease;
+}
+
+.footer-btn:hover {
+	background-color: #642bff;
+}
+
+.footer-btn:active {
+	background-color: #3900d5;
+}

@@ -1,0 +1,273 @@
+export const SEASON = 13;
+
+export class EventService {
+	constructor(base) {
+		this.base = base;
+		this.supabase = base.supabase;
+		this.userId = base.userId;
+	}
+
+	async getEvents() {
+		const events = await this.base.verifyQuery(
+			this.supabase.table("events").select("*")
+		);
+
+		const formatted = (events || []).map((event) => {
+			const imageName = event.image;
+			const hasValidImage =
+				typeof imageName === "string" && imageName.endsWith(".webp");
+
+			return {
+				...event,
+				image_url: hasValidImage
+					? `/api/images/events/${encodeURIComponent(imageName)}`
+					: "/images/event_placeholder.png",
+			};
+		});
+
+		formatted.sort(
+			(a, b) => new Date(a.start_weekend).getTime() - new Date(b.start_weekend).getTime()
+		);
+
+		return formatted;
+	}
+
+	async getEventStandings(eventId) {
+		const event = await this.base.verifyQuery(
+			this.supabase
+				.table("events")
+				.select("complete")
+				.eq("id", eventId)
+				.single()
+		);
+
+		if (!event.complete) {
+			throw new Error("This tournament is not complete yet!");
+		}
+
+		let scoreHistory = await this.base.verifyQuery(
+			this.supabase
+				.table("score_history")
+				.select("player, rank, points")
+				.eq("event", eventId)
+		);
+
+		if (scoreHistory.length < 64) {
+			scoreHistory = scoreHistory.filter((e) => e.rank <= 32);
+		}
+
+		return scoreHistory;
+	}
+
+	async getUserEventScores(teamId, eventId) {
+		if (!teamId) {
+			throw new Error("You don't have a team!");
+		}
+
+		const leagueId = await this.base.getMyLeague();
+		if (leagueId) {
+			const league = await this.base.verifyQuery(
+				this.supabase
+					.table("leagues")
+					.select("draft_complete")
+					.eq("league_id", leagueId)
+					.single()
+			);
+			if (league?.draft_complete !== true) {
+				throw new Error("Your league's draft is not complete yet!");
+			}
+		}
+
+		const event = await this.base.verifyQuery(
+			this.supabase
+				.table("events")
+				.select("start_weekend, complete")
+				.eq("id", eventId)
+				.single()
+		);
+
+		if (!event.complete) {
+			throw new Error("This tournament is not complete yet!");
+		}
+
+		const players = await this.base.verifyQuery(
+			this.supabase
+				.table("team_players")
+				.select("player_name, joined_at, left_at")
+				.eq("team_id", teamId)
+		);
+
+		const startWeekend = new Date(event.start_weekend).getTime();
+		const filteredPlayers = players.filter((p) => {
+			const joinedAt = new Date(p.joined_at).getTime();
+			const leftAt = p.left_at ? new Date(p.left_at).getTime() : null;
+			return joinedAt <= startWeekend && (leftAt === null || leftAt > startWeekend);
+		});
+
+		const playerNames = filteredPlayers.map((p) => p.player_name);
+		if (playerNames.length === 0) {
+			return null;
+		}
+
+		const scoreHistory = await this.base.verifyQuery(
+			this.supabase
+				.table("score_history")
+				.select("*")
+				.eq("event", eventId)
+				.in("player", playerNames)
+		);
+
+		const scoreLookup = Object.fromEntries(
+			scoreHistory.map((sh) => [sh.player, { points: sh.points, rank: sh.rank }])
+		);
+
+		return filteredPlayers.map((p) => ({
+			player: p.player_name,
+			points: scoreLookup[p.player_name]?.points ?? 0,
+			rank: scoreLookup[p.player_name]?.rank ?? null,
+		}));
+	}
+
+	async getLeagueEventScores(leagueId, eventId) {
+		if (!leagueId) {
+			throw new Error("You are not part of a league!");
+		}
+
+		const league = await this.base.verifyQuery(
+			this.supabase
+				.table("leagues")
+				.select("draft_complete")
+				.eq("league_id", leagueId)
+				.single()
+		);
+
+		if (league?.draft_complete !== true) {
+			throw new Error("Your league's draft is not complete yet!");
+		}
+
+		const event = await this.base.verifyQuery(
+			this.supabase
+				.table("events")
+				.select("start_weekend, complete")
+				.eq("id", eventId)
+				.single()
+		);
+
+		if (!event.complete) {
+			throw new Error("This tournament is not complete yet!");
+		}
+
+		const startWeekend = new Date(event.start_weekend).getTime();
+
+		const teams = await this.base.verifyQuery(
+			this.supabase
+				.table("teams")
+				.select(`
+					team_id,
+					owner:managers!teams_team_owner_fkey(
+						manager_name,
+						user_id
+					)
+				`)
+				.eq("league_id", leagueId)
+		);
+
+		if (!teams || teams.length === 0) {
+			return null;
+		}
+
+		const teamToUser = Object.fromEntries(
+			teams.map((t) => [t.team_id, t.owner.manager_name])
+		);
+		const leaguemateIds = Object.keys(teamToUser);
+
+		const allPlayers = await this.base.verifyQuery(
+			this.supabase
+				.table("team_players")
+				.select("team_id, player_name, joined_at, left_at")
+				.in("team_id", leaguemateIds)
+		);
+
+		const activePlayers = allPlayers.filter((p) => {
+			const joinedAt = new Date(p.joined_at).getTime();
+			const leftAt = p.left_at ? new Date(p.left_at).getTime() : null;
+			return joinedAt <= startWeekend && (leftAt === null || leftAt > startWeekend);
+		});
+
+		if (activePlayers.length === 0) {
+			return {};
+		}
+
+		const playerNames = activePlayers.map((p) => p.player_name);
+		const allScores = await this.base.verifyQuery(
+			this.supabase
+				.table("score_history")
+				.select("*")
+				.eq("event", eventId)
+				.in("player", playerNames)
+		);
+
+		const scoreLookup = Object.fromEntries(
+			allScores.map((sh) => [sh.player, { points: sh.points, rank: sh.rank }])
+		);
+
+		const standingsByUser = {};
+		for (const [teamId, username] of Object.entries(teamToUser)) {
+			const teamPlayers = activePlayers.filter((p) => p.team_id === teamId);
+			if (teamPlayers.length > 0) {
+				standingsByUser[username] = Object.fromEntries(
+					teamPlayers.map((p) => [
+						p.player_name,
+						{
+							points: scoreLookup[p.player_name]?.points ?? 0,
+							rank: scoreLookup[p.player_name]?.rank ?? null,
+						},
+					])
+				);
+			}
+		}
+
+		return standingsByUser;
+	}
+
+	async getPlayerPointsTimeline(player, joinedAt = null, leftAt = null) {
+		const scoreHistory = await this.base.verifyQuery(
+			this.supabase
+				.table("score_history")
+				.select(`
+					events(name, start_weekend),
+					rank,
+					points
+				`)
+				.eq("player", player)
+		);
+
+		const defaultJoined = Date.UTC(2013 + SEASON, 2, 1); // March 1 UTC
+		const joinedMs = joinedAt ? new Date(joinedAt).getTime() : defaultJoined;
+		const leftMs = leftAt ? new Date(leftAt).getTime() : Number.MAX_SAFE_INTEGER;
+
+		const history = (scoreHistory || [])
+			.filter((sh) => {
+				if (!sh.events?.start_weekend) return false;
+				const eventMs = new Date(sh.events.start_weekend).getTime();
+				return joinedMs <= eventMs && eventMs <= leftMs;
+			})
+			.sort(
+				(a, b) =>
+					new Date(a.events.start_weekend).getTime() -
+					new Date(b.events.start_weekend).getTime()
+			);
+
+		let running = 0;
+		return history.map((h) => {
+			running += h.points;
+			return {
+				event_name: h.events.name,
+				event_date: h.events.start_weekend,
+				points_gained: h.points,
+				rank: h.rank,
+				points_after: running,
+			};
+		});
+	}
+}

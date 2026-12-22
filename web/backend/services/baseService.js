@@ -1,0 +1,197 @@
+import sharp from "sharp";
+
+const MAX_AVATAR_BYTES = 200 * 1024;
+const AVATAR_BUCKET = "avatars";
+
+/**
+ * Base service class for all authenticated Supabase-backed services.
+ */
+export class BaseService {
+	constructor(supabase, userId, accessToken, refreshToken = null) {
+		this.supabase = supabase;
+		this.userId = userId;
+		this.accessToken = accessToken;
+		this.refreshToken = refreshToken;
+	}
+
+	async initSession() {
+		if (this.accessToken && this.refreshToken) {
+			await this.supabase.auth.setSession({
+				access_token: this.accessToken,
+				refresh_token: this.refreshToken,
+			});
+		}
+	}
+
+	async verifyQuery(queryPromise) {
+		const { data, error } = await queryPromise;
+		if (error) {
+			throw new Error(`Query execution failed: ${error.message}`);
+		}
+		if (data === null || data === undefined) {
+			return null;
+		}
+		return data;
+	}
+
+	async assignAvatar(buffer) {
+		let img;
+		let metadata;
+
+		try {
+			img = sharp(buffer);
+			metadata = await img.metadata();
+			if (!metadata.width || !metadata.height) {
+				throw new Error("Could not read image dimensions.");
+			}
+			const ratio = metadata.width / metadata.height;
+			if (Math.abs(ratio - 1.0) > 0.01) {
+				throw new Error("Avatar must be square (1:1 aspect ratio).");
+			}
+		} catch (e) {
+			throw new Error(`Invalid image file: ${e.message}`);
+		}
+
+		let compressed = null;
+		try {
+			for (let quality = 90; quality >= 40; quality -= 5) {
+				const out = await sharp(buffer)
+					.toColorspace("srgb")
+					.webp({ quality, effort: 6 })
+					.toBuffer();
+
+				if (out.length <= MAX_AVATAR_BYTES) {
+					compressed = out;
+					break;
+				}
+			}
+
+			if (!compressed || compressed.length > MAX_AVATAR_BYTES) {
+				throw new Error("Could not compress avatar under 200KB");
+			}
+		} catch (e) {
+			throw new Error(`Could not compress avatar: ${e.message}`);
+		}
+
+		try {
+			const fileName = `${this.userId}.webp`;
+			const { error } = await this.supabase.storage
+				.from(AVATAR_BUCKET)
+				.upload(fileName, compressed, {
+					contentType: "image/webp",
+					upsert: true,
+				});
+
+			if (error) {
+				throw new Error(error.message);
+			}
+		} catch (e) {
+			throw new Error(`Avatar upload failed: ${e.message}`);
+		}
+	}
+
+	async getAvatar(userId) {
+		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		if (!uuidRegex.test(String(userId))) {
+			throw new Error("User ID is not a valid UUID.");
+		}
+
+		const avatarPath = `${userId}.webp`;
+		const { data } = this.supabase.storage.from(AVATAR_BUCKET).getPublicUrl(avatarPath);
+		const avatarUrl = data?.publicUrl;
+		if (!avatarUrl) {
+			return null;
+		}
+
+		const res = await fetch(avatarUrl, { signal: AbortSignal.timeout(10000) });
+		if (!res.ok) {
+			throw new Error(`Failed to get avatar for user ${userId}: HTTP ${res.status}`);
+		}
+		return Buffer.from(await res.arrayBuffer());
+	}
+
+	async getImage(bucket, filename) {
+		try {
+			const { data } = this.supabase.storage.from(bucket).getPublicUrl(filename);
+			const url = data?.publicUrl;
+			if (!url) return null;
+
+			const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+			if (!res.ok) return null;
+
+			const etag = res.headers.get("etag") || "";
+			const contentType = res.headers.get("content-type") || "image/webp";
+			const buffer = Buffer.from(await res.arrayBuffer());
+			return { buffer, etag, contentType };
+		} catch {
+			return null;
+		}
+	}
+
+	async getImageEtag(bucket, filename) {
+		try {
+			const { data } = this.supabase.storage.from(bucket).getPublicUrl(filename);
+			const url = data?.publicUrl;
+			if (!url) return null;
+
+			const res = await fetch(url, {
+				method: "HEAD",
+				signal: AbortSignal.timeout(10000),
+			});
+			if (!res.ok) return null;
+			return res.headers.get("etag");
+		} catch {
+			return null;
+		}
+	}
+
+	async getMyUsername() {
+		const data = await this.verifyQuery(
+			this.supabase
+				.table("managers")
+				.select("manager_name")
+				.eq("user_id", this.userId)
+		);
+		if (!data || data.length === 0) {
+			throw new Error("Manager profile not found.");
+		}
+		return data[0].manager_name;
+	}
+
+	async getMyLeague() {
+		const data = await this.verifyQuery(
+			this.supabase
+				.table("managers")
+				.select("league_id")
+				.eq("user_id", this.userId)
+		);
+		if (!data || data.length === 0) {
+			return null;
+		}
+		return data[0].league_id;
+	}
+
+	async getMyTeam() {
+		const data = await this.verifyQuery(
+			this.supabase
+				.table("teams")
+				.select("team_id")
+				.eq("team_owner", this.userId)
+		);
+		if (!data || data.length === 0) {
+			return null;
+		}
+		return data[0].team_id;
+	}
+
+	async getSystemState() {
+		const data = await this.verifyQuery(
+			this.supabase
+				.table("system_state")
+				.select("blocking, warning_message, banner_message, version, min_version, updated_at")
+				.order("updated_at", { ascending: false })
+				.limit(1)
+		);
+		return data && data.length > 0 ? data[0] : null;
+	}
+}

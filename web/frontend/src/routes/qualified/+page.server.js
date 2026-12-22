@@ -1,0 +1,18 @@
+// @ts-nocheck
+import * as api from "$lib/server/api.js";
+
+export async function load({ locals }) {
+	const session = locals.session;
+	let players = [];
+
+	if (session?.access_token) {
+		try {
+			const res = await api.getPlayers(session.access_token, session.refresh_token);
+			players = res.players || [];
+		} catch {
+			players = [];
+		}
+	}
+
+	return { players };
+}
