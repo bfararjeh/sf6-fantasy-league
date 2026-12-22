@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SF6 Fantasy League — Local Admin</title>
+    <style>
+        :root {
+            --bg: #10194d;
+            --card: #090e2b;
+            --card-soft: #141f5e;
+            --border: rgba(124, 141, 246, 0.25);
+            --text: #f3f5ff;
+            --muted: #a6b0e2;
+            --primary: #4200ff;
+            --primary-hover: #571fff;
+            --green: #2faf15;
+            --amber: #f59e0b;
+            --red: #b80000;
+            --accent: #7c8df6;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Century Gothic", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+            line-height: 1.45;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 20px 60px;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: 1.55rem;
+            letter-spacing: 0.4px;
+        }
+
+        .brand p {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        .local-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(47, 175, 21, 0.16);
+            border: 1px solid rgba(47, 175, 21, 0.45);
+            color: #9ff78c;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 700;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            background: var(--card);
+            color: var(--muted);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 18px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+
+        .tab-btn.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--accent);
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card h2 {
+            margin: 0 0 12px;
+            font-size: 1.15rem;
+        }
+
+        .banner {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+            font-size: 0.92rem;
+            border: 1px solid transparent;
+        }
+
+        .banner.error {
+            background: rgba(184, 0, 0, 0.22);
+            border-color: rgba(255, 102, 102, 0.5);
+            color: #ffd4d4;
+        }
+
+        .banner.warn {
+            background: rgba(245, 158, 11, 0.16);
+            border-color: rgba(245, 158, 11, 0.45);
+            color: #fde68a;
+        }
+
+        .banner.success {
+            background: rgba(47, 175, 21, 0.18);
+            border-color: rgba(47, 175, 21, 0.5);
+            color: #bbf7d0;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 14px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            background: var(--card-soft);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 0.94rem;
+            font-family: inherit;
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: 2px solid var(--accent);
+            outline-offset: 1px;
+        }
+
+        textarea {
+            min-height: 200px;
+            resize: vertical;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.88rem;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 8px;
+            padding: 10px 18px;
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            color: #fff;
+            background: var(--primary);
+            transition: opacity 0.15s, background 0.15s;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+
+        .btn.green {
+            background: var(--green);
+        }
+
+        .btn.green:hover:not(:disabled) {
+            opacity: 0.9;
+        }
+
+        .btn.danger {
+            background: var(--red);
+        }
+
+        .btn.secondary {
+            background: #232f75;
+        }
+
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .summary-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        .pill.exact {
+            background: rgba(47, 175, 21, 0.2);
+            color: #9ff78c;
+            border: 1px solid rgba(47, 175, 21, 0.45);
+        }
+
+        .pill.fuzzy {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fde68a;
+            border: 1px solid rgba(245, 158, 11, 0.5);
+        }
+
+        .pill.new {
+            background: rgba(124, 141, 246, 0.2);
+            color: #c7d2fe;
+            border: 1px solid rgba(124, 141, 246, 0.45);
+        }
+
+        .pill.dup {
+            background: rgba(184, 0, 0, 0.28);
+            color: #fecaca;
+            border: 1px solid rgba(255, 102, 102, 0.55);
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 10px 8px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .chip {
+            background: #1b286d;
+            color: #dbeafe;
+            border: 1px solid rgba(124, 141, 246, 0.35);
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 0.78rem;
+            cursor: pointer;
+        }
+
+        .chip:hover {
+            background: var(--primary);
+            border-color: var(--accent);
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 0.82rem;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="brand">
+                <h1>SF6 Fantasy League — Local Admin</h1>
+                <p>1-for-1 Fuzzy Score Matcher &amp; Event Manager (Supabase Service Client)</p>
+            </div>
+            <div class="local-pill">Local Only • 127.0.0.1</div>
+        </header>
+
+        <div id="global-banner" class="banner hidden"></div>
+
+        <nav class="tabs">
+            <button type="button" class="tab-btn active" data-tab="scores">Update Scores</button>
+            <button type="button" class="tab-btn" data-tab="events">Events Manager</button>
+        </nav>
+
+        <section id="tab-scores">
+            <div class="card">
+                <h2>1. Select Event &amp; Paste Standings</h2>
+                <div class="grid-2">
+                    <div>
+                        <label for="score-event-select">Tournament Event</label>
+                        <select id="score-event-select"></select>
+                        <p id="score-event-meta" class="muted" style="margin-top: 6px;"></p>
+                    </div>
+                    <div>
+                        <label for="raw-standings">
+                            Paste Top Standings (one player per line, rank prefixes like <code>1.</code> optional)
+                        </label>
+                        <textarea
+                            id="raw-standings"
+                            placeholder="1. REJECT | AngryBird&#10;2. MenaRD&#10;3. Punk&#10;4. Tokido"
+                        ></textarea>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" id="preview-btn" class="btn">Preview &amp; Fuzzy Match</button>
+                    <button type="button" id="refresh-data-btn" class="btn secondary">Reload DB Cache</button>
+                </div>
+            </div>
+
+            <div id="preview-card" class="card hidden">
+                <h2>2. Review 1-for-1 Comparison</h2>
+                <div id="already-scored-warn" class="banner warn hidden"></div>
+                <div id="summary-bar" class="summary-bar"></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: 54px;">#</th>
+                                <th>Pasted Line (Cleaned)</th>
+                                <th style="width: 100px;">Status</th>
+                                <th style="min-width: 280px;">Matched DB Player / Suggestions</th>
+                                <th style="width: 110px;">Tier Rank / Pts</th>
+                                <th style="width: 60px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="match-tbody"></tbody>
+                    </table>
+                </div>
+                <div class="actions">
+                    <button type="button" id="submit-scores-btn" class="btn green">
+                        Submit Scores &amp; Run master_update()
+                    </button>
+                    <span id="submit-hint" class="muted"></span>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-events" class="hidden">
+            <div class="card">
+                <h2>Add Tournament Event</h2>
+                <form id="add-event-form">
+                    <div class="grid-2">
+                        <div>
+                            <label for="event-name">Event Name</label>
+                            <input id="event-name" type="text" placeholder="Evo Japan 2026" required />
+                        </div>
+                        <div>
+                            <label for="event-tier">Distribution Tier</label>
+                            <select id="event-tier" required></select>
+                        </div>
+                        <div>
+                            <label for="event-start">Start Date</label>
+                            <input id="event-start" type="date" required />
+                        </div>
+                        <div>
+                            <label for="event-end">End Date</label>
+                            <input id="event-end" type="date" required />
+                        </div>
+                        <div>
+                            <label for="event-offset">UTC Offset (e.g. +00:00, -08:00, +09:00)</label>
+                            <input id="event-offset" type="text" value="+00:00" required />
+                        </div>
+                    </div>
+                    <div class="actions">
+                        <button type="submit" class="btn green">Create Event</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>All Events</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Tier</th>
+                                <th>Start Weekend</th>
+                                <th>End Date</th>
+                                <th>Image</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="events-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <datalist id="db-players-list"></datalist>
+
+    <script type="module">
+        const state = {
+            events: [],
+            distributions: [],
+            players: [],
+            playerNameSet: new Set(),
+            previewRows: [],
+            previewEvent: null,
+            alreadyScored: false
+        };
+
+        const bannerEl = document.getElementById("global-banner");
+        const eventSelect = document.getElementById("score-event-select");
+        const eventMeta = document.getElementById("score-event-meta");
+        const rawStandings = document.getElementById("raw-standings");
+        const previewBtn = document.getElementById("preview-btn");
+        const refreshDataBtn = document.getElementById("refresh-data-btn");
+        const previewCard = document.getElementById("preview-card");
+        const alreadyScoredWarn = document.getElementById("already-scored-warn");
+        const summaryBar = document.getElementById("summary-bar");
+        const matchTbody = document.getElementById("match-tbody");
+        const submitScoresBtn = document.getElementById("submit-scores-btn");
+        const submitHint = document.getElementById("submit-hint");
+        const eventsTbody = document.getElementById("events-tbody");
+        const eventTierSelect = document.getElementById("event-tier");
+        const addEventForm = document.getElementById("add-event-form");
+        const datalistEl = document.getElementById("db-players-list");
+
+        function showBanner(type, message) {
+            if (!message) {
+                bannerEl.className = "banner hidden";
+                bannerEl.textContent = "";
+                return;
+            }
+            bannerEl.className = `banner ${type}`;
+            bannerEl.textContent = message;
+        }
+
+        async function api(path, options = {}) {
+            const res = await fetch(path, {
+                headers: { "Content-Type": "application/json" },
+                ...options
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || `Request failed (${res.status})`);
+            }
+            return data;
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll(".tab-btn").forEach((btn) => {
+                btn.classList.toggle("active", btn.dataset.tab === tabName);
+            });
+            document.getElementById("tab-scores").classList.toggle("hidden", tabName !== "scores");
+            document.getElementById("tab-events").classList.toggle("hidden", tabName !== "events");
+        }
+
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+            btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+        });
+
+        function renderEvents() {
+            eventSelect.innerHTML = "";
+            const sorted = [...state.events].sort((a, b) => Number(a.complete) - Number(b.complete));
+            if (sorted.length === 0) {
+                const opt = document.createElement("option");
+                opt.value = "";
+                opt.textContent = "No events found";
+                eventSelect.appendChild(opt);
+            } else {
+                for (const ev of sorted) {
+                    const opt = document.createElement("option");
+                    opt.value = String(ev.id);
+                    const tag = ev.complete ? "[Complete]" : "[Pending]";
+                    opt.textContent = `${tag} #${ev.id} — ${ev.name} (Tier ${ev.tier})`;
+                    eventSelect.appendChild(opt);
+                }
+            }
+            updateSelectedEventMeta();
+
+            eventsTbody.innerHTML = "";
+            for (const ev of state.events) {
+                const tr = document.createElement("tr");
+                const cells = [
+                    `#${ev.id}`,
+                    ev.name,
+                    `Tier ${ev.tier}`,
+                    ev.start_weekend,
+                    ev.end_date,
+                    ev.image,
+                    ev.complete ? "Complete" : "Pending"
+                ];
+                for (const text of cells) {
+                    const td = document.createElement("td");
+                    td.textContent = text;
+                    tr.appendChild(td);
+                }
+                eventsTbody.appendChild(tr);
+            }
+        }
+
+        function updateSelectedEventMeta() {
+            const id = Number(eventSelect.value);
+            const ev = state.events.find((e) => e.id === id);
+            if (!ev) {
+                eventMeta.textContent = "";
+                return;
+            }
+            eventMeta.textContent = `Tier ${ev.tier} • ${ev.start_weekend} → ${ev.end_date} • Status: ${
+                ev.complete ? "Complete" : "Pending"
+            }`;
+        }
+
+        eventSelect.addEventListener("change", updateSelectedEventMeta);
+
+        function renderDistributions() {
+            eventTierSelect.innerHTML = "";
+            for (const d of state.distributions) {
+                const opt = document.createElement("option");
+                opt.value = String(d.tier);
+                opt.textContent = `Tier ${d.tier} (1st: ${d.dist?.["1"] ?? d.dist?.[1] ?? "?"} pts)`;
+                eventTierSelect.appendChild(opt);
+            }
+        }
+
+        function renderPlayerDatalist() {
+            datalistEl.innerHTML = "";
+            state.playerNameSet = new Set(state.players.map((p) => p.name.toLowerCase()));
+            for (const p of state.players) {
+                const opt = document.createElement("option");
+                opt.value = p.name;
+                datalistEl.appendChild(opt);
+            }
+        }
+
+        function getDuplicateNames() {
+            const counts = new Map();
+            for (const row of state.previewRows) {
+                const key = row.matchedName.trim().toLowerCase();
+                if (!key) continue;
+                counts.set(key, (counts.get(key) || 0) + 1);
+            }
+            return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([k]) => k));
+        }
+
+        function computeRowStatus(row, dupKeys) {
+            const trimmed = row.matchedName.trim();
+            if (!trimmed) return { label: "EMPTY", cls: "dup" };
+            if (dupKeys.has(trimmed.toLowerCase())) return { label: "DUP", cls: "dup" };
+            if (state.playerNameSet.has(trimmed.toLowerCase())) {
+                return row.status === "fuzzy"
+                    ? { label: `FUZZY (${Math.round(row.score * 100)}%)`, cls: "fuzzy" }
+                    : { label: "EXACT DB", cls: "exact" };
+            }
+            return { label: "NEW / UNMATCHED", cls: "new" };
+        }
+
+        function renderPreviewTable() {
+            const dupKeys = getDuplicateNames();
+            matchTbody.innerHTML = "";
+
+            let exactCount = 0;
+            let fuzzyCount = 0;
+            let newCount = 0;
+            let dupCount = 0;
+
+            state.previewRows.forEach((row, index) => {
+                const badge = computeRowStatus(row, dupKeys);
+                if (badge.cls === "exact") exactCount++;
+                else if (badge.cls === "fuzzy") fuzzyCount++;
+                else if (badge.cls === "new") newCount++;
+                else if (badge.cls === "dup") dupCount++;
+
+                const tr = document.createElement("tr");
+
+                const tdRank = document.createElement("td");
+                tdRank.textContent = String(row.placement);
+                tr.appendChild(tdRank);
+
+                const tdRaw = document.createElement("td");
+                const rawTitle = document.createElement("div");
+                rawTitle.textContent = row.raw;
+                tdRaw.appendChild(rawTitle);
+                if (row.cleaned && row.cleaned !== row.raw) {
+                    const cleanedNote = document.createElement("div");
+                    cleanedNote.className = "muted";
+                    cleanedNote.textContent = `Cleaned: ${row.cleaned}`;
+                    tdRaw.appendChild(cleanedNote);
+                }
+                tr.appendChild(tdRaw);
+
+                const tdStatus = document.createElement("td");
+                const pill = document.createElement("span");
+                pill.className = `pill ${badge.cls}`;
+                pill.textContent = badge.label;
+                tdStatus.appendChild(pill);
+                tr.appendChild(tdStatus);
+
+                const tdInput = document.createElement("td");
+                const input = document.createElement("input");
+                input.type = "text";
+                input.setAttribute("list", "db-players-list");
+                input.value = row.matchedName;
+                input.addEventListener("input", (e) => {
+                    row.matchedName = e.target.value;
+                    updateSummaryAndBadges();
+                });
+                tdInput.appendChild(input);
+
+                if (row.suggestions && row.suggestions.length > 0) {
+                    const chipsDiv = document.createElement("div");
+                    chipsDiv.className = "chips";
+                    for (const sug of row.suggestions.slice(0, 3)) {
+                        const chip = document.createElement("button");
+                        chip.type = "button";
+                        chip.className = "chip";
+                        chip.textContent = `${sug.name} (${Math.round(sug.score * 100)}%)`;
+                        chip.addEventListener("click", () => {
+                            row.matchedName = sug.name;
+                            input.value = sug.name;
+                            updateSummaryAndBadges();
+                        });
+                        chipsDiv.appendChild(chip);
+                    }
+                    tdInput.appendChild(chipsDiv);
+                }
+                tr.appendChild(tdInput);
+
+                const tdPts = document.createElement("td");
+                tdPts.textContent = `Rank ${row.applicableRank} • ${row.points} pts`;
+                tr.appendChild(tdPts);
+
+                const tdRemove = document.createElement("td");
+                const rmBtn = document.createElement("button");
+                rmBtn.type = "button";
+                rmBtn.className = "btn danger";
+                rmBtn.style.padding = "5px 9px";
+                rmBtn.textContent = "×";
+                rmBtn.title = "Remove row";
+                rmBtn.addEventListener("click", () => {
+                    state.previewRows.splice(index, 1);
+                    renderPreviewTable();
+                });
+                tdRemove.appendChild(rmBtn);
+                tr.appendChild(tdRemove);
+
+                matchTbody.appendChild(tr);
+            });
+
+            renderSummary(exactCount, fuzzyCount, newCount, dupCount);
+        }
+
+        function updateSummaryAndBadges() {
+            const dupKeys = getDuplicateNames();
+            const rows = matchTbody.querySelectorAll("tr");
+            let exactCount = 0;
+            let fuzzyCount = 0;
+            let newCount = 0;
+            let dupCount = 0;
+
+            state.previewRows.forEach((row, idx) => {
+                const badge = computeRowStatus(row, dupKeys);
+                if (badge.cls === "exact") exactCount++;
+                else if (badge.cls === "fuzzy") fuzzyCount++;
+                else if (badge.cls === "new") newCount++;
+                else if (badge.cls === "dup") dupCount++;
+
+                const pill = rows[idx]?.querySelector(".pill");
+                if (pill) {
+                    pill.className = `pill ${badge.cls}`;
+                    pill.textContent = badge.label;
+                }
+            });
+
+            renderSummary(exactCount, fuzzyCount, newCount, dupCount);
+        }
+
+        function renderSummary(exactCount, fuzzyCount, newCount, dupCount) {
+            summaryBar.innerHTML = "";
+            const items = [
+                { text: `Exact: ${exactCount}`, cls: "exact" },
+                { text: `Fuzzy: ${fuzzyCount}`, cls: "fuzzy" },
+                { text: `New/Unmatched: ${newCount}`, cls: "new" },
+                { text: `Duplicates/Empty: ${dupCount}`, cls: "dup" }
+            ];
+            for (const item of items) {
+                const span = document.createElement("span");
+                span.className = `pill ${item.cls}`;
+                span.textContent = item.text;
+                summaryBar.appendChild(span);
+            }
+
+            const blocked = state.alreadyScored || dupCount > 0 || state.previewRows.length === 0;
+            submitScoresBtn.disabled = blocked;
+            if (state.alreadyScored) {
+                submitHint.textContent = "Disabled: this event already has score_history rows.";
+            } else if (dupCount > 0) {
+                submitHint.textContent = "Resolve duplicate or empty player names before submitting.";
+            } else {
+                submitHint.textContent = `Ready to insert ${state.previewRows.length} rows into score_history.`;
+            }
+        }
+
+        async function loadAllData() {
+            showBanner("", "");
+            try {
+                const health = await api("/api/health");
+                if (!health.configured) {
+                    showBanner("error", `Supabase not configured: ${health.error}`);
+                    return;
+                }
+
+                const [evData, distData, plData] = await Promise.all([
+                    api("/api/events"),
+                    api("/api/distributions"),
+                    api("/api/players")
+                ]);
+
+                state.events = evData.events || [];
+                state.distributions = distData.distributions || [];
+                state.players = plData.players || [];
+
+                renderEvents();
+                renderDistributions();
+                renderPlayerDatalist();
+            } catch (err) {
+                showBanner("error", err.message);
+            }
+        }
+
+        previewBtn.addEventListener("click", async () => {
+            showBanner("", "");
+            try {
+                const data = await api("/api/scores/preview", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        eventId: Number(eventSelect.value),
+                        rawText: rawStandings.value
+                    })
+                });
+                state.previewEvent = data.event;
+                state.alreadyScored = Boolean(data.alreadyScored);
+                state.previewRows = data.matches || [];
+
+                previewCard.classList.remove("hidden");
+                if (state.alreadyScored) {
+                    alreadyScoredWarn.classList.remove("hidden");
+                    alreadyScoredWarn.textContent = `Warning: "${data.event.name}" already has rows in score_history.`;
+                } else {
+                    alreadyScoredWarn.classList.add("hidden");
+                }
+                renderPreviewTable();
+            } catch (err) {
+                showBanner("error", err.message);
+            }
+        });
+
+        submitScoresBtn.addEventListener("click", async () => {
+            if (!state.previewEvent) return;
+            const confirmed = window.confirm(
+                `Submit ${state.previewRows.length} score rows for "${state.previewEvent.name}", run master_update(), and mark the event complete?`
+            );
+            if (!confirmed) return;
+
+            submitScoresBtn.disabled = true;
+            showBanner("", "");
+            try {
+                const result = await api("/api/scores/submit", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        eventId: state.previewEvent.id,
+                        entries: state.previewRows.map((r) => ({
+                            placement: r.placement,
+                            player: r.matchedName.trim()
+                        }))
+                    })
+                });
+                showBanner(
+                    "success",
+                    `Inserted ${result.insertedCount} rows for "${result.eventName}", ran master_update(), and marked event complete.`
+                );
+                previewCard.classList.add("hidden");
+                rawStandings.value = "";
+                await loadAllData();
+            } catch (err) {
+                showBanner("error", err.message);
+                submitScoresBtn.disabled = false;
+            }
+        });
+
+        addEventForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            showBanner("", "");
+            try {
+                const { event } = await api("/api/events", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        name: document.getElementById("event-name").value,
+                        tier: Number(document.getElementById("event-tier").value),
+                        startDate: document.getElementById("event-start").value,
+                        endDate: document.getElementById("event-end").value,
+                        utcOffset: document.getElementById("event-offset").value
+                    })
+                });
+                showBanner("success", `Created event "${event.name}" (Tier ${event.tier}).`);
+                addEventForm.reset();
+                document.getElementById("event-offset").value = "+00:00";
+                await loadAllData();
+            } catch (err) {
+                showBanner("error", err.message);
+            }
+        });
+
+        refreshDataBtn.addEventListener("click", loadAllData);
+
+        loadAllData();
+    </script>
+</body>
+</html>
