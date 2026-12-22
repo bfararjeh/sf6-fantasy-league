@@ -4,15 +4,13 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FRONTEND_IMAGES = path.resolve(__dirname, "../../frontend/static/images");
-const LEGACY_IMAGES = path.resolve(__dirname, "../../../app/client/assets/images");
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 200;
 
 function resolvePlaceholder(filename) {
-	const p1 = path.join(FRONTEND_IMAGES, filename);
-	if (fs.existsSync(p1)) return fs.readFileSync(p1);
-	const p2 = path.join(LEGACY_IMAGES, filename);
-	if (fs.existsSync(p2)) return fs.readFileSync(p2);
+	const p = path.join(FRONTEND_IMAGES, filename);
+	if (fs.existsSync(p)) return fs.readFileSync(p);
 	return null;
 }
 
@@ -25,6 +23,16 @@ export class ImageCacheService {
 
 	static invalidate(bucket, filename) {
 		this._cache.delete(this._key(bucket, filename));
+	}
+
+	static _setEntry(key, value) {
+		if (this._cache.has(key)) {
+			this._cache.delete(key);
+		} else if (this._cache.size >= MAX_CACHE_ENTRIES) {
+			const oldestKey = this._cache.keys().next().value;
+			if (oldestKey !== undefined) this._cache.delete(oldestKey);
+		}
+		this._cache.set(key, value);
 	}
 
 	static async getImageWithCache(baseService, bucket, filename) {
@@ -47,7 +55,7 @@ export class ImageCacheService {
 
 		const fetched = await baseService.getImage(bucket, filename);
 		if (fetched?.buffer) {
-			this._cache.set(key, {
+			this._setEntry(key, {
 				buffer: fetched.buffer,
 				etag: fetched.etag,
 				contentType: fetched.contentType || "image/webp",

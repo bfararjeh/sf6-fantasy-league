@@ -36,10 +36,15 @@ export async function resolveServerSession(cookies) {
 	const raw = readSessionCookies(cookies);
 	if (!raw) return null;
 
-	if (raw.access_token && raw.user_id && raw.username) {
+	if (raw.access_token) {
 		try {
-			await api.getMe(raw.access_token, raw.refresh_token);
-			return raw;
+			const me = await api.getMe(raw.access_token, raw.refresh_token);
+			return {
+				access_token: raw.access_token,
+				refresh_token: raw.refresh_token,
+				user_id: me.user_id,
+				username: me.username,
+			};
 		} catch {
 			// try refreshing below
 		}

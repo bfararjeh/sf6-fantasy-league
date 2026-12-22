@@ -2,6 +2,8 @@
 
 This document separates all **new / non-1:1 code**, **bug fixes**, and **mobile responsive additions** created for the SvelteKit + Node.js + Tailwind CSS rewrite so you can review them independently from the direct Python-to-JS ports.
 
+For your upcoming database, RLS, and RPC audit, see **[SUPABASE_AUDIT_NOTES.md](./SUPABASE_AUDIT_NOTES.md)**.
+
 ---
 
 ## 1. New Web Infrastructure (Did Not Exist in PyQt6)
@@ -17,13 +19,13 @@ Because a browser cannot safely talk directly to a stateful desktop singleton or
   - `web/backend/db/supabaseClient.js` — Creates isolated per-request clients (`persistSession: false`, `autoRefreshToken: false`) with optional `Authorization: Bearer <token>` headers so concurrent users never share or leak sessions.
   - `web/backend/middleware/auth.js` — Validates the incoming Bearer JWT via `supabase.auth.getUser(accessToken)` and attaches `req.baseService`.
 - **Backend Image Cache & Same-Origin Proxy**
-  - `web/backend/services/imageCacheService.js` — In-memory 24-hour TTL + ETag revalidation cache replacing Python's local disk `ImageCache`, with static placeholder fallbacks (`uni_placeholder.png`, `event_placeholder.png`).
+  - `web/backend/services/imageCacheService.js` — In-memory 24-hour TTL + ETag revalidation cache (capped at `MAX_CACHE_ENTRIES = 200` with oldest-entry eviction) replacing Python's local disk `ImageCache`, with static placeholder fallbacks (`uni_placeholder.png`, `event_placeholder.png`).
   - `web/backend/routes/images.js` — Streams Supabase `avatars` and `events` images via `/api/images/avatars/:userId` and `/api/images/events/:filename`.
 - **SvelteKit SSR Bridge & `httpOnly` Cookie Auth**
   - `web/frontend/src/lib/server/api.js` — Server-only `fetch` helpers communicating with `BACKEND_URL` (mirrors `svelte-todo`'s `database.js` pattern).
-  - `web/frontend/src/lib/server/session.js` — Manages `httpOnly`, `sameSite: "lax"` session cookies (`sf6_access_token`, `sf6_refresh_token`, `sf6_user_id`, `sf6_username`) and automatically refreshes expired access tokens.
+  - `web/frontend/src/lib/server/session.js` — Manages `httpOnly`, `sameSite: "lax"` session cookies (`sf6_access_token`, `sf6_refresh_token`, `sf6_user_id`, `sf6_username`), automatically refreshes expired access tokens, and resolves `user_id`/`username` from the verified `/api/auth/me` response rather than trusting cookie strings.
   - `web/frontend/src/hooks.server.js` — Populates `event.locals.session` on page requests and enforces auth redirects (`/login`, `/signup` <-> `/home`).
-  - `web/frontend/src/routes/api/[...path]/+server.js` — Same-origin proxy forwarding browser requests to Express with cookie-backed Bearer tokens, transparent 401 token refresh, multipart upload forwarding, and binary image streaming.
+  - `web/frontend/src/routes/api/[...path]/+server.js` — Same-origin proxy with route-prefix allowlisting, path-traversal rejection, `Origin` CSRF validation on `POST`/`DELETE`, cookie-backed Bearer tokens, transparent 401 token refresh, multipart upload forwarding, and binary image streaming.
 - **Reactive Client Store & API Helper**
   - `web/frontend/src/lib/controllers/session.svelte.js` — Svelte 5 rune store (`$state`) replacing Python's static `Session` attributes and `set_status` timer.
   - `web/frontend/src/lib/controllers/apiClient.js` — Lightweight `fetch` wrapper parsing `{ error }` JSON failures.
@@ -42,6 +44,8 @@ Because a browser cannot safely talk directly to a stateful desktop singleton or
   - Drawing external Supabase Storage avatar URLs directly onto `<canvas>` for PNG download would taint the canvas (`SecurityError`). Avatars are served through same-origin `/api/images/avatars/:userId`.
 - **JS-Side Pool Filtering for Names with Spaces** (`web/backend/services/tradeService.js`):
   - `getPoolPlayers()` filters out claimed player names in JavaScript rather than passing names containing spaces (e.g., `"Big Bird"`) into PostgREST `.not('name', 'in', ...)`.
+- **Server-Derived Chat Sender & Receiver UUID Validation** (`web/backend/routes/league.js`, `web/backend/services/tradeService.js`):
+  - `POST /api/league/chat` always resolves `sender` from `req.baseService.getMyUsername()` instead of trusting `req.body.username`, and `createPlayerRequest()` validates UUID syntax before querying `.or(...)`.
 - **Per-User Chat Cooldown** (`web/backend/services/leagueService.js`):
   - Replaced Python's process-global `_last_chat_sent` float with a per-user `Map` (`_lastChatSentByUser`), and checked message character regex before updating the cooldown timestamp.
 - **XSS Escaping on League Feed & Chat** (`web/frontend/src/lib/utils/misc.js`):

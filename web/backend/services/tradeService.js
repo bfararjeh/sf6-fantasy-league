@@ -68,6 +68,11 @@ export class TradeService {
 	}
 
 	async createPlayerRequest(initiatorId, receiverId, initiatorPlayer, receiverPlayer) {
+		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		if (!uuidRegex.test(String(initiatorId)) || !uuidRegex.test(String(receiverId))) {
+			throw new Error("Invalid user ID.");
+		}
+
 		const now = new Date().toISOString();
 
 		const windows = await this.base.verifyQuery(

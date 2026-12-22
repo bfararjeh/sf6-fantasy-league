@@ -8,9 +8,40 @@ import {
 } from "$lib/server/session.js";
 import * as api from "$lib/server/api.js";
 
+const ALLOWED_PREFIXES = [
+	"auth/",
+	"system/",
+	"league",
+	"team/",
+	"leaderboard",
+	"events",
+	"trades",
+	"images/",
+	"health",
+];
+
+function isAllowedApiPath(rawPath) {
+	if (!rawPath || rawPath.includes("..") || rawPath.includes("\\") || rawPath.includes("//")) {
+		return false;
+	}
+	return ALLOWED_PREFIXES.some((prefix) => rawPath === prefix || rawPath.startsWith(prefix));
+}
+
 async function handleProxy(event) {
-	const path = `/api/${event.params.path}${event.url.search}`;
+	const rawSubpath = event.params.path || "";
+	if (!isAllowedApiPath(rawSubpath)) {
+		return json({ error: "Not found" }, { status: 404 });
+	}
+
 	const method = event.request.method;
+	if (method === "POST" || method === "DELETE") {
+		const origin = event.request.headers.get("origin");
+		if (origin && origin !== event.url.origin) {
+			return json({ error: "Invalid origin" }, { status: 403 });
+		}
+	}
+
+	const path = `/api/${rawSubpath}${event.url.search}`;
 
 	// local logout clears httpOnly cookies
 	if (event.params.path === "auth/logout" && method === "POST") {

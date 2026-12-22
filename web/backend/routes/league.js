@@ -127,9 +127,9 @@ router.get("/chat", async (req, res, next) => {
 
 router.post("/chat", async (req, res, next) => {
 	try {
-		const { message, username } = req.body || {};
+		const { message } = req.body || {};
 		const service = new LeagueService(req.baseService);
-		const sender = username || (await req.baseService.getMyUsername());
+		const sender = await req.baseService.getMyUsername();
 		await service.sendChatMessage(message, sender);
 		res.json({ success: true });
 	} catch (err) {
