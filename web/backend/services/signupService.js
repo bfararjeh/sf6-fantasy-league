@@ -36,7 +36,7 @@ export class SignupService {
 			: this.supabase;
 
 		const { error: insertError } = await authedClient
-			.table("managers")
+			.from("managers")
 			.insert({
 				user_id: authId,
 				manager_name: managerName,

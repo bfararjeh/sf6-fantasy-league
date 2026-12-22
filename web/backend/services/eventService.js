@@ -9,7 +9,7 @@ export class EventService {
 
 	async getEvents() {
 		const events = await this.base.verifyQuery(
-			this.supabase.table("events").select("*")
+			this.supabase.from("events").select("*")
 		);
 
 		const formatted = (events || []).map((event) => {
@@ -35,7 +35,7 @@ export class EventService {
 	async getEventStandings(eventId) {
 		const event = await this.base.verifyQuery(
 			this.supabase
-				.table("events")
+				.from("events")
 				.select("complete")
 				.eq("id", eventId)
 				.single()
@@ -47,7 +47,7 @@ export class EventService {
 
 		let scoreHistory = await this.base.verifyQuery(
 			this.supabase
-				.table("score_history")
+				.from("score_history")
 				.select("player, rank, points")
 				.eq("event", eventId)
 		);
@@ -68,7 +68,7 @@ export class EventService {
 		if (leagueId) {
 			const league = await this.base.verifyQuery(
 				this.supabase
-					.table("leagues")
+					.from("leagues")
 					.select("draft_complete")
 					.eq("league_id", leagueId)
 					.single()
@@ -80,7 +80,7 @@ export class EventService {
 
 		const event = await this.base.verifyQuery(
 			this.supabase
-				.table("events")
+				.from("events")
 				.select("start_weekend, complete")
 				.eq("id", eventId)
 				.single()
@@ -92,7 +92,7 @@ export class EventService {
 
 		const players = await this.base.verifyQuery(
 			this.supabase
-				.table("team_players")
+				.from("team_players")
 				.select("player_name, joined_at, left_at")
 				.eq("team_id", teamId)
 		);
@@ -111,7 +111,7 @@ export class EventService {
 
 		const scoreHistory = await this.base.verifyQuery(
 			this.supabase
-				.table("score_history")
+				.from("score_history")
 				.select("*")
 				.eq("event", eventId)
 				.in("player", playerNames)
@@ -135,7 +135,7 @@ export class EventService {
 
 		const league = await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.select("draft_complete")
 				.eq("league_id", leagueId)
 				.single()
@@ -147,7 +147,7 @@ export class EventService {
 
 		const event = await this.base.verifyQuery(
 			this.supabase
-				.table("events")
+				.from("events")
 				.select("start_weekend, complete")
 				.eq("id", eventId)
 				.single()
@@ -161,7 +161,7 @@ export class EventService {
 
 		const teams = await this.base.verifyQuery(
 			this.supabase
-				.table("teams")
+				.from("teams")
 				.select(`
 					team_id,
 					owner:managers!teams_team_owner_fkey(
@@ -183,7 +183,7 @@ export class EventService {
 
 		const allPlayers = await this.base.verifyQuery(
 			this.supabase
-				.table("team_players")
+				.from("team_players")
 				.select("team_id, player_name, joined_at, left_at")
 				.in("team_id", leaguemateIds)
 		);
@@ -201,7 +201,7 @@ export class EventService {
 		const playerNames = activePlayers.map((p) => p.player_name);
 		const allScores = await this.base.verifyQuery(
 			this.supabase
-				.table("score_history")
+				.from("score_history")
 				.select("*")
 				.eq("event", eventId)
 				.in("player", playerNames)
@@ -233,7 +233,7 @@ export class EventService {
 	async getPlayerPointsTimeline(player, joinedAt = null, leftAt = null) {
 		const scoreHistory = await this.base.verifyQuery(
 			this.supabase
-				.table("score_history")
+				.from("score_history")
 				.select(`
 					events(name, start_weekend),
 					rank,

@@ -15,7 +15,7 @@ export class LeagueService {
 
 		const data = await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.select(`
 					league_owner,
 					forfeit,
@@ -76,7 +76,7 @@ export class LeagueService {
 
 		const inserted = await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.insert({
 					league_name: leagueName,
 					league_owner: this.userId,
@@ -87,7 +87,7 @@ export class LeagueService {
 
 		await this.base.verifyQuery(
 			this.supabase
-				.table("managers")
+				.from("managers")
 				.update({ league_id: inserted[0].league_id })
 				.eq("user_id", this.userId)
 		);
@@ -104,7 +104,7 @@ export class LeagueService {
 		try {
 			check = await this.base.verifyQuery(
 				this.supabase
-					.table("leagues")
+					.from("leagues")
 					.select("league_id, locked")
 					.eq("league_id", leagueId)
 					.single()
@@ -119,7 +119,7 @@ export class LeagueService {
 
 		const members = await this.base.verifyQuery(
 			this.supabase
-				.table("managers")
+				.from("managers")
 				.select("*")
 				.eq("league_id", leagueId)
 		);
@@ -130,7 +130,7 @@ export class LeagueService {
 
 		await this.base.verifyQuery(
 			this.supabase
-				.table("managers")
+				.from("managers")
 				.update({ league_id: leagueId })
 				.eq("user_id", this.userId)
 		);
@@ -148,7 +148,7 @@ export class LeagueService {
 
 		const league = await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.select("*")
 				.eq("league_id", myLeague)
 				.single()
@@ -160,7 +160,7 @@ export class LeagueService {
 
 		const members = await this.base.verifyQuery(
 			this.supabase
-				.table("managers")
+				.from("managers")
 				.select("*")
 				.eq("league_id", myLeague)
 		);
@@ -172,25 +172,25 @@ export class LeagueService {
 
 			if (myTeam) {
 				await this.base.verifyQuery(
-					this.supabase.table("teams").delete().eq("team_id", myTeam)
+					this.supabase.from("teams").delete().eq("team_id", myTeam)
 				);
 			}
 
 			await this.base.verifyQuery(
-				this.supabase.table("leagues").delete().eq("league_id", myLeague)
+				this.supabase.from("leagues").delete().eq("league_id", myLeague)
 			);
 
 			return true;
 		} else {
 			if (myTeam) {
 				await this.base.verifyQuery(
-					this.supabase.table("teams").delete().eq("team_id", myTeam)
+					this.supabase.from("teams").delete().eq("team_id", myTeam)
 				);
 			}
 
 			await this.base.verifyQuery(
 				this.supabase
-					.table("managers")
+					.from("managers")
 					.update({ league_id: null })
 					.eq("user_id", this.userId)
 			);
@@ -207,7 +207,7 @@ export class LeagueService {
 
 		const league = await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.select("league_owner, locked")
 				.eq("league_id", leagueId)
 				.single()
@@ -222,7 +222,7 @@ export class LeagueService {
 
 		const managers = await this.base.verifyQuery(
 			this.supabase
-				.table("managers")
+				.from("managers")
 				.select("user_id, manager_name")
 				.eq("league_id", leagueId)
 		);
@@ -251,7 +251,7 @@ export class LeagueService {
 
 		await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.update({
 					draft_order: draftOrder,
 					pick_turn: draftOrder[0],
@@ -270,7 +270,7 @@ export class LeagueService {
 
 		const league = await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.select("league_owner, locked, draft_order")
 				.eq("league_id", leagueId)
 				.single()
@@ -288,7 +288,7 @@ export class LeagueService {
 
 		const managers = await this.base.verifyQuery(
 			this.supabase
-				.table("managers")
+				.from("managers")
 				.select("user_id")
 				.eq("league_id", leagueId)
 		);
@@ -302,7 +302,7 @@ export class LeagueService {
 
 		await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.update({ locked: true })
 				.eq("league_id", leagueId)
 				.eq("league_owner", this.userId)
@@ -326,7 +326,7 @@ export class LeagueService {
 
 		const league = await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.select("league_owner, locked")
 				.eq("league_id", leagueId)
 				.single()
@@ -338,7 +338,7 @@ export class LeagueService {
 
 		await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.update({ forfeit })
 				.eq("league_id", leagueId)
 		);
@@ -354,7 +354,7 @@ export class LeagueService {
 
 		const data = await this.base.verifyQuery(
 			this.supabase
-				.table("league_history")
+				.from("league_history")
 				.select("*")
 				.eq("league_id", leagueId)
 				.order("created_at", { ascending: true })
@@ -371,7 +371,7 @@ export class LeagueService {
 
 		const data = await this.base.verifyQuery(
 			this.supabase
-				.table("league_chat")
+				.from("league_chat")
 				.select("*")
 				.eq("league_id", leagueId)
 				.order("created_at", { ascending: true })
@@ -400,7 +400,7 @@ export class LeagueService {
 
 		await this.base.verifyQuery(
 			this.supabase
-				.table("league_chat")
+				.from("league_chat")
 				.insert({
 					league_id: leagueId,
 					message,

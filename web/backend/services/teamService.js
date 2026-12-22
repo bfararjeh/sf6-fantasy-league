@@ -13,7 +13,7 @@ export class TeamService {
 
 		const data = await this.base.verifyQuery(
 			this.supabase
-				.table("teams")
+				.from("teams")
 				.select(`
 					team_name,
 					team_players(
@@ -69,7 +69,7 @@ export class TeamService {
 
 		await this.base.verifyQuery(
 			this.supabase
-				.table("teams")
+				.from("teams")
 				.insert({
 					league_id: myLeague,
 					team_owner: this.userId,
@@ -93,7 +93,7 @@ export class TeamService {
 
 		const leagueRows = await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.select("draft_order, pick_turn, pick_direction, locked, draft_complete")
 				.eq("league_id", myLeague)
 		);
@@ -111,7 +111,7 @@ export class TeamService {
 
 		const playerCheck = await this.base.verifyQuery(
 			this.supabase
-				.table("players")
+				.from("players")
 				.select("name")
 				.eq("name", playerName)
 		);
@@ -122,7 +122,7 @@ export class TeamService {
 
 		const takenPlayers = await this.base.verifyQuery(
 			this.supabase
-				.table("team_players")
+				.from("team_players")
 				.select("player_name, team_id, left_at")
 				.eq("league_id", myLeague)
 		);
@@ -153,7 +153,7 @@ export class TeamService {
 			if (direction === -1 && teamPlayerCount === 4) {
 				await this.base.verifyQuery(
 					this.supabase
-						.table("leagues")
+						.from("leagues")
 						.update({ draft_complete: true })
 						.eq("league_id", myLeague)
 				);
@@ -164,7 +164,7 @@ export class TeamService {
 
 		await this.base.verifyQuery(
 			this.supabase
-				.table("leagues")
+				.from("leagues")
 				.update({
 					pick_turn: nextPick,
 					pick_direction: direction,
@@ -174,7 +174,7 @@ export class TeamService {
 
 		await this.base.verifyQuery(
 			this.supabase
-				.table("team_players")
+				.from("team_players")
 				.insert({
 					league_id: myLeague,
 					team_id: myTeam,

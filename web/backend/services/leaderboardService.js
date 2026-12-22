@@ -13,7 +13,7 @@ export class LeaderboardService {
 
 		const data = await this.base.verifyQuery(
 			this.supabase
-				.table("teams")
+				.from("teams")
 				.select(`
 					team_id,
 					team_name,
@@ -96,7 +96,7 @@ export class LeaderboardService {
 
 	async getPlayers() {
 		const players = await this.base.verifyQuery(
-			this.supabase.table("players").select("*")
+			this.supabase.from("players").select("*")
 		);
 		return players || [];
 	}
@@ -104,7 +104,7 @@ export class LeaderboardService {
 	async getGlobalStats() {
 		const globalStats = await this.base.verifyQuery(
 			this.supabase
-				.table("global_stats")
+				.from("global_stats")
 				.select("*")
 				.order("run_at", { ascending: false })
 				.limit(1)

@@ -8,7 +8,7 @@ export class TradeService {
 	async getTradeWindows() {
 		const data = await this.base.verifyQuery(
 			this.supabase
-				.table("trade_windows")
+				.from("trade_windows")
 				.select("*")
 				.order("start_date", { ascending: true })
 		);
@@ -18,7 +18,7 @@ export class TradeService {
 	async getOpenRequests(userId) {
 		const data = await this.base.verifyQuery(
 			this.supabase
-				.table("trade_requests")
+				.from("trade_requests")
 				.select("*")
 				.or(`initiator_id.eq.${userId},receiver_id.eq.${userId}`)
 		);
@@ -33,7 +33,7 @@ export class TradeService {
 
 		const claimed = await this.base.verifyQuery(
 			this.supabase
-				.table("team_players")
+				.from("team_players")
 				.select("player_name")
 				.eq("league_id", leagueId)
 				.is("left_at", null)
@@ -45,7 +45,7 @@ export class TradeService {
 		}
 
 		const allPlayers = await this.base.verifyQuery(
-			this.supabase.table("players").select("*")
+			this.supabase.from("players").select("*")
 		);
 
 		return (allPlayers || []).filter((p) => !claimedNames.has(p.name));
@@ -59,7 +59,7 @@ export class TradeService {
 
 		const data = await this.base.verifyQuery(
 			this.supabase
-				.table("trades")
+				.from("trades")
 				.select("*")
 				.eq("league_id", leagueId)
 				.order("completed_at", { ascending: false })
@@ -72,7 +72,7 @@ export class TradeService {
 
 		const windows = await this.base.verifyQuery(
 			this.supabase
-				.table("trade_windows")
+				.from("trade_windows")
 				.select("*")
 				.lte("start_date", now)
 				.gte("end_date", now)
@@ -91,7 +91,7 @@ export class TradeService {
 
 		const receiverData = await this.base.verifyQuery(
 			this.supabase
-				.table("managers")
+				.from("managers")
 				.select("league_id")
 				.eq("user_id", receiverId)
 				.single()
@@ -111,7 +111,7 @@ export class TradeService {
 
 		const initRoster = await this.base.verifyQuery(
 			this.supabase
-				.table("team_players")
+				.from("team_players")
 				.select("roster_id")
 				.eq("team_id", initiatorTeam)
 				.eq("player_name", initiatorPlayer)
@@ -124,7 +124,7 @@ export class TradeService {
 
 		const receiverTeam = await this.base.verifyQuery(
 			this.supabase
-				.table("teams")
+				.from("teams")
 				.select("team_id")
 				.eq("league_id", initiatorLeague)
 				.eq("team_owner", receiverId)
@@ -137,7 +137,7 @@ export class TradeService {
 
 		const recRoster = await this.base.verifyQuery(
 			this.supabase
-				.table("team_players")
+				.from("team_players")
 				.select("roster_id")
 				.eq("team_id", receiverTeam.team_id)
 				.eq("player_name", receiverPlayer)
@@ -154,7 +154,7 @@ export class TradeService {
 		]) {
 			const count = await this.base.verifyQuery(
 				this.supabase
-					.table("trades")
+					.from("trades")
 					.select("trade_id")
 					.eq("league_id", initiatorLeague)
 					.eq("trade_window_id", windowId)
@@ -166,7 +166,7 @@ export class TradeService {
 		}
 
 		await this.base.verifyQuery(
-			this.supabase.table("trade_requests").insert({
+			this.supabase.from("trade_requests").insert({
 				initiator_id: initiatorId,
 				receiver_id: receiverId,
 				league_id: initiatorLeague,
@@ -200,7 +200,7 @@ export class TradeService {
 	async rejectRequest(requestId) {
 		await this.base.verifyQuery(
 			this.supabase
-				.table("trade_requests")
+				.from("trade_requests")
 				.delete()
 				.eq("request_id", requestId)
 				.eq("receiver_id", this.userId)
@@ -211,7 +211,7 @@ export class TradeService {
 	async deleteRequest(requestId) {
 		await this.base.verifyQuery(
 			this.supabase
-				.table("trade_requests")
+				.from("trade_requests")
 				.delete()
 				.eq("request_id", requestId)
 				.eq("initiator_id", this.userId)
@@ -224,7 +224,7 @@ export class TradeService {
 
 		const windows = await this.base.verifyQuery(
 			this.supabase
-				.table("trade_windows")
+				.from("trade_windows")
 				.select("*")
 				.lte("start_date", now)
 				.gte("end_date", now)

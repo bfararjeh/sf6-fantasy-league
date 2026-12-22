@@ -6,6 +6,7 @@ import { SignupService } from "../services/signupService.js";
 import { BaseService } from "../services/baseService.js";
 import { LeagueService } from "../services/leagueService.js";
 import { TeamService } from "../services/teamService.js";
+import { getSupabaseClient } from "../db/supabaseClient.js";
 import { createApp } from "../server.js";
 
 function makeMockBase({ userId = "u1", leagueId = "l1", teamId = "t1", tables = {} } = {}) {
@@ -72,7 +73,7 @@ function makeMockBase({ userId = "u1", leagueId = "l1", teamId = "t1", tables = 
 
 	let uploadedAvatar = null;
 	const supabase = {
-		table: (name) => makeBuilder(name),
+		from: (name) => makeBuilder(name),
 		storage: {
 			from: () => ({
 				upload: async (fileName, buf, opts) => {
@@ -228,4 +229,10 @@ test("Express app health endpoint and auth guard work correctly", async () => {
 	} finally {
 		server.close();
 	}
+});
+
+test("getSupabaseClient exposes Supabase JS v2 .from() query builder", () => {
+	const client = getSupabaseClient();
+	assert.equal(typeof client.from, "function");
+	assert.equal(client.table, undefined);
 });

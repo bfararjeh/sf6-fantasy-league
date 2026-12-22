@@ -148,7 +148,7 @@ export class BaseService {
 	async getMyUsername() {
 		const data = await this.verifyQuery(
 			this.supabase
-				.table("managers")
+				.from("managers")
 				.select("manager_name")
 				.eq("user_id", this.userId)
 		);
@@ -161,7 +161,7 @@ export class BaseService {
 	async getMyLeague() {
 		const data = await this.verifyQuery(
 			this.supabase
-				.table("managers")
+				.from("managers")
 				.select("league_id")
 				.eq("user_id", this.userId)
 		);
@@ -174,7 +174,7 @@ export class BaseService {
 	async getMyTeam() {
 		const data = await this.verifyQuery(
 			this.supabase
-				.table("teams")
+				.from("teams")
 				.select("team_id")
 				.eq("team_owner", this.userId)
 		);
@@ -187,7 +187,7 @@ export class BaseService {
 	async getSystemState() {
 		const data = await this.verifyQuery(
 			this.supabase
-				.table("system_state")
+				.from("system_state")
 				.select("blocking, warning_message, banner_message, version, min_version, updated_at")
 				.order("updated_at", { ascending: false })
 				.limit(1)
