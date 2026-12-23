@@ -1,5 +1,8 @@
-const SUPABASE_WS_URL =
-	'wss://idnmrntzyljrppeocbpa.supabase.co/realtime/v1/websocket?apikey=sb_publishable_oLJyY3yFFqYoXP3-xvzTWA_aS6dGneP&vsn=1.0.0';
+import { env } from '$env/dynamic/public';
+
+const DEFAULT_SUPABASE_URL = 'https://idnmrntzyljrppeocbpa.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_oLJyY3yFFqYoXP3-xvzTWA_aS6dGneP';
+const MAX_RECONNECT_ATTEMPTS = 10;
 
 /**
  * Manages the Phoenix WebSocket subscription for live league history and chat updates.
@@ -22,11 +25,13 @@ export class RealtimeListener {
 		this.reconnectTimer = null;
 		this.stopped = false;
 		this.refCounter = 1;
+		this.reconnectAttempts = 0;
 	}
 
 	start() {
 		if (typeof WebSocket === 'undefined' || !this.leagueId || !this.accessToken) return;
 		this.stopped = false;
+		this.reconnectAttempts = 0;
 		this._connect();
 	}
 
@@ -41,10 +46,16 @@ export class RealtimeListener {
 			[chatTopic]: 'chat',
 		};
 
-		const ws = new WebSocket(SUPABASE_WS_URL);
+		const baseHttpUrl = (env.PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, '');
+		const wsBase = baseHttpUrl.replace(/^http/, 'ws');
+		const anonKey = env.PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
+		const wsUrl = `${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(anonKey)}&vsn=1.0.0`;
+
+		const ws = new WebSocket(wsUrl);
 		this.ws = ws;
 
 		ws.onopen = () => {
+			this.reconnectAttempts = 0;
 			for (const topic of Object.keys(topics)) {
 				ws.send(
 					JSON.stringify({
@@ -87,8 +98,10 @@ export class RealtimeListener {
 
 		ws.onclose = () => {
 			this._clearHeartbeat();
-			if (!this.stopped) {
-				this.reconnectTimer = setTimeout(() => this._connect(), 3000);
+			if (!this.stopped && this.reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+				const delayMs = Math.min(3000 * 2 ** this.reconnectAttempts, 30000);
+				this.reconnectAttempts += 1;
+				this.reconnectTimer = setTimeout(() => this._connect(), delayMs);
 			}
 		};
 

@@ -5,10 +5,8 @@ export async function load({ locals }) {
 	const session = locals.session;
 	/** @type {import('$lib/types.js').SystemState} */
 	let systemState = {
-		blocking: false,
-		warning_message: null,
-		prompt_message: null,
 		banner_message: null,
+		season: 13,
 		updated_at: null,
 	};
 

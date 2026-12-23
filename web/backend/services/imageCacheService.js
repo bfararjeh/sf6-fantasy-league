@@ -1,24 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FRONTEND_IMAGES = path.resolve(__dirname, '../../frontend/static/images');
-
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 200;
-
-/**
- * Loads a fallback PNG image from the local frontend static folder if available.
- *
- * @param {string} filename
- * @returns {Buffer | null}
- */
-function resolvePlaceholder(filename) {
-	const p = path.join(FRONTEND_IMAGES, filename);
-	if (fs.existsSync(p)) return fs.readFileSync(p);
-	return null;
-}
 
 export class ImageCacheService {
 	/** @type {Map<string, { buffer: Buffer, etag: string, contentType: string, cachedAt: number }>} */
@@ -56,7 +37,9 @@ export class ImageCacheService {
 	}
 
 	/**
-	 * Returns cached image bytes if fresh or unchanged by ETag; otherwise downloads from Storage or falls back to placeholder.
+	 * Returns cached image bytes if fresh or unchanged by ETag; otherwise downloads from Storage.
+	 * Returns `null` when missing so the frontend serves its local static placeholder cleanly even when
+	 * the backend is deployed standalone on a separate container.
 	 *
 	 * @param {import('./baseService.js').BaseService} baseService
 	 * @param {string} bucket
@@ -93,13 +76,6 @@ export class ImageCacheService {
 				buffer: fetched.buffer,
 				contentType: fetched.contentType || 'image/webp',
 			};
-		}
-
-		// fallback to placeholder
-		const placeholderName = bucket === 'events' ? 'event_placeholder.png' : 'uni_placeholder.png';
-		const placeholder = resolvePlaceholder(placeholderName);
-		if (placeholder) {
-			return { buffer: placeholder, contentType: 'image/png' };
 		}
 
 		return null;

@@ -170,16 +170,17 @@
 		return items;
 	});
 
-	let sortedPickNames = $derived.by(() => {
+	let sortedPickPlayers = $derived.by(() => {
 		const takenSet = new Set(takenPlayers);
-		const names = (playersPool || [])
-			.map((p) => p.name)
-			.filter((n) => !takenSet.has(n))
-			.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
 		const q = pickSearch.trim().toLowerCase();
-		if (!q) return names;
-		return names.filter((n) => n.toLowerCase().includes(q));
+		return (playersPool || [])
+			.filter((p) => !takenSet.has(p.name) && (!q || p.name.toLowerCase().includes(q)))
+			.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 	});
+
+	let selectedPickPlayer = $derived(
+		(playersPool || []).find((p) => p.name === selectedPickName) || null,
+	);
 
 	// -- ACTIONS --
 
@@ -301,6 +302,34 @@
 				} catch (err) {
 					const msg = err instanceof Error ? err.message : String(err);
 					sessionStore.setStatus(`Failed to begin draft: ${msg}`, 2);
+				} finally {
+					busy = false;
+				}
+			},
+		};
+	}
+
+	function requestResetDraft() {
+		SoundManager.play('prompt');
+		confirmModal = {
+			open: true,
+			title: 'Reset Draft',
+			message:
+				'Resetting the unfinished draft will clear all drafted picks in this league and unlock the lobby. Continue?',
+			confirmText: 'Reset Draft',
+			cancelText: 'Cancel',
+			cancelMessage: 'Draft reset cancelled.',
+			action: async () => {
+				busy = true;
+				sessionStore.setStatus('Resetting draft...', 0);
+				try {
+					await apiRequest('/api/league/reset-draft', { method: 'POST' });
+					selectedPickName = '';
+					await refreshLeague();
+					sessionStore.setStatus('Draft reset! Lobby is unlocked.', 1);
+				} catch (err) {
+					const msg = err instanceof Error ? err.message : String(err);
+					sessionStore.setStatus(`Failed to reset draft: ${msg}`, 2);
 				} finally {
 					busy = false;
 				}
@@ -582,6 +611,15 @@
 							>
 								{ownerPanelOpen ? 'Close' : 'Settings'}
 							</button>
+						{:else if isOwner && isLocked && !isDraftComplete}
+							<button
+								type="button"
+								disabled={busy}
+								class="btn-e w-27.5"
+								onclick={requestResetDraft}
+							>
+								Reset Draft
+							</button>
 						{/if}
 						{#if isMyPick && hasTeam}
 							<button
@@ -707,29 +745,39 @@
 									<div
 										class="h-40 w-full max-w-65 overflow-y-auto rounded-sm border border-[#444] bg-card-bg sm:w-55"
 									>
-										{#each sortedPickNames as pname (pname)}
+										{#each sortedPickPlayers as p (p.name)}
 											<button
 												type="button"
-												onclick={() => (selectedPickName = pname)}
-												class="w-full cursor-pointer border-0 px-2.5 py-1 text-left text-[14px] text-white transition-colors {selectedPickName ===
-												pname
+												onclick={() => (selectedPickName = p.name)}
+												class="flex w-full cursor-pointer items-center justify-between gap-2 border-0 px-2.5 py-1 text-left text-[14px] text-white transition-colors {selectedPickName ===
+												p.name
 													? 'bg-[#ad9665] font-bold text-primary-bg'
 													: 'hover:bg-[#ad9665]/60'}"
 											>
-												{pname}
+												<span class="truncate">{p.name}</span>
+												<span class="shrink-0 text-[12px] opacity-80">
+													{p.cum_points ?? 0} pts
+												</span>
 											</button>
 										{/each}
 									</div>
 
-									<HoverImage
-										src={selectedPickName
-											? getPlayerUrl(selectedPickName)
-											: '/images/uni_placeholder.png'}
-										alt={selectedPickName || 'Preview'}
-										size={160}
-										borderColor="#BBBBBB"
-										borderWidth={2}
-									/>
+									<div class="flex flex-col items-center gap-1.5">
+										<HoverImage
+											src={selectedPickName
+												? getPlayerUrl(selectedPickName)
+												: '/images/uni_placeholder.png'}
+											alt={selectedPickName || 'Preview'}
+											size={160}
+											borderColor="#BBBBBB"
+											borderWidth={2}
+										/>
+										{#if selectedPickPlayer}
+											<span class="text-center text-[13px] text-[#BBBBBB]">
+												{selectedPickPlayer.region} • {selectedPickPlayer.cum_points ?? 0} pts
+											</span>
+										{/if}
+									</div>
 								</div>
 
 								<button

@@ -89,13 +89,13 @@ export async function previewScores(client, { eventId, rawText }) {
 }
 
 /**
- * Inserts confirmed event scores into score_history, triggers master_update(), and marks the event complete.
+ * Atomically submits confirmed event scores via submit_event_scores RPC (and optionally publishes a live banner).
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
- * @param {{ eventId?: number | string, entries?: { player?: string, placement?: number }[] }} params
- * @returns {Promise<{ eventId: number, eventName: string, insertedCount: number, rows: { player: string, event: number, rank: number, points: number }[] }>}
+ * @param {{ eventId?: number | string, entries?: { player?: string, placement?: number }[], publishBanner?: boolean }} params
+ * @returns {Promise<{ eventId: number, eventName: string, insertedCount: number, bannerPublished: boolean, rows: { player: string, event: number, rank: number, points: number }[] }>}
  */
-export async function submitScores(client, { eventId, entries }) {
+export async function submitScores(client, { eventId, entries, publishBanner = false }) {
 	if (!Array.isArray(entries) || entries.length === 0) {
 		throw new Error('No player entries to submit.');
 	}
@@ -139,23 +139,39 @@ export async function submitScores(client, { eventId, entries }) {
 		};
 	});
 
-	const { error: insertErr } = await client.from('score_history').insert(rowsToInsert);
-	if (insertErr) throw new Error(`score_history insert failed: ${insertErr.message}`);
+	const rpcRows = rowsToInsert.map(({ player, rank, points }) => ({ player, rank, points }));
+	const { error: rpcErr } = await client.rpc('submit_event_scores', {
+		p_event_id: event.id,
+		p_rows: rpcRows,
+	});
+	if (rpcErr) throw new Error(`submit_event_scores RPC failed: ${rpcErr.message}`);
 
-	const { error: rpcErr } = await client.rpc('master_update');
-	if (rpcErr) throw new Error(`master_update RPC failed: ${rpcErr.message}`);
+	let bannerPublished = false;
+	if (publishBanner) {
+		const { data: latestState } = await client
+			.from('system_state')
+			.select('season')
+			.order('updated_at', { ascending: false })
+			.limit(1)
+			.maybeSingle();
 
-	const { error: updateErr } = await client
-		.from('events')
-		.update({ complete: true })
-		.eq('id', event.id);
-
-	if (updateErr) throw new Error(`Failed marking event complete: ${updateErr.message}`);
+		const { error: bannerErr } = await client.from('system_state').insert({
+			banner_message: `Scores are now live for ${event.name}!`,
+			season: typeof latestState?.season === 'number' ? latestState.season : 13,
+			version: '2.0.0',
+			min_version: '2.0.0',
+		});
+		if (bannerErr) {
+			throw new Error(`Scores saved, but banner publish failed: ${bannerErr.message}`);
+		}
+		bannerPublished = true;
+	}
 
 	return {
 		eventId: event.id,
 		eventName: event.name,
 		insertedCount: rowsToInsert.length,
+		bannerPublished,
 		rows: rowsToInsert,
 	};
 }

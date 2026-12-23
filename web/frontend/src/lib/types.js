@@ -12,10 +12,9 @@
 
 /**
  * @typedef {Object} SystemState
- * @property {boolean} blocking
- * @property {string | null} warning_message
- * @property {string | null} prompt_message
  * @property {string | null} banner_message
+ * @property {number} [season]
+ * @property {string | null} [version]
  * @property {string | null} updated_at
  */
 

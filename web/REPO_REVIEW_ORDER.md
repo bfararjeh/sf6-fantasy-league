@@ -1,19 +1,19 @@
 # SF6 Fantasy League — Full Repo Review Order
 
 > [!NOTE]
-> This checklist is scheduled for **Step 3** (bundled alongside your frontend overhaul, after the Supabase audit and P0/P1 logic fixes) so you only have to do one full pass once the code settles.
+> Use this checklist alongside **[CHANGE_NOTES.md](./CHANGE_NOTES.md)**, **[TODO_NOTES.md](./TODO_NOTES.md)**, and **[FUTURE_FEATURES.md](./FUTURE_FEATURES.md)** to review the full codebase before building new features and overhauling the frontend.
 
-All active web code lives inside `web/` on the `web-app` branch. Reviewing in this order moves from high-level architecture → security & backend → SvelteKit server boundary → client plumbing → UI → local admin.
+All active web code lives inside `web/`. Reviewing in this order moves from high-level architecture → security & backend → SvelteKit server boundary → client plumbing → UI → local admin.
 
 ---
 
 ## 1. Docs & Tooling Config
 Start here for the map of what changed vs. the legacy Python client and how formatting/linting/scripts work:
 
-- [ ] [REVIEW_NOTES.md](./REVIEW_NOTES.md) — new web infrastructure, bug fixes, and mobile additions
-- [ ] [SUPABASE_AUDIT_NOTES.md](./SUPABASE_AUDIT_NOTES.md) — RLS, Storage, Realtime, RPC migrations, and indexes
-- [ ] [SYSTEM_DESIGN_NOTES.md](./SYSTEM_DESIGN_NOTES.md) — game-logic bugs and P0/P1/P2 improvements
-- [ ] [HOSTING_NOTES.md](./HOSTING_NOTES.md) — local Windows/macOS dev setup + Railway/Namecheap hosting
+- [ ] [CHANGE_NOTES.md](./CHANGE_NOTES.md) — consolidated post-change architecture, Supabase security audit, bug fixes, and `systems-audit` improvements
+- [ ] [TODO_NOTES.md](./TODO_NOTES.md) — open UI overhaul items and optional pre-launch hardening
+- [ ] [FUTURE_FEATURES.md](./FUTURE_FEATURES.md) — finalized feature & QoL roadmap (multi-league, global leaderboard + Hall of Fame, stats, etc.)
+- [ ] [HOSTING_NOTES.md](./HOSTING_NOTES.md) — *(separate deployment doc)* local Windows/macOS dev setup + Railway/Namecheap hosting
 - [ ] [package.json](./package.json) — workspace scripts (`dev`, `lint`, `check`, `test:*`, `build`, `admin`)
 - [ ] [eslint.config.js](./eslint.config.js) & [.prettierrc.js](./.prettierrc.js) — ESLint, `eslint-plugin-better-tailwindcss`, and Prettier config
 - [ ] [scripts/dev.js](./scripts/dev.js) — cross-platform Windows/macOS runner for backend + frontend
@@ -93,6 +93,6 @@ Standalone score-entry & event-creation tool (`127.0.0.1:3002`, **never deployed
 
 - [ ] [admin/server.js](./admin/server.js) — loopback binding (`127.0.0.1`), Host/Origin checks, admin API endpoints
 - [ ] [admin/lib/fuzzyMatcher.js](./admin/lib/fuzzyMatcher.js) — sponsor-tag stripping, placement parsing, Levenshtein matcher
-- [ ] [admin/services/eventHandler.js](./admin/services/eventHandler.js) & [admin/services/scoreHandler.js](./admin/services/scoreHandler.js) — event creation, score preview & `master_update()` submission
+- [ ] [admin/services/eventHandler.js](./admin/services/eventHandler.js), [admin/services/scoreHandler.js](./admin/services/scoreHandler.js), & [admin/services/adminToolsHandler.js](./admin/services/adminToolsHandler.js) — event creation, atomic score submission, player/window management & banner/season maintenance
 - [ ] [admin/public/index.html](./admin/public/index.html) — local admin browser UI
 - [ ] `web/admin/tests/` — fuzzy matcher & localhost/origin security unit tests

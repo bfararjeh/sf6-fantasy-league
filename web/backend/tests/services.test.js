@@ -4,7 +4,7 @@ import sharp from 'sharp';
 
 import { SignupService } from '../services/signupService.js';
 import { BaseService } from '../services/baseService.js';
-import { TtlCache } from '../services/ttlCache.js';
+import { TtlCache, globalCache } from '../services/ttlCache.js';
 import { LeagueService } from '../services/leagueService.js';
 import { TeamService } from '../services/teamService.js';
 import { TradeService } from '../services/tradeService.js';
@@ -42,6 +42,7 @@ function makeMockBase({ userId = 'u1', leagueId = 'l1', teamId = 't1', tables = 
 		let pendingInsert = null;
 		/** @type {unknown} */
 		let pendingUpdate = null;
+		let pendingDelete = false;
 
 		const api = {
 			select: () => api,
@@ -86,7 +87,10 @@ function makeMockBase({ userId = 'u1', leagueId = 'l1', teamId = 't1', tables = 
 				updates.push({ table: tableName, payload });
 				return api;
 			},
-			delete: () => api,
+			delete: () => {
+				pendingDelete = true;
+				return api;
+			},
 			/**
 			 * @param {(value: { data: unknown, error: null }) => unknown} resolve
 			 * @param {(reason?: unknown) => unknown} [reject]
@@ -100,6 +104,9 @@ function makeMockBase({ userId = 'u1', leagueId = 'l1', teamId = 't1', tables = 
 						return resolve({ data: [pendingUpdate], error: null });
 					}
 					const rows = (tables[tableName] || []).filter((r) => filters.every((f) => f(r)));
+					if (pendingDelete) {
+						return resolve({ data: rows, error: null });
+					}
 					return resolve({
 						data: singleMode ? rows[0] || null : rows,
 						error: null,
@@ -151,14 +158,30 @@ function makeMockBase({ userId = 'u1', leagueId = 'l1', teamId = 't1', tables = 
 	return base;
 }
 
-test('SignupService validation rejects invalid inputs', async () => {
+test('SignupService validation accepts hyphens and rejects invalid inputs', async () => {
 	const signup = new SignupService();
 	await assert.rejects(() => signup.signup('a@b.com', 'short', 'validUser'), /at least 8/);
 	await assert.rejects(() => signup.signup('a@b.com', 'password123', 'a'), /between 2 and 16/);
 	await assert.rejects(() => signup.signup('a@b.com', 'password123', 'bad user!'), /only include/);
+
+	/** @type {string | null} */
+	let sentName = null;
+	signup.supabase = /** @type {import('@supabase/supabase-js').SupabaseClient} */ (
+		/** @type {unknown} */ ({
+			auth: {
+				/** @param {{ options?: { data?: { manager_name?: string } } }} opts */
+				signUp: async (opts) => {
+					sentName = opts.options?.data?.manager_name ?? null;
+					return { data: { user: { id: 'u1' } }, error: null };
+				},
+			},
+		})
+	);
+	assert.equal(await signup.signup('a@b.com', 'password123', 'aj-fgc'), true);
+	assert.equal(sentName, 'aj-fgc');
 });
 
-test('LeagueService validation enforces league name, forfeit, and chat rules', async () => {
+test('LeagueService validation allows spaces/punctuation, rejects invalid chars, and supports resetDraft', async () => {
 	const base = makeMockBase({
 		leagueId: null,
 		teamId: null,
@@ -166,7 +189,12 @@ test('LeagueService validation enforces league name, forfeit, and chat rules', a
 	const ls = new LeagueService(base);
 
 	await assert.rejects(() => ls.createThenJoinLeague('abc'), /between 4 and 24/);
-	await assert.rejects(() => ls.createThenJoinLeague('bad name'), /only include/);
+	await assert.rejects(() => ls.createThenJoinLeague('bad@name'), /only include/);
+	await ls.createThenJoinLeague('SF6 Boys');
+	assert.deepEqual(base._rpcs[0], {
+		name: 'create_league',
+		params: { p_league_name: 'SF6 Boys' },
+	});
 
 	const baseInLeague = makeMockBase({
 		userId: 'u1',
@@ -177,25 +205,40 @@ test('LeagueService validation enforces league name, forfeit, and chat rules', a
 	});
 	const lsIn = new LeagueService(baseInLeague);
 	await assert.rejects(() => lsIn.setForfeit('abc'), /between 4 and 64/);
-	await assert.rejects(() => lsIn.setForfeit('bad@forfeit'), /only include/);
-	assert.equal(await lsIn.setForfeit('Buy everyone lunch'), true);
+	await assert.rejects(() => lsIn.setForfeit('bad@forfeit'), /unsupported characters/);
+	assert.equal(await lsIn.setForfeit('Loser buys $20 lunch!'), true);
 	assert.deepEqual(baseInLeague._rpcs[0], {
 		name: 'set_forfeit',
-		params: { p_forfeit: 'Buy everyone lunch' },
+		params: { p_forfeit: 'Loser buys $20 lunch!' },
 	});
 
+	assert.equal(await lsIn.resetDraft(), true);
+	assert.deepEqual(baseInLeague._rpcs[1], {
+		name: 'reset_draft',
+		params: undefined,
+	});
+
+	await assert.rejects(() => lsIn.sendChatMessage('   ', 'u1'), /between 1 and 128/);
 	await assert.rejects(() => lsIn.sendChatMessage('hello <script>', 'u1'), /illegal characters/);
-	assert.equal(await lsIn.sendChatMessage('Good luck everyone!', 'Alice'), true);
+	assert.equal(await lsIn.sendChatMessage('GGs 2-0! (FT5) :)', 'Alice'), true);
 	await assert.rejects(() => lsIn.sendChatMessage('Second fast msg', 'Alice'), /Please wait/);
 });
 
-test('TeamService delegates draft picks to pick_player RPC and validates empty names', async () => {
+test('TeamService delegates createTeam and draft picks to RPCs and validates inputs', async () => {
 	const base = makeMockBase({ userId: 'u3', leagueId: 'l1', teamId: 't3' });
 	const ts = new TeamService(base);
 
+	await assert.rejects(() => ts.createTeam('ab'), /between 4 and 24/);
+	await assert.rejects(() => ts.createTeam('bad@team'), /only include/);
+	await ts.createTeam('Team Tokido');
+	assert.deepEqual(base._rpcs[0], {
+		name: 'create_team',
+		params: { p_team_name: 'Team Tokido' },
+	});
+
 	await assert.rejects(() => ts.pickPlayer(''), /must be provided/);
 	assert.equal(await ts.pickPlayer('MenaRD'), true);
-	assert.deepEqual(base._rpcs[0], {
+	assert.deepEqual(base._rpcs[1], {
 		name: 'pick_player',
 		params: { p_player_name: 'MenaRD' },
 	});
@@ -326,8 +369,10 @@ test('TradeService.getOpenRequests returns empty when no window is active and sc
 	assert.equal(scoped[0].request_id, 'r2');
 });
 
-test('BaseService.assignAvatar rejects non-square images and compresses square images to WebP <= 200KB', async () => {
+test('BaseService.assignAvatar center-crops non-square images and caps size at 512x512 WebP <= 200KB', async () => {
 	const base = makeMockBase({ userId: 'user-123' });
+
+	await assert.rejects(() => base.assignAvatar(Buffer.from('not-an-image')), /Invalid image file/);
 
 	const rectPng = await sharp({
 		create: { width: 200, height: 100, channels: 3, background: { r: 255, g: 0, b: 0 } },
@@ -335,19 +380,28 @@ test('BaseService.assignAvatar rejects non-square images and compresses square i
 		.png()
 		.toBuffer();
 
-	await assert.rejects(() => base.assignAvatar(rectPng), /1:1 aspect ratio/);
+	await base.assignAvatar(rectPng);
+	const rectUpload = base._getUploadedAvatar();
+	assert.ok(rectUpload);
+	assert.equal(rectUpload.fileName, 'user-123.webp');
+	assert.ok(rectUpload.buf.length <= 200 * 1024);
+	const rectMeta = await sharp(rectUpload.buf).metadata();
+	assert.equal(rectMeta.width, 100);
+	assert.equal(rectMeta.height, 100);
 
-	const squarePng = await sharp({
-		create: { width: 256, height: 256, channels: 3, background: { r: 16, g: 25, b: 77 } },
+	const largePng = await sharp({
+		create: { width: 800, height: 600, channels: 3, background: { r: 16, g: 25, b: 77 } },
 	})
 		.png()
 		.toBuffer();
 
-	await base.assignAvatar(squarePng);
-	const uploaded = base._getUploadedAvatar();
-	assert.ok(uploaded);
-	assert.equal(uploaded.fileName, 'user-123.webp');
-	assert.ok(uploaded.buf.length <= 200 * 1024);
+	await base.assignAvatar(largePng);
+	const largeUpload = base._getUploadedAvatar();
+	assert.ok(largeUpload);
+	assert.ok(largeUpload.buf.length <= 200 * 1024);
+	const largeMeta = await sharp(largeUpload.buf).metadata();
+	assert.equal(largeMeta.width, 512);
+	assert.equal(largeMeta.height, 512);
 });
 
 test('Express app health endpoint and auth guard work correctly', async () => {
@@ -505,4 +559,95 @@ test('EventService.getUserEventScores matches Postgres update_team_points tenure
 	);
 	assert.equal(scores[0].points, 100);
 	assert.equal(scores[1].points, 60);
+});
+
+test('LeaderboardService.getLeaguePlayerOwners maps claimed league players and returns {} when not in a league', async () => {
+	const noLeagueLb = new LeaderboardService(makeMockBase({ leagueId: null }));
+	assert.deepEqual(await noLeagueLb.getLeaguePlayerOwners(), {});
+
+	const base = makeMockBase({
+		leagueId: 'l1',
+		tables: {
+			team_players: [
+				{
+					league_id: 'l1',
+					player_name: 'Tokido',
+					left_at: null,
+					team: { owner: { manager_name: 'Alice' } },
+				},
+				{
+					league_id: 'l1',
+					player_name: 'Punk',
+					left_at: '2026-04-01T00:00:00Z',
+					team: { owner: { manager_name: 'Bob' } },
+				},
+			],
+		},
+	});
+	const lb = new LeaderboardService(base);
+	assert.deepEqual(await lb.getLeaguePlayerOwners(), { Tokido: 'Alice' });
+});
+
+test('EventService.getPlayerPointsTimeline reads active season from system_state when joinedAt is omitted', async () => {
+	globalCache.delete('system_state');
+	const base = makeMockBase({
+		tables: {
+			system_state: [{ season: 14 }],
+			score_history: [
+				{
+					player: 'Tokido',
+					rank: 1,
+					points: 100,
+					events: { name: 'Old Season Event', start_weekend: '2026-06-01T00:00:00Z' },
+				},
+				{
+					player: 'Tokido',
+					rank: 2,
+					points: 80,
+					events: { name: 'Season 14 Opener', start_weekend: '2027-04-01T00:00:00Z' },
+				},
+			],
+		},
+	});
+
+	try {
+		const es = new EventService(base);
+		const timeline = await es.getPlayerPointsTimeline('Tokido');
+		assert.equal(timeline.length, 1);
+		assert.equal(timeline[0].event_name, 'Season 14 Opener');
+		assert.equal(timeline[0].points_after, 80);
+	} finally {
+		globalCache.delete('system_state');
+	}
+});
+
+test('TradeService rejectRequest and deleteRequest fail cleanly when the request no longer exists', async () => {
+	const base = makeMockBase({
+		userId: 'u2',
+		tables: {
+			trade_requests: [{ request_id: 'req-1', initiator_id: 'u1', receiver_id: 'u2' }],
+		},
+	});
+	const trades = new TradeService(base);
+
+	assert.equal(await trades.rejectRequest('req-1'), true);
+	await assert.rejects(() => trades.rejectRequest('missing-id'), /no longer exists/);
+	await assert.rejects(() => trades.deleteRequest('req-1'), /no longer exists/);
+});
+
+test('BaseService.getMyTeam scopes team lookup by active league_id', async () => {
+	const base = makeMockBase({
+		userId: 'u1',
+		leagueId: 'league-new',
+		tables: {
+			managers: [{ user_id: 'u1', league_id: 'league-new' }],
+			teams: [
+				{ team_id: 'team-old', team_owner: 'u1', league_id: 'league-old' },
+				{ team_id: 'team-new', team_owner: 'u1', league_id: 'league-new' },
+			],
+		},
+	});
+	// Restore real getMyTeam behavior instead of stubbed teamId
+	const realBase = new BaseService(base.supabase, 'u1', 'tok');
+	assert.equal(await realBase.getMyTeam(), 'team-new');
 });

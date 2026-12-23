@@ -167,13 +167,17 @@ export class TradeService {
 	 * @returns {Promise<boolean>}
 	 */
 	async rejectRequest(requestId) {
-		await this.base.verifyQuery(
+		const rows = await this.base.verifyQuery(
 			this.supabase
 				.from('trade_requests')
 				.delete()
 				.eq('request_id', requestId)
-				.eq('receiver_id', this.userId),
+				.eq('receiver_id', this.userId)
+				.select('request_id'),
 		);
+		if (!rows || rows.length === 0) {
+			throw new Error('Trade request no longer exists.');
+		}
 		return true;
 	}
 
@@ -182,13 +186,17 @@ export class TradeService {
 	 * @returns {Promise<boolean>}
 	 */
 	async deleteRequest(requestId) {
-		await this.base.verifyQuery(
+		const rows = await this.base.verifyQuery(
 			this.supabase
 				.from('trade_requests')
 				.delete()
 				.eq('request_id', requestId)
-				.eq('initiator_id', this.userId),
+				.eq('initiator_id', this.userId)
+				.select('request_id'),
 		);
+		if (!rows || rows.length === 0) {
+			throw new Error('Trade request no longer exists.');
+		}
 		return true;
 	}
 
@@ -200,21 +208,16 @@ export class TradeService {
 	 * @returns {Promise<boolean>}
 	 */
 	async createPoolRequest(givePlayer, receivePlayer) {
-		const now = new Date().toISOString();
-
-		const windows = await this.base.verifyQuery(
-			this.supabase
-				.from('trade_windows')
-				.select('*')
-				.lte('start_date', now)
-				.gte('end_date', now)
-				.limit(1),
+		const nowMs = Date.now();
+		const windows = await this.getTradeWindows();
+		const activeWindow = windows.find(
+			(w) => new Date(w.start_date).getTime() <= nowMs && nowMs <= new Date(w.end_date).getTime(),
 		);
 
-		if (!windows || windows.length === 0) {
+		if (!activeWindow) {
 			throw new Error('There is no active trade window.');
 		}
-		const windowId = windows[0].id;
+		const windowId = activeWindow.id;
 
 		const leagueId = await this.base.getMyLeague();
 		if (!leagueId) {

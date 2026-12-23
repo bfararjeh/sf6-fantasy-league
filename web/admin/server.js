@@ -4,6 +4,18 @@ import express from 'express';
 import { getAdminClient } from './db/adminClient.js';
 import { appendEvent, listDistributions, listEvents } from './services/eventHandler.js';
 import { listPlayers, previewScores, submitScores } from './services/scoreHandler.js';
+import {
+	createPlayer,
+	createTradeWindow,
+	deleteTradeWindow,
+	getLatestSystemState,
+	listRegions,
+	listTradeWindows,
+	publishSystemState,
+	runComputeGlobalStats,
+	runMasterUpdate,
+	setPlayerQualified,
+} from './services/adminToolsHandler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -125,6 +137,109 @@ export function createAdminApp(clientProvider = getAdminClient) {
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
 			return res.status(400).json({ error: message });
+		}
+	});
+
+	app.get('/api/regions', async (_req, res) => {
+		try {
+			const regions = await listRegions(clientProvider());
+			return res.json({ regions });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(500).json({ error: message });
+		}
+	});
+
+	app.post('/api/players', async (req, res) => {
+		try {
+			const player = await createPlayer(clientProvider(), req.body ?? {});
+			return res.status(201).json({ player });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(400).json({ error: message });
+		}
+	});
+
+	app.patch('/api/players/:name/qualified', async (req, res) => {
+		try {
+			const player = await setPlayerQualified(clientProvider(), {
+				name: decodeURIComponent(req.params.name),
+				qualified: req.body?.qualified,
+			});
+			return res.json({ player });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(400).json({ error: message });
+		}
+	});
+
+	app.get('/api/trade-windows', async (_req, res) => {
+		try {
+			const windows = await listTradeWindows(clientProvider());
+			return res.json({ windows });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(500).json({ error: message });
+		}
+	});
+
+	app.post('/api/trade-windows', async (req, res) => {
+		try {
+			const window = await createTradeWindow(clientProvider(), req.body ?? {});
+			return res.status(201).json({ window });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(400).json({ error: message });
+		}
+	});
+
+	app.delete('/api/trade-windows/:id', async (req, res) => {
+		try {
+			const deleted = await deleteTradeWindow(clientProvider(), req.params.id);
+			return res.json({ deleted });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(400).json({ error: message });
+		}
+	});
+
+	app.get('/api/system-state', async (_req, res) => {
+		try {
+			const state = await getLatestSystemState(clientProvider());
+			return res.json({ state });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(500).json({ error: message });
+		}
+	});
+
+	app.post('/api/system-state', async (req, res) => {
+		try {
+			const state = await publishSystemState(clientProvider(), req.body ?? {});
+			return res.status(201).json({ state });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(400).json({ error: message });
+		}
+	});
+
+	app.post('/api/maintenance/master-update', async (_req, res) => {
+		try {
+			await runMasterUpdate(clientProvider());
+			return res.json({ success: true });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(500).json({ error: message });
+		}
+	});
+
+	app.post('/api/maintenance/global-stats', async (_req, res) => {
+		try {
+			await runComputeGlobalStats(clientProvider());
+			return res.json({ success: true });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(500).json({ error: message });
 		}
 	});
 

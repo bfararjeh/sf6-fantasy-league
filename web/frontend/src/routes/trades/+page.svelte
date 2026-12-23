@@ -32,11 +32,15 @@
 
 	// U2P state
 	let utpSearch = $state('');
-	let utpHoveredName = $state('Select a player');
+	/** @type {import('$lib/types.js').PlayerRow | null} */
+	let utpHoveredPlayer = $state(null);
 	/** @type {import('$lib/types.js').PlayerRow | null} */
 	let utpSelectedPool = $state(null);
 	/** @type {import('$lib/types.js').StandingPlayer | null} */
 	let utpSelectedMy = $state(null);
+	let activeUtpPool = $derived(
+		/** @type {import('$lib/types.js').PlayerRow | null} */ (utpSelectedPool || utpHoveredPlayer),
+	);
 
 	// U2U create state
 	/** @type {import('$lib/types.js').StandingEntry | null} */
@@ -182,7 +186,7 @@
 		utpSearch = '';
 		utpSelectedPool = null;
 		utpSelectedMy = null;
-		utpHoveredName = poolPlayers[0]?.name || 'Select a player';
+		utpHoveredPlayer = poolPlayers[0] || null;
 		subView = 'utp';
 		SoundManager.play('loaded');
 	}
@@ -433,7 +437,7 @@
 											{#each group.rows as trade (trade.trade_id)}
 												<tr class="h-23.75 border-b border-[#222222]">
 													<td class="px-3 py-2">
-														<div class="flex justify-center">
+														<div class="flex flex-col items-center gap-1">
 															<HoverImage
 																src={getAvatarUrl(trade.initiator_id, sessionStore.avatarVersion)}
 																alt={getUsername(trade.initiator_id)}
@@ -441,10 +445,13 @@
 																hoverScale={1.0}
 																tooltip={getUsername(trade.initiator_id)}
 															/>
+															<span class="text-[12px] text-[#CCCCCC]">
+																{getUsername(trade.initiator_id)}
+															</span>
 														</div>
 													</td>
 													<td class="px-3 py-2">
-														<div class="flex justify-center">
+														<div class="flex flex-col items-center gap-1">
 															<HoverImage
 																src={getPlayerUrl(trade.initiator_player)}
 																alt={trade.initiator_player}
@@ -452,10 +459,13 @@
 																hoverScale={1.0}
 																tooltip={trade.initiator_player}
 															/>
+															<span class="text-[12px] text-[#CCCCCC]">
+																{trade.initiator_player}
+															</span>
 														</div>
 													</td>
 													<td class="px-3 py-2">
-														<div class="flex justify-center">
+														<div class="flex flex-col items-center gap-1">
 															<HoverImage
 																src={getPlayerUrl(trade.receiver_player)}
 																alt={trade.receiver_player}
@@ -463,11 +473,14 @@
 																hoverScale={1.0}
 																tooltip={trade.receiver_player}
 															/>
+															<span class="text-[12px] text-[#CCCCCC]">
+																{trade.receiver_player}
+															</span>
 														</div>
 													</td>
 													<td class="px-3 py-2">
 														{#if trade.receiver_id}
-															<div class="flex justify-center">
+															<div class="flex flex-col items-center gap-1">
 																<HoverImage
 																	src={getAvatarUrl(trade.receiver_id, sessionStore.avatarVersion)}
 																	alt={getUsername(trade.receiver_id)}
@@ -475,6 +488,9 @@
 																	hoverScale={1.0}
 																	tooltip={getUsername(trade.receiver_id)}
 																/>
+																<span class="text-[12px] text-[#CCCCCC]">
+																	{getUsername(trade.receiver_id)}
+																</span>
 															</div>
 														{:else}
 															<span class="text-[#666666]">Pool</span>
@@ -631,14 +647,19 @@
 						/>
 
 						<div class="text-center text-[20px] font-bold text-white">
-							{utpSelectedPool ? utpSelectedPool.name : utpHoveredName}
+							{activeUtpPool ? activeUtpPool.name : 'Select a player'}
 						</div>
+						{#if activeUtpPool}
+							<div class="text-center text-[13px] text-[#BBBBBB]">
+								{activeUtpPool.region} • {activeUtpPool.cum_points ?? 0} pts
+							</div>
+						{/if}
 
 						<UtpCarousel
 							players={filteredPoolPlayers}
 							selected={utpSelectedPool}
 							onHover={(p) => {
-								if (!utpSelectedPool) utpHoveredName = p ? p.name : 'Select a player';
+								if (!utpSelectedPool) utpHoveredPlayer = p;
 							}}
 							onSelect={(p) => {
 								if (utpSelectedPool && utpSelectedPool.name === p.name) {
@@ -668,6 +689,7 @@
 									size={130}
 								/>
 								<span class="text-[16px] font-bold text-white">{player.player_name}</span>
+								<span class="text-[12px] font-bold text-gain">{player.points ?? 0} pts</span>
 								<span class="text-[12px] text-[#BBBBBB]">
 									{formatUtcTimestamp(player.joined_at, 'date')}
 								</span>
@@ -920,6 +942,7 @@
 												size={100}
 											/>
 											<span class="text-[14px] font-bold text-white">{player.player_name}</span>
+											<span class="text-[12px] font-bold text-gain">{player.points ?? 0} pts</span>
 										</button>
 									{/each}
 								</div>
@@ -944,6 +967,7 @@
 												size={100}
 											/>
 											<span class="text-[14px] font-bold text-white">{player.player_name}</span>
+											<span class="text-[12px] font-bold text-gain">{player.points ?? 0} pts</span>
 										</button>
 									{/each}
 								</div>

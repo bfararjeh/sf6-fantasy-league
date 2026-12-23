@@ -15,6 +15,17 @@ export function clearAuthCache() {
 }
 
 /**
+ * Removes a single access token from the short-lived auth verification cache (e.g. on logout).
+ *
+ * @param {string} accessToken
+ */
+export function evictAuthToken(accessToken) {
+	if (accessToken) {
+		verifiedTokenCache.delete(accessToken);
+	}
+}
+
+/**
  * Safely reads the `exp` timestamp (in ms) from a JWT payload without calling the network.
  * We ONLY use this to know when a previously-verified token will expire — never to skip initial verification!
  *

@@ -14,14 +14,13 @@ class SessionStore {
 	/** @type {string | null} */
 	accessToken = $state(null);
 	version = VERSION;
-	season = SEASON;
+	season = $state(SEASON);
 
 	/** @type {import('$lib/types.js').SystemState} */
 	systemState = $state({
-		blocking: false,
-		warning_message: null,
-		prompt_message: null,
 		banner_message: null,
+		season: SEASON,
+		version: VERSION,
 		updated_at: null,
 	});
 
@@ -57,6 +56,9 @@ class SessionStore {
 		this.accessToken = session?.access_token ?? null;
 		if (systemState) {
 			this.systemState = systemState;
+			if (typeof systemState.season === 'number') {
+				this.season = systemState.season;
+			}
 		}
 	}
 

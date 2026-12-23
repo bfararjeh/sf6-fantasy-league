@@ -12,6 +12,7 @@
 		formatRankText,
 		formatUtcTimestamp,
 		getPlayerUrl,
+		toRoman,
 	} from '$lib/utils/misc.js';
 
 	/** @type {{ data: import('./$types').PageData }} */
@@ -313,7 +314,7 @@
 			<h1
 				class="text-center text-[32px] leading-none font-bold whitespace-nowrap sm:text-[48px] md:text-[64px]"
 			>
-				CPT Season XIII
+				CPT Season {toRoman(sessionStore.season)}
 			</h1>
 			<div class="flex justify-center md:justify-end md:pr-2.5">
 				<button
@@ -595,17 +596,20 @@
 												: ''}"
 										>
 											{#each chunk as p (p.player)}
-												<div
-													style={RANK_GLOW[rank]
-														? `filter: drop-shadow(0 0 14px ${RANK_GLOW[rank]});`
-														: ''}
-												>
-													<HoverImage
-														src={getPlayerUrl(p.player)}
-														alt={p.player}
-														size={imgSize}
-														tooltip={p.player}
-													/>
+												<div class="flex flex-col items-center gap-1">
+													<div
+														style={RANK_GLOW[rank]
+															? `filter: drop-shadow(0 0 14px ${RANK_GLOW[rank]});`
+															: ''}
+													>
+														<HoverImage
+															src={getPlayerUrl(p.player)}
+															alt={p.player}
+															size={imgSize}
+															tooltip={p.player}
+														/>
+													</div>
+													<span class="text-center text-[13px] font-bold">{p.player}</span>
 												</div>
 											{/each}
 										</div>
@@ -678,6 +682,7 @@
 													{inactive}
 													tooltip={playerName}
 												/>
+												<span class="text-center text-[13px] font-bold">{playerName}</span>
 												<span class="text-center text-[12px] font-bold">
 													{formatRankText(info.rank, info.points)}
 												</span>

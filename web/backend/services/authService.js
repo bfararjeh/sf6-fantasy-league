@@ -79,4 +79,28 @@ export class AuthService {
 			refresh_token: session.refresh_token,
 		};
 	}
+
+	/**
+	 * Triggers a Supabase password reset email for the supplied address.
+	 *
+	 * @param {string} email
+	 * @param {string} [redirectTo]
+	 * @returns {Promise<boolean>}
+	 */
+	static async requestPasswordReset(email, redirectTo) {
+		const trimmed = String(email || '').trim();
+		if (!trimmed) {
+			throw new Error('Please enter your email address.');
+		}
+
+		const supabase = getSupabaseClient();
+		const { error } = await supabase.auth.resetPasswordForEmail(
+			trimmed,
+			redirectTo ? { redirectTo } : undefined,
+		);
+		if (error) {
+			throw new Error(error.message);
+		}
+		return true;
+	}
 }

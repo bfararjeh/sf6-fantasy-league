@@ -7,6 +7,12 @@ import {
 	stripSponsorPrefix,
 } from '../lib/fuzzyMatcher.js';
 import { buildEventTimestamps } from '../services/eventHandler.js';
+import {
+	createPlayer,
+	createTradeWindow,
+	publishSystemState,
+} from '../services/adminToolsHandler.js';
+import { submitScores } from '../services/scoreHandler.js';
 import { createAdminApp, isAllowedLocalHost, isAllowedOrigin } from '../server.js';
 
 test('stripSponsorPrefix removes common FGC team tags', () => {
@@ -95,4 +101,76 @@ test('localhost and origin security helpers reject non-local hosts and origins',
 	} finally {
 		server.close();
 	}
+});
+
+test('adminToolsHandler validates inputs before touching Supabase', async () => {
+	const dummyClient = /** @type {import('@supabase/supabase-js').SupabaseClient} */ (
+		/** @type {unknown} */ ({})
+	);
+
+	await assert.rejects(
+		() => createPlayer(dummyClient, { name: '', region: 'Japan' }),
+		/Player name/,
+	);
+	await assert.rejects(
+		() => createTradeWindow(dummyClient, { startDate: '2026-06-10', endDate: '2026-06-08' }),
+		/End date/,
+	);
+	await assert.rejects(() => publishSystemState(dummyClient, { season: 0 }), /Season/);
+});
+
+test('submitScores delegates atomically to submit_event_scores RPC', async () => {
+	/** @type {{ name: string, params: unknown }[]} */
+	const rpcCalls = [];
+	const mockClient = /** @type {import('@supabase/supabase-js').SupabaseClient} */ (
+		/** @type {unknown} */ ({
+			/** @param {string} table */
+			from: (table) => {
+				const chain = {
+					select: () => chain,
+					eq: () => chain,
+					limit: () => chain,
+					maybeSingle: async () => {
+						if (table === 'events') {
+							return { data: { id: 5, name: 'EVO 2026', tier: 1, complete: false }, error: null };
+						}
+						if (table === 'distributions') {
+							return { data: { dist: { 1: 1000, 2: 700 } }, error: null };
+						}
+						return { data: null, error: null };
+					},
+					/** @param {(v: { data: unknown[], error: null }) => void} resolve */
+					then: (resolve) => resolve({ data: [], error: null }),
+				};
+				return chain;
+			},
+			/** @param {string} name @param {unknown} params */
+			rpc: async (name, params) => {
+				rpcCalls.push({ name, params });
+				return { data: 2, error: null };
+			},
+		})
+	);
+
+	const res = await submitScores(mockClient, {
+		eventId: 5,
+		entries: [
+			{ player: 'Tokido', placement: 1 },
+			{ player: 'Punk', placement: 2 },
+		],
+	});
+
+	assert.equal(res.insertedCount, 2);
+	assert.deepEqual(rpcCalls, [
+		{
+			name: 'submit_event_scores',
+			params: {
+				p_event_id: 5,
+				p_rows: [
+					{ player: 'Tokido', rank: 1, points: 1000 },
+					{ player: 'Punk', rank: 2, points: 700 },
+				],
+			},
+		},
+	]);
 });

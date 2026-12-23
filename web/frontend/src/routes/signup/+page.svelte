@@ -67,7 +67,9 @@
 
 		<form onsubmit={attemptSignup} class="flex w-full max-w-[320px] flex-col items-center gap-3.75">
 			<p class="flex min-h-21.25 flex-col justify-center gap-3 text-center text-sm/snug">
-				<span>Username must be 2-16 characters, letters, numbers, and underscores only.</span>
+				<span>
+					Username must be 2-16 characters (letters, numbers, hyphens, underscores, apostrophes).
+				</span>
 				<span>Password must be at least 8 characters long.</span>
 			</p>
 

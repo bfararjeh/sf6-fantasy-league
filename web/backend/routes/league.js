@@ -134,6 +134,16 @@ router.post('/begin-draft', async (req, res, next) => {
 	}
 });
 
+router.post('/reset-draft', async (req, res, next) => {
+	try {
+		const service = new LeagueService(getBaseService(req));
+		await service.resetDraft();
+		res.json({ success: true });
+	} catch (err) {
+		next(badRequest(err));
+	}
+});
+
 router.post('/forfeit', async (req, res, next) => {
 	try {
 		const { forfeit } = req.body || {};

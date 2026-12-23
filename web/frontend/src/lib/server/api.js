@@ -148,7 +148,7 @@ export async function getLeaderboards(accessToken, refreshToken) {
 /**
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
- * @returns {Promise<{ players: import('$lib/types.js').PlayerRow[] }>}
+ * @returns {Promise<{ players: import('$lib/types.js').PlayerRow[], owners?: Record<string, string> }>}
  */
 export async function getPlayers(accessToken, refreshToken) {
 	return backendJson('/api/leaderboard/players', { accessToken, refreshToken });

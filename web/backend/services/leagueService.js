@@ -60,6 +60,7 @@ export class LeagueService {
 			league_owner: data.league_owner,
 			leaguemates: mates,
 			locked: data.locked,
+			draft_complete: Boolean(data.draft_complete),
 		};
 
 		try {
@@ -85,15 +86,18 @@ export class LeagueService {
 	 * @returns {Promise<string | null>}
 	 */
 	async createThenJoinLeague(leagueName) {
-		if (!leagueName || leagueName.length < 4 || leagueName.length > 24) {
-			throw new Error('League name must be inbetween 4 and 24 characters.');
+		const trimmed = String(leagueName ?? '').trim();
+		if (!trimmed || trimmed.length < 4 || trimmed.length > 24) {
+			throw new Error('League name must be between 4 and 24 characters.');
 		}
-		if (!/^[\w']+$/.test(leagueName)) {
-			throw new Error('League name must only include letters, numbers, and underscores.');
+		if (!/^[\w' -]+$/.test(trimmed)) {
+			throw new Error(
+				'League name must only include letters, numbers, spaces, hyphens, underscores, and apostrophes.',
+			);
 		}
 
 		const { data, error } = await this.supabase.rpc('create_league', {
-			p_league_name: leagueName,
+			p_league_name: trimmed,
 		});
 
 		if (error) {
@@ -183,21 +187,37 @@ export class LeagueService {
 	}
 
 	/**
+	 * Resets an unfinished draft (owner only, while locked and draft_complete is false) via atomic RPC.
+	 *
+	 * @returns {Promise<boolean>}
+	 */
+	async resetDraft() {
+		const { error } = await this.supabase.rpc('reset_draft');
+
+		if (error) {
+			throw new Error(error.message);
+		}
+
+		return true;
+	}
+
+	/**
 	 * Updates the league forfeit description (league owner only, unlocked league) via RPC.
 	 *
 	 * @param {string} forfeit
 	 * @returns {Promise<boolean>}
 	 */
 	async setForfeit(forfeit) {
-		if (!forfeit || forfeit.length < 4 || forfeit.length > 64) {
-			throw new Error('Forfeit must be inbetween 4 and 64 characters.');
+		const trimmed = String(forfeit ?? '').trim();
+		if (!trimmed || trimmed.length < 4 || trimmed.length > 64) {
+			throw new Error('Forfeit must be between 4 and 64 characters.');
 		}
-		if (!/^[\w' ]+$/.test(forfeit)) {
-			throw new Error('Forfeit must only include letters, numbers, spaces, and underscores.');
+		if (!/^[\w' !.,$?:()-]+$/.test(trimmed)) {
+			throw new Error('Forfeit contains unsupported characters.');
 		}
 
 		const { error } = await this.supabase.rpc('set_forfeit', {
-			p_forfeit: forfeit,
+			p_forfeit: trimmed,
 		});
 
 		if (error) {
@@ -221,7 +241,8 @@ export class LeagueService {
 				.from('league_history')
 				.select('*')
 				.eq('league_id', leagueId)
-				.order('created_at', { ascending: true }),
+				.order('created_at', { ascending: false })
+				.limit(200),
 		);
 
 		return data || [];
@@ -241,7 +262,8 @@ export class LeagueService {
 				.from('league_chat')
 				.select('*')
 				.eq('league_id', leagueId)
-				.order('created_at', { ascending: true }),
+				.order('created_at', { ascending: false })
+				.limit(200),
 		);
 
 		return data || [];
@@ -256,15 +278,26 @@ export class LeagueService {
 	 */
 	async sendChatMessage(message, username) {
 		const now = Date.now();
+		if (_lastChatSentByUser.size > 500) {
+			for (const [uid, ts] of _lastChatSentByUser) {
+				if (now - ts > 60_000) _lastChatSentByUser.delete(uid);
+			}
+		}
 		const uidKey = this.userId || '';
 		const lastSent = _lastChatSentByUser.get(uidKey) || 0;
 		if (now - lastSent < 1000) {
 			throw new Error('Please wait before sending another message.');
 		}
 
-		const pattern = /^[A-Za-z0-9 .,!?#*'|]{1,128}$/;
-		if (!pattern.test(message)) {
-			throw new Error('Message contains illegal characters.');
+		const trimmed = String(message ?? '').trim();
+		if (trimmed.length < 1 || trimmed.length > 128) {
+			throw new Error('Message must be between 1 and 128 characters.');
+		}
+		for (let i = 0; i < trimmed.length; i++) {
+			const code = trimmed.charCodeAt(i);
+			if (code < 0x20 || code === 0x7f || trimmed[i] === '<' || trimmed[i] === '>') {
+				throw new Error('Message contains illegal characters.');
+			}
 		}
 		_lastChatSentByUser.set(uidKey, now);
 
@@ -276,7 +309,7 @@ export class LeagueService {
 		await this.base.verifyQuery(
 			this.supabase.from('league_chat').insert({
 				league_id: leagueId,
-				message,
+				message: trimmed,
 				sender: username,
 				created_at: new Date().toISOString(),
 			}),

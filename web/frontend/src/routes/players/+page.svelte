@@ -35,6 +35,8 @@
 	});
 
 	let currentSort = $derived(SORT_MODES[sortIdx]);
+	let owners = $derived(data.owners || {});
+	let hasLeagueOwners = $derived(Object.keys(owners).length > 0);
 
 	let visiblePlayers = $derived.by(() => {
 		const list = [...(data.players || [])];
@@ -178,6 +180,14 @@
 									class="h-3 w-4.5 object-contain"
 								/>
 							</div>
+							<div class="text-[12px] font-bold text-gain sm:text-[14px]">
+								{player.cum_points ?? 0} pts
+							</div>
+							{#if hasLeagueOwners}
+								<div class="text-[11px] text-[#888888] sm:text-[12px]">
+									{owners[player.name] ? `Owned: ${owners[player.name]}` : 'Free Agent'}
+								</div>
+							{/if}
 						</div>
 					</button>
 				{/each}
