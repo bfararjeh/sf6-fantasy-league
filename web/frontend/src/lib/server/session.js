@@ -1,48 +1,72 @@
-// @ts-nocheck
-import * as api from "./api.js";
+import * as api from './api.js';
 
+/** @type {import('cookie').CookieSerializeOptions & { path: string }} */
 const COOKIE_OPTS = {
-	path: "/",
+	path: '/',
 	httpOnly: true,
-	sameSite: "lax",
-	secure: process.env.NODE_ENV === "production",
+	sameSite: 'lax',
+	secure: process.env.NODE_ENV === 'production',
 	maxAge: 60 * 60 * 24 * 30,
 };
 
+/**
+ * Reads `httpOnly` session cookies from SvelteKit's `Cookies` helper.
+ *
+ * @param {import('@sveltejs/kit').Cookies} cookies
+ * @returns {{ access_token: string | null, refresh_token: string | null, user_id: string | null, username: string | null } | null}
+ */
 export function readSessionCookies(cookies) {
-	const access_token = cookies.get("sf6_access_token") || null;
-	const refresh_token = cookies.get("sf6_refresh_token") || null;
-	const user_id = cookies.get("sf6_user_id") || null;
-	const username = cookies.get("sf6_username") || null;
+	const access_token = cookies.get('sf6_access_token') || null;
+	const refresh_token = cookies.get('sf6_refresh_token') || null;
+	const user_id = cookies.get('sf6_user_id') || null;
+	const username = cookies.get('sf6_username') || null;
 	if (!access_token && !refresh_token) return null;
 	return { access_token, refresh_token, user_id, username };
 }
 
+/**
+ * Stores tokens and verified user identity inside `httpOnly` session cookies.
+ *
+ * @param {import('@sveltejs/kit').Cookies} cookies
+ * @param {import('$lib/types.js').Session & { refresh_token?: string }} session
+ */
 export function setSessionCookies(cookies, session) {
-	cookies.set("sf6_access_token", session.access_token, COOKIE_OPTS);
-	cookies.set("sf6_refresh_token", session.refresh_token, COOKIE_OPTS);
-	cookies.set("sf6_user_id", session.user_id, COOKIE_OPTS);
-	cookies.set("sf6_username", session.username, COOKIE_OPTS);
+	cookies.set('sf6_access_token', session.access_token, COOKIE_OPTS);
+	if (session.refresh_token) {
+		cookies.set('sf6_refresh_token', session.refresh_token, COOKIE_OPTS);
+	}
+	cookies.set('sf6_user_id', session.user_id, COOKIE_OPTS);
+	cookies.set('sf6_username', session.username, COOKIE_OPTS);
 }
 
+/**
+ * Clears all auth cookies on logout or invalid refresh.
+ *
+ * @param {import('@sveltejs/kit').Cookies} cookies
+ */
 export function clearSessionCookies(cookies) {
-	cookies.delete("sf6_access_token", { path: "/" });
-	cookies.delete("sf6_refresh_token", { path: "/" });
-	cookies.delete("sf6_user_id", { path: "/" });
-	cookies.delete("sf6_username", { path: "/" });
+	cookies.delete('sf6_access_token', { path: '/' });
+	cookies.delete('sf6_refresh_token', { path: '/' });
+	cookies.delete('sf6_user_id', { path: '/' });
+	cookies.delete('sf6_username', { path: '/' });
 }
 
 /**
  * Checks locally if a JWT access token still has time left before expiring.
  * This lets us avoid calling `/api/auth/me` on every single page click —
  * cookies are `httpOnly`, and backend endpoints still verify the real JWT against Supabase.
+ *
+ * @param {string} accessToken
+ * @param {number} [bufferSeconds]
+ * @returns {boolean}
  */
 function isTokenFresh(accessToken, bufferSeconds = 30) {
 	try {
-		const parts = String(accessToken).split(".");
+		const parts = String(accessToken).split('.');
 		if (parts.length !== 3) return false;
-		const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
-		if (typeof payload.exp !== "number") return false;
+		/** @type {{ exp?: number }} */
+		const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+		if (typeof payload.exp !== 'number') return false;
 		const nowSeconds = Math.floor(Date.now() / 1000);
 		return payload.exp - bufferSeconds > nowSeconds;
 	} catch {
@@ -50,6 +74,12 @@ function isTokenFresh(accessToken, bufferSeconds = 30) {
 	}
 }
 
+/**
+ * Resolves the active session from cookies, refreshing only when expired.
+ *
+ * @param {import('@sveltejs/kit').Cookies} cookies
+ * @returns {Promise<import('$lib/types.js').Session | null>}
+ */
 export async function resolveServerSession(cookies) {
 	const raw = readSessionCookies(cookies);
 	if (!raw) return null;
@@ -57,7 +87,12 @@ export async function resolveServerSession(cookies) {
 	if (raw.access_token && isTokenFresh(raw.access_token)) {
 		// Fast path: all session cookies are present and the access token hasn't expired (0ms).
 		if (raw.user_id && raw.username) {
-			return raw;
+			return {
+				access_token: raw.access_token,
+				refresh_token: raw.refresh_token || undefined,
+				user_id: raw.user_id,
+				username: raw.username,
+			};
 		}
 
 		// Fallback if identity cookies were somehow missing: look them up once via /api/auth/me.
@@ -65,7 +100,7 @@ export async function resolveServerSession(cookies) {
 			const me = await api.getMe(raw.access_token, raw.refresh_token);
 			return {
 				access_token: raw.access_token,
-				refresh_token: raw.refresh_token,
+				refresh_token: raw.refresh_token || undefined,
 				user_id: me.user_id,
 				username: me.username,
 			};

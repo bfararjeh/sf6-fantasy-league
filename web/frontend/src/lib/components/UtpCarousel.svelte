@@ -1,29 +1,34 @@
 <script>
-// @ts-nocheck
-	import { getPlayerUrl } from "$lib/utils/misc.js";
+	import { fallbackImg, getPlayerUrl } from '$lib/utils/misc.js';
 
-	let {
-		players = [],
-		selected = null,
-		onSelect = () => {},
-		onHover = () => {},
-	} = $props();
+	/**
+	 * @type {{
+	 *   players?: import('$lib/types.js').PlayerRow[],
+	 *   selected?: import('$lib/types.js').PlayerRow | null,
+	 *   onSelect?: (player: import('$lib/types.js').PlayerRow) => void,
+	 *   onHover?: (player: import('$lib/types.js').PlayerRow | null) => void,
+	 * }}
+	 */
+	let { players = [], selected = null, onSelect = () => {}, onHover = () => {} } = $props();
 
+	/** @type {HTMLDivElement | null} */
 	let containerEl = $state(null);
 	let containerW = $state(700);
 	let currentIndex = $state(0);
 	let targetIndex = $state(0);
+	/** @type {number | null} */
 	let dragStartX = $state(null);
 	let dragDelta = $state(0);
+	/** @type {number | null} */
 	let animId = null;
 
 	let frozen = $derived(selected !== null);
 	let visibleSlots = $derived(containerW < 480 ? 3 : containerW < 720 ? 5 : 7);
 	let halfSlots = $derived(Math.floor(visibleSlots / 2));
 	let cardW = $derived(Math.max(80, Math.floor(containerW / visibleSlots)));
-	let wrapping = $derived(players.length > visibleSlots);
 
 	// reset when player list changes (e.g. search filter)
+	/** @type {import('$lib/types.js').PlayerRow[] | null} */
 	let prevListRef = null;
 	$effect(() => {
 		if (players !== prevListRef) {
@@ -35,7 +40,7 @@
 	});
 
 	$effect(() => {
-		if (!containerEl || typeof ResizeObserver === "undefined") return;
+		if (!containerEl || typeof ResizeObserver === 'undefined') return;
 		const ro = new ResizeObserver((entries) => {
 			for (const entry of entries) {
 				if (entry.contentRect.width > 0) {
@@ -78,6 +83,9 @@
 		animId = requestAnimationFrame(step);
 	}
 
+	/**
+	 * @param {number} idx
+	 */
 	function snapTo(idx) {
 		const n = players.length;
 		if (n === 0) return;
@@ -89,6 +97,10 @@
 		startAnim();
 	}
 
+	/**
+	 * @param {number} i
+	 * @returns {import('$lib/types.js').PlayerRow | null}
+	 */
 	function getPlayerAt(i) {
 		const n = players.length;
 		if (n === 0) return null;
@@ -98,19 +110,21 @@
 		return players[((i % n) + n) % n];
 	}
 
+	/** @param {PointerEvent} e */
 	function handlePointerDown(e) {
 		if (frozen) return;
 		dragStartX = e.clientX;
 		dragDelta = 0;
 	}
 
+	/** @param {PointerEvent} e */
 	function handlePointerMove(e) {
 		if (frozen || dragStartX === null) return;
 		dragDelta = e.clientX - dragStartX;
 		currentIndex = targetIndex - dragDelta / cardW;
 	}
 
-	function handlePointerUp(e) {
+	function handlePointerUp() {
 		if (frozen || dragStartX === null) return;
 		if (Math.abs(dragDelta) >= 8) {
 			snapTo(Math.round(currentIndex));
@@ -119,6 +133,7 @@
 		dragDelta = 0;
 	}
 
+	/** @param {WheelEvent} e */
 	function handleWheel(e) {
 		if (frozen) return;
 		e.preventDefault();
@@ -129,6 +144,10 @@
 		}
 	}
 
+	/**
+	 * @param {number} rawIdx
+	 * @param {import('$lib/types.js').PlayerRow} player
+	 */
 	function handleCardClick(rawIdx, player) {
 		if (frozen) {
 			if (selected && player.name === selected.name) {
@@ -178,7 +197,7 @@
 <!-- markup -->
 <div
 	bind:this={containerEl}
-	class="relative w-full h-[140px] select-none cursor-pointer overflow-hidden touch-pan-y"
+	class="relative h-[140px] w-full cursor-pointer touch-pan-y overflow-hidden select-none"
 	onpointerdown={handlePointerDown}
 	onpointermove={handlePointerMove}
 	onpointerup={handlePointerUp}
@@ -188,18 +207,18 @@
 	{#each visibleCards as card (card.key)}
 		<button
 			type="button"
-			class="absolute p-0 bg-transparent cursor-pointer border-0"
-			style="left:{card.left}px; top:{card.top}px; width:{card.size}px; height:{card.size}px; opacity:{card.opacity}; {card.isSelected ? 'outline: 3px solid #FFFFFF; outline-offset: -3px;' : ''}"
+			class="absolute cursor-pointer border-0 bg-transparent p-0"
+			style="left:{card.left}px; top:{card.top}px; width:{card.size}px; height:{card.size}px; opacity:{card.opacity}; {card.isSelected
+				? 'outline: 3px solid #FFFFFF; outline-offset: -3px;'
+				: ''}"
 			onclick={() => handleCardClick(card.rawIdx, card.player)}
 		>
 			<img
 				src={getPlayerUrl(card.player.name)}
 				alt={card.player.name}
 				draggable="false"
-				onerror={(e) => {
-					e.currentTarget.src = "/images/uni_placeholder.png";
-				}}
-				class="w-full h-full object-cover"
+				onerror={fallbackImg('/images/uni_placeholder.png')}
+				class="h-full w-full object-cover"
 			/>
 		</button>
 	{/each}

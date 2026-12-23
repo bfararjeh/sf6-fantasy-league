@@ -1,8 +1,9 @@
-// @ts-nocheck
-import * as api from "$lib/server/api.js";
+import * as api from '$lib/server/api.js';
 
+/** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
 	const session = locals.session;
+	/** @type {import('$lib/types.js').EventRow[]} */
 	let events = [];
 
 	if (session?.access_token) {

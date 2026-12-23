@@ -1,13 +1,19 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FRONTEND_IMAGES = path.resolve(__dirname, "../../frontend/static/images");
+const FRONTEND_IMAGES = path.resolve(__dirname, '../../frontend/static/images');
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 200;
 
+/**
+ * Loads a fallback PNG image from the local frontend static folder if available.
+ *
+ * @param {string} filename
+ * @returns {Buffer | null}
+ */
 function resolvePlaceholder(filename) {
 	const p = path.join(FRONTEND_IMAGES, filename);
 	if (fs.existsSync(p)) return fs.readFileSync(p);
@@ -15,16 +21,30 @@ function resolvePlaceholder(filename) {
 }
 
 export class ImageCacheService {
+	/** @type {Map<string, { buffer: Buffer, etag: string, contentType: string, cachedAt: number }>} */
 	static _cache = new Map();
 
+	/**
+	 * @param {string} bucket
+	 * @param {string} filename
+	 * @returns {string}
+	 */
 	static _key(bucket, filename) {
 		return `${bucket}:${filename}`;
 	}
 
+	/**
+	 * @param {string} bucket
+	 * @param {string} filename
+	 */
 	static invalidate(bucket, filename) {
 		this._cache.delete(this._key(bucket, filename));
 	}
 
+	/**
+	 * @param {string} key
+	 * @param {{ buffer: Buffer, etag: string, contentType: string, cachedAt: number }} value
+	 */
 	static _setEntry(key, value) {
 		if (this._cache.has(key)) {
 			this._cache.delete(key);
@@ -35,6 +55,14 @@ export class ImageCacheService {
 		this._cache.set(key, value);
 	}
 
+	/**
+	 * Returns cached image bytes if fresh or unchanged by ETag; otherwise downloads from Storage or falls back to placeholder.
+	 *
+	 * @param {import('./baseService.js').BaseService} baseService
+	 * @param {string} bucket
+	 * @param {string} filename
+	 * @returns {Promise<import('../types.js').CachedImageResult | null>}
+	 */
 	static async getImageWithCache(baseService, bucket, filename) {
 		const key = this._key(bucket, filename);
 		const entry = this._cache.get(key);
@@ -57,21 +85,21 @@ export class ImageCacheService {
 		if (fetched?.buffer) {
 			this._setEntry(key, {
 				buffer: fetched.buffer,
-				etag: fetched.etag,
-				contentType: fetched.contentType || "image/webp",
+				etag: fetched.etag || '',
+				contentType: fetched.contentType || 'image/webp',
 				cachedAt: now,
 			});
 			return {
 				buffer: fetched.buffer,
-				contentType: fetched.contentType || "image/webp",
+				contentType: fetched.contentType || 'image/webp',
 			};
 		}
 
 		// fallback to placeholder
-		const placeholderName = bucket === "events" ? "event_placeholder.png" : "uni_placeholder.png";
+		const placeholderName = bucket === 'events' ? 'event_placeholder.png' : 'uni_placeholder.png';
 		const placeholder = resolvePlaceholder(placeholderName);
 		if (placeholder) {
-			return { buffer: placeholder, contentType: "image/png" };
+			return { buffer: placeholder, contentType: 'image/png' };
 		}
 
 		return null;

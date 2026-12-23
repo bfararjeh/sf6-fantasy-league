@@ -1,8 +1,9 @@
-// @ts-nocheck
-import * as api from "$lib/server/api.js";
+import * as api from '$lib/server/api.js';
 
+/** @type {import('./$types').LayoutServerLoad} */
 export async function load({ locals }) {
 	const session = locals.session;
+	/** @type {import('$lib/types.js').SystemState} */
 	let systemState = {
 		blocking: false,
 		warning_message: null,
@@ -13,10 +14,7 @@ export async function load({ locals }) {
 
 	if (session?.access_token) {
 		try {
-			systemState = await api.getSystemState(
-				session.access_token,
-				session.refresh_token
-			);
+			systemState = await api.getSystemState(session.access_token, session.refresh_token);
 		} catch {
 			// fallback handled by client/system state
 		}

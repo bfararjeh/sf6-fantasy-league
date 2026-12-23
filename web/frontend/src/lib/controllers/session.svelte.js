@@ -1,18 +1,22 @@
-// @ts-nocheck
-import { SoundManager } from "$lib/controllers/soundManager.js";
+import { SoundManager } from '$lib/controllers/soundManager.js';
 
-const VERSION = "2.0.0";
+const VERSION = '2.0.0';
 const SEASON = 13;
 
+/** @type {ReturnType<typeof setTimeout> | null} */
 let statusTimer = null;
 
 class SessionStore {
+	/** @type {string | null} */
 	user = $state(null);
+	/** @type {string | null} */
 	userId = $state(null);
+	/** @type {string | null} */
 	accessToken = $state(null);
 	version = VERSION;
 	season = SEASON;
 
+	/** @type {import('$lib/types.js').SystemState} */
 	systemState = $state({
 		blocking: false,
 		warning_message: null,
@@ -25,8 +29,10 @@ class SessionStore {
 
 	// header & modal state
 	showRefreshButton = $state(false);
+	/** @type {(() => Promise<void>) | null} */
 	refreshHandler = $state(null);
 	refreshPending = $state(false);
+	/** @type {string | null} */
 	activeHelpKey = $state(null);
 
 	settingsOpen = $state(false);
@@ -34,12 +40,17 @@ class SessionStore {
 	helpOpen = $state(false);
 
 	// view status bar (0 = info white, 1 = success green, 2 = error gold)
-	statusMessage = $state("");
+	statusMessage = $state('');
 	statusCode = $state(0);
 
 	// bluescreen crash state
+	/** @type {string | null} */
 	crashError = $state(null);
 
+	/**
+	 * @param {import('$lib/types.js').Session | null} session
+	 * @param {import('$lib/types.js').SystemState | null} [systemState]
+	 */
 	setSession(session, systemState = null) {
 		this.user = session?.username ?? null;
 		this.userId = session?.user_id ?? null;
@@ -56,20 +67,24 @@ class SessionStore {
 		this.showRefreshButton = false;
 		this.refreshHandler = null;
 		this.activeHelpKey = null;
-		this.statusMessage = "";
+		this.statusMessage = '';
 	}
 
+	/**
+	 * @param {string} msg
+	 * @param {number} [code]
+	 */
 	setStatus(msg, code = 0) {
 		this.statusMessage = msg;
 		this.statusCode = code;
 
-		if (code === 1) SoundManager.play("success");
-		else if (code === 2) SoundManager.play("error");
+		if (code === 1) SoundManager.play('success');
+		else if (code === 2) SoundManager.play('error');
 
 		if (statusTimer) clearTimeout(statusTimer);
 		if (msg) {
 			statusTimer = setTimeout(() => {
-				this.statusMessage = "";
+				this.statusMessage = '';
 			}, 8000);
 		}
 	}
@@ -78,11 +93,12 @@ class SessionStore {
 		this.avatarVersion += 1;
 	}
 
+	/**
+	 * @param {unknown} err
+	 */
 	showCrash(err) {
 		const text =
-			err instanceof Error
-				? `${err.name}: ${err.message}\n\n${err.stack || ""}`
-				: String(err);
+			err instanceof Error ? `${err.name}: ${err.message}\n\n${err.stack || ''}` : String(err);
 		this.crashError = text;
 	}
 }

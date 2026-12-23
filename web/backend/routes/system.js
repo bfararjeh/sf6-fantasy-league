@@ -1,14 +1,25 @@
-import { Router } from "express";
-import { requireAuth } from "../middleware/auth.js";
+import { Router } from 'express';
+import { getBaseService, requireAuth } from '../middleware/auth.js';
 
 const router = Router();
-export const CLIENT_VERSION = "2.0.0";
+export const CLIENT_VERSION = '2.0.0';
 
+/**
+ * @param {unknown} raw
+ * @returns {number[]}
+ */
 function parseReleaseTuple(raw) {
-	const clean = String(raw || "0.0.0").replace(/"/g, "").trim();
-	return clean.split(".").map((n) => parseInt(n, 10) || 0);
+	const clean = String(raw || '0.0.0')
+		.replace(/"/g, '')
+		.trim();
+	return clean.split('.').map((n) => parseInt(n, 10) || 0);
 }
 
+/**
+ * @param {number[]} a
+ * @param {number[]} b
+ * @returns {number}
+ */
 function compareTuples(a, b) {
 	const len = Math.max(a.length, b.length);
 	for (let i = 0; i < len; i++) {
@@ -20,13 +31,13 @@ function compareTuples(a, b) {
 	return 0;
 }
 
-router.get("/state", requireAuth, async (req, res, next) => {
+router.get('/state', requireAuth, async (req, res) => {
 	try {
-		const state = await req.baseService.getSystemState();
+		const state = await getBaseService(req).getSystemState();
 		if (!state) {
 			return res.json({
 				blocking: true,
-				warning_message: "ERROR: Unable to connect to database: Missing system state.",
+				warning_message: 'ERROR: Unable to connect to database: Missing system state.',
 				prompt_message: null,
 				banner_message: null,
 				version: CLIENT_VERSION,
@@ -36,15 +47,20 @@ router.get("/state", requireAuth, async (req, res, next) => {
 		}
 
 		let blocking = Boolean(state.blocking);
-		let warning_message = state.warning_message || null;
+		let warning_message = /** @type {string | null} */ (state.warning_message || null);
+		/** @type {string | null} */
 		let prompt_message = null;
 
 		const clientTuple = parseReleaseTuple(CLIENT_VERSION);
 		const minTuple = parseReleaseTuple(state.min_version);
 		const latestTuple = parseReleaseTuple(state.version);
 
-		const cleanMin = String(state.min_version || "").replace(/"/g, "").trim();
-		const cleanLatest = String(state.version || "").replace(/"/g, "").trim();
+		const cleanMin = String(state.min_version || '')
+			.replace(/"/g, '')
+			.trim();
+		const cleanLatest = String(state.version || '')
+			.replace(/"/g, '')
+			.trim();
 
 		if (compareTuples(minTuple, clientTuple) > 0 || latestTuple[0] > clientTuple[0]) {
 			blocking = true;
@@ -53,8 +69,7 @@ router.get("/state", requireAuth, async (req, res, next) => {
 				`(${cleanMin}) at: https://fararjeh-fgc.com/fantasysf6`;
 		} else if (compareTuples(latestTuple, clientTuple) > 0) {
 			prompt_message =
-				`A new version (${cleanLatest}) is available at: ` +
-				`https://fararjeh-fgc.com/fantasysf6`;
+				`A new version (${cleanLatest}) is available at: ` + `https://fararjeh-fgc.com/fantasysf6`;
 		}
 
 		res.json({
@@ -67,9 +82,10 @@ router.get("/state", requireAuth, async (req, res, next) => {
 			updated_at: state.updated_at,
 		});
 	} catch (err) {
+		const msg = err instanceof Error ? err.message : String(err);
 		res.json({
 			blocking: true,
-			warning_message: `ERROR: Unable to connect to database: ${err.message}`,
+			warning_message: `ERROR: Unable to connect to database: ${msg}`,
 			prompt_message: null,
 			banner_message: null,
 			version: CLIENT_VERSION,

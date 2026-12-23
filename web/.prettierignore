@@ -1,0 +1,18 @@
+# Package Managers
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
+# Dependencies & Build Output
+node_modules
+.svelte-kit
+build
+
+# Static / Legacy Assets & Markdown Docs
+frontend/static
+*.md
+
+# Local
+.vscode

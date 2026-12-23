@@ -1,17 +1,11 @@
 <script>
-// @ts-nocheck
-	let { size = 48, color = "#4200FF" } = $props();
+	/** @type {{ size?: number, color?: string }} */
+	let { size = 48, color = '#4200FF' } = $props();
 </script>
 
 <!-- markup -->
 <div class="inline-flex items-center justify-center" style="width:{size}px; height:{size}px;">
-	<svg
-		width={size}
-		height={size}
-		viewBox="0 0 48 48"
-		class="animate-spin"
-		aria-label="Loading"
-	>
+	<svg width={size} height={size} viewBox="0 0 48 48" class="animate-spin" aria-label="Loading">
 		<circle
 			cx="24"
 			cy="24"

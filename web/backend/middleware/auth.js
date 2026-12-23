@@ -1,10 +1,13 @@
-import { getSupabaseClient } from "../db/supabaseClient.js";
-import { BaseService } from "../services/baseService.js";
+import { getSupabaseClient } from '../db/supabaseClient.js';
+import { BaseService } from '../services/baseService.js';
 
 const AUTH_CACHE_TTL_MS = 60 * 1000; // 60 seconds: avoids asking Supabase Auth on every parallel request/click
 const MAX_AUTH_CACHE_ENTRIES = 500;
 
-// Maps verified accessToken -> { userId, expiresAt }
+/**
+ * Maps verified accessToken -> { userId, expiresAt }
+ * @type {Map<string, { userId: string, expiresAt: number }>}
+ */
 const verifiedTokenCache = new Map();
 
 export function clearAuthCache() {
@@ -14,32 +17,59 @@ export function clearAuthCache() {
 /**
  * Safely reads the `exp` timestamp (in ms) from a JWT payload without calling the network.
  * We ONLY use this to know when a previously-verified token will expire — never to skip initial verification!
+ *
+ * @param {string} jwt
+ * @returns {number | null}
  */
 function getTokenExpiryMs(jwt) {
 	try {
-		const parts = String(jwt).split(".");
+		const parts = String(jwt).split('.');
 		if (parts.length !== 3) return null;
-		const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
-		return typeof payload.exp === "number" ? payload.exp * 1000 : null;
+		/** @type {{ exp?: number }} */
+		const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+		return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
 	} catch {
 		return null;
 	}
 }
 
 /**
+ * Retrieves the authenticated `BaseService` attached by `requireAuth`.
+ * Throws 401 if a route accidentally invokes this without `requireAuth`.
+ *
+ * @param {import('../types.js').AuthedRequest} req
+ * @returns {BaseService}
+ */
+export function getBaseService(req) {
+	if (!req.baseService) {
+		/** @type {import('../types.js').HttpError} */
+		const err = new Error('Unauthorized');
+		err.status = 401;
+		throw err;
+	}
+	return req.baseService;
+}
+
+/**
  * Validates Bearer access token and attaches a per-request BaseService to req.
+ *
+ * @param {import('../types.js').AuthedRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<void | import('express').Response>}
  */
 export async function requireAuth(req, res, next) {
 	try {
-		const authHeader = req.headers.authorization || "";
-		if (!authHeader.startsWith("Bearer ")) {
-			return res.status(401).json({ error: "Unauthorized" });
+		const authHeader = req.headers.authorization || '';
+		if (!authHeader.startsWith('Bearer ')) {
+			return res.status(401).json({ error: 'Unauthorized' });
 		}
 
 		const accessToken = authHeader.slice(7).trim();
-		const refreshToken = req.headers["x-refresh-token"] || null;
+		const rawRefresh = req.headers['x-refresh-token'];
+		const refreshToken = typeof rawRefresh === 'string' ? rawRefresh : null;
 		if (!accessToken) {
-			return res.status(401).json({ error: "Unauthorized" });
+			return res.status(401).json({ error: 'Unauthorized' });
 		}
 
 		const now = Date.now();
@@ -58,14 +88,16 @@ export async function requireAuth(req, res, next) {
 			const { data, error } = await verifyClient.auth.getUser(accessToken);
 
 			if (error || !data?.user) {
-				return res.status(401).json({ error: "Unauthorized" });
+				return res.status(401).json({ error: 'Unauthorized' });
 			}
 
 			userId = data.user.id;
 
 			// Cache for 60s, or until the JWT's own expiry time (whichever comes first).
 			const jwtExpMs = getTokenExpiryMs(accessToken);
-			const cacheUntil = jwtExpMs ? Math.min(now + AUTH_CACHE_TTL_MS, jwtExpMs) : now + AUTH_CACHE_TTL_MS;
+			const cacheUntil = jwtExpMs
+				? Math.min(now + AUTH_CACHE_TTL_MS, jwtExpMs)
+				: now + AUTH_CACHE_TTL_MS;
 			if (cacheUntil > now) {
 				if (verifiedTokenCache.size >= MAX_AUTH_CACHE_ENTRIES) {
 					const oldestKey = verifiedTokenCache.keys().next().value;
@@ -77,14 +109,10 @@ export async function requireAuth(req, res, next) {
 
 		// Still create a fresh per-request Supabase client so Postgres RLS always runs under this user's real JWT.
 		const supabase = getSupabaseClient(accessToken);
-		req.baseService = new BaseService(
-			supabase,
-			userId,
-			accessToken,
-			refreshToken
-		);
+		req.baseService = new BaseService(supabase, userId, accessToken, refreshToken);
 		next();
 	} catch (err) {
-		return res.status(401).json({ error: err.message || "Unauthorized" });
+		const message = err instanceof Error ? err.message : 'Unauthorized';
+		return res.status(401).json({ error: message || 'Unauthorized' });
 	}
 }

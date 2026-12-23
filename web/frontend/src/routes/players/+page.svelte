@@ -1,32 +1,35 @@
 <script>
-// @ts-nocheck
-	import { goto } from "$app/navigation";
-	import HoverImage from "$lib/components/HoverImage.svelte";
-	import PlayerStatCard from "$lib/components/PlayerStatCard.svelte";
-	import Spinner from "$lib/components/Spinner.svelte";
-	import { apiRequest } from "$lib/controllers/apiClient.js";
-	import { sessionStore } from "$lib/controllers/session.svelte.js";
-	import { SoundManager } from "$lib/controllers/soundManager.js";
-	import { getFlagUrl, getPlayerUrl } from "$lib/utils/misc.js";
+	import { goto } from '$app/navigation';
+	import HoverImage from '$lib/components/HoverImage.svelte';
+	import PlayerStatCard from '$lib/components/PlayerStatCard.svelte';
+	import Spinner from '$lib/components/Spinner.svelte';
+	import { apiRequest } from '$lib/controllers/apiClient.js';
+	import { sessionStore } from '$lib/controllers/session.svelte.js';
+	import { SoundManager } from '$lib/controllers/soundManager.js';
+	import { fallbackImg, getFlagUrl, getPlayerUrl } from '$lib/utils/misc.js';
 
+	/** @type {{ data: import('./$types').PageData }} */
 	let { data } = $props();
 
-	const SORT_MODES = ["name", "region", "points"];
+	const SORT_MODES = /** @type {const} */ (['name', 'region', 'points']);
+	/** @type {Record<'name' | 'region' | 'points', string>} */
 	const SORT_LABELS = {
-		name: "Sort: Name",
-		region: "Sort: Region",
-		points: "Sort: Points",
+		name: 'Sort: Name',
+		region: 'Sort: Region',
+		points: 'Sort: Points',
 	};
 
 	let sortIdx = $state(0);
-	let searchQuery = $state("");
+	let searchQuery = $state('');
+	/** @type {import('$lib/types.js').PlayerRow | null} */
 	let selectedPlayer = $state(null);
+	/** @type {Record<string, import('$lib/types.js').TimelineEntry[]>} */
 	let timelineCache = $state({});
 	let detailLoading = $state(false);
-	let detailError = $state("");
+	let detailError = $state('');
 
 	$effect(() => {
-		sessionStore.activeHelpKey = "players";
+		sessionStore.activeHelpKey = 'players';
 		sessionStore.showRefreshButton = false;
 		sessionStore.refreshHandler = null;
 	});
@@ -36,11 +39,11 @@
 	let visiblePlayers = $derived.by(() => {
 		const list = [...(data.players || [])];
 		list.sort((a, b) => {
-			if (currentSort === "name") {
+			if (currentSort === 'name') {
 				return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
 			}
-			if (currentSort === "region") {
-				return (a.region || "").toLowerCase().localeCompare((b.region || "").toLowerCase());
+			if (currentSort === 'region') {
+				return (a.region || '').toLowerCase().localeCompare((b.region || '').toLowerCase());
 			}
 			return Number(b.cum_points || 0) - Number(a.cum_points || 0);
 		});
@@ -52,29 +55,34 @@
 
 	function cycleSort() {
 		sortIdx = (sortIdx + 1) % SORT_MODES.length;
-		SoundManager.play("button");
+		SoundManager.play('button');
 	}
 
+	/**
+	 * @param {import('$lib/types.js').PlayerRow} player
+	 */
 	async function openPlayerDetail(player) {
 		selectedPlayer = player;
-		detailError = "";
+		detailError = '';
 		const name = player.name;
 
 		if (name in timelineCache) {
-			SoundManager.play("button");
+			SoundManager.play('button');
 			return;
 		}
 
 		detailLoading = true;
 		try {
+			/** @type {{ timeline?: import('$lib/types.js').TimelineEntry[] }} */
 			const res = await apiRequest(`/api/events/player-timeline/${encodeURIComponent(name)}`);
 			timelineCache = {
 				...timelineCache,
 				[name]: res.timeline || [],
 			};
-			SoundManager.play("button");
+			SoundManager.play('button');
 		} catch (err) {
-			detailError = `Failed to load history: ${err.message}`;
+			const msg = err instanceof Error ? err.message : String(err);
+			detailError = `Failed to load history: ${msg}`;
 		} finally {
 			detailLoading = false;
 		}
@@ -85,12 +93,16 @@
 
 <!-- markup -->
 {#if !selectedPlayer}
-	<div class="flex-1 overflow-y-auto px-4 sm:px-[50px] py-[15px]">
-		<div class="max-w-[1100px] mx-auto flex flex-col items-center gap-6 sm:gap-[50px]">
+	<div class="flex-1 overflow-y-auto px-4 py-[15px] sm:px-[50px]">
+		<div class="mx-auto flex max-w-[1100px] flex-col items-center gap-6 sm:gap-[50px]">
 			<!-- header + controls -->
-			<div class="w-full flex flex-col items-center gap-[15px]">
-				<div class="w-full flex flex-col md:grid md:grid-cols-3 items-center md:items-start gap-3 md:gap-5">
-					<h1 class="order-first md:order-2 text-[36px] sm:text-[48px] md:text-[64px] font-bold text-center leading-none">
+			<div class="flex w-full flex-col items-center gap-[15px]">
+				<div
+					class="flex w-full flex-col items-center gap-3 md:grid md:grid-cols-3 md:items-start md:gap-5"
+				>
+					<h1
+						class="order-first text-center text-[36px] leading-none font-bold sm:text-[48px] md:order-2 md:text-[64px]"
+					>
 						Player Pool
 					</h1>
 
@@ -100,8 +112,8 @@
 								type="button"
 								class="btn-a"
 								onclick={() => {
-									SoundManager.play("loaded");
-									goto("/globals");
+									SoundManager.play('loaded');
+									goto('/globals');
 								}}
 							>
 								Global Stats
@@ -113,8 +125,8 @@
 								type="button"
 								class="btn-a"
 								onclick={() => {
-									SoundManager.play("loaded");
-									goto("/leaderboards");
+									SoundManager.play('loaded');
+									goto('/leaderboards');
 								}}
 							>
 								Leaderboards
@@ -123,7 +135,7 @@
 					</div>
 				</div>
 
-				<div class="w-full flex flex-wrap items-center justify-center gap-[10px]">
+				<div class="flex w-full flex-wrap items-center justify-center gap-[10px]">
 					<button type="button" class="btn-a w-[110px]" onclick={cycleSort}>
 						{SORT_LABELS[currentSort]}
 					</button>
@@ -131,17 +143,19 @@
 						type="text"
 						placeholder="Search players..."
 						bind:value={searchQuery}
-						class="sf-input w-full max-w-[250px] h-[34px]"
+						class="sf-input h-[34px] w-full max-w-[250px]"
 					/>
 				</div>
 			</div>
 
 			<!-- 5-column player grid -->
-			<div class="w-full grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-x-[18px] sm:gap-y-[24px] justify-items-center pb-8">
+			<div
+				class="grid w-full grid-cols-2 justify-items-center gap-3 pb-8 sm:grid-cols-3 sm:gap-x-[18px] sm:gap-y-[24px] md:grid-cols-5"
+			>
 				{#each visiblePlayers as player (player.name)}
 					<button
 						type="button"
-						class="w-full flex flex-col items-center gap-[10px] bg-transparent border-0 cursor-pointer p-0 text-white"
+						class="flex w-full cursor-pointer flex-col items-center gap-[10px] border-0 bg-transparent p-0 text-white"
 						onclick={() => openPlayerDetail(player)}
 					>
 						<HoverImage
@@ -152,16 +166,16 @@
 							borderWidth={3}
 						/>
 						<div class="text-center leading-tight">
-							<div class="text-[15px] sm:text-[20px] font-bold">{player.name}</div>
-							<div class="inline-flex items-center gap-1.5 text-[12px] sm:text-[14px] text-[#BBBBBB]">
+							<div class="text-[15px] font-bold sm:text-[20px]">{player.name}</div>
+							<div
+								class="inline-flex items-center gap-1.5 text-[12px] text-[#BBBBBB] sm:text-[14px]"
+							>
 								<span>{player.region}</span>
 								<img
 									src={getFlagUrl(player.region)}
 									alt={player.region}
-									onerror={(e) => {
-										e.currentTarget.src = "/icons/flags/placeholder.png";
-									}}
-									class="w-[18px] h-[12px] object-contain"
+									onerror={fallbackImg('/icons/flags/placeholder.png')}
+									class="h-[12px] w-[18px] object-contain"
 								/>
 							</div>
 						</div>
@@ -172,22 +186,22 @@
 	</div>
 {:else}
 	<!-- detail page -->
-	<div class="flex-1 flex flex-col min-h-0">
-		<div class="flex-1 overflow-y-auto px-4 sm:px-[50px] py-[15px]">
-			<div class="max-w-[1000px] mx-auto px-0 sm:px-[60px] py-[10px] flex flex-col gap-[25px]">
+	<div class="flex min-h-0 flex-1 flex-col">
+		<div class="flex-1 overflow-y-auto px-4 py-[15px] sm:px-[50px]">
+			<div class="mx-auto flex max-w-[1000px] flex-col gap-[25px] px-0 py-[10px] sm:px-[60px]">
 				<div class="flex flex-col items-center gap-2">
-					<h1 class="text-[36px] sm:text-[64px] font-bold text-center leading-none">Player Pool</h1>
-					<p class="text-[14px] text-[#666666] text-center">
+					<h1 class="text-center text-[36px] leading-none font-bold sm:text-[64px]">Player Pool</h1>
+					<p class="text-center text-[14px] text-[#666666]">
 						Point breakdown and event history for {selectedPlayer.name}.
 					</p>
 				</div>
 
 				{#if detailLoading}
-					<div class="py-24 flex items-center justify-center">
+					<div class="flex items-center justify-center py-24">
 						<Spinner size={48} />
 					</div>
 				{:else if detailError}
-					<p class="text-center text-forfeit text-[14px] py-16">{detailError}</p>
+					<p class="py-16 text-center text-[14px] text-forfeit">{detailError}</p>
 				{:else}
 					<PlayerStatCard
 						name={selectedPlayer.name}
@@ -202,12 +216,12 @@
 			</div>
 		</div>
 
-		<div class="py-4 flex items-center justify-center shrink-0">
+		<div class="flex shrink-0 items-center justify-center py-4">
 			<button
 				type="button"
 				class="btn-e w-[100px]"
 				onclick={() => {
-					SoundManager.play("error");
+					SoundManager.play('error');
 					selectedPlayer = null;
 				}}
 			>

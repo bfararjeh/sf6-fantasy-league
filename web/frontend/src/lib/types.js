@@ -1,0 +1,192 @@
+/**
+ * Shared JSDoc typedefs for the SvelteKit frontend.
+ */
+
+/**
+ * @typedef {Object} Session
+ * @property {string} user_id
+ * @property {string} username
+ * @property {string} access_token
+ * @property {string} [refresh_token]
+ */
+
+/**
+ * @typedef {Object} SystemState
+ * @property {boolean} blocking
+ * @property {string | null} warning_message
+ * @property {string | null} prompt_message
+ * @property {string | null} banner_message
+ * @property {string | null} updated_at
+ */
+
+/**
+ * @typedef {Object} LeagueMember
+ * @property {string} user_id
+ * @property {string} manager_name
+ */
+
+/**
+ * @typedef {Object} LeagueInfo
+ * @property {string} league_id
+ * @property {string} league_name
+ * @property {string | null} forfeit
+ * @property {string} league_owner
+ * @property {LeagueMember[]} leaguemates
+ * @property {boolean} locked
+ * @property {string[]} [draft_order]
+ * @property {string} [next_pick]
+ * @property {number} [pick_direction]
+ * @property {boolean} [draft_complete]
+ */
+
+/**
+ * @typedef {Object} TeamPlayerSummary
+ * @property {string} id
+ * @property {number | null} points
+ * @property {string} region
+ * @property {string} joined_at
+ * @property {string | null} left_at
+ */
+
+/**
+ * @typedef {Object} TeamInfo
+ * @property {string} team_name
+ * @property {string} team_id
+ * @property {TeamPlayerSummary[]} players
+ * @property {TeamPlayerSummary[]} inactive_players
+ * @property {number} total_points
+ */
+
+/**
+ * @typedef {Object} StandingPlayer
+ * @property {string} player_name
+ * @property {number | null} points
+ * @property {string} joined_at
+ * @property {string | null} [left_at]
+ */
+
+/**
+ * @typedef {Object} StandingEntry
+ * @property {string | null} [league_name]
+ * @property {string} team_name
+ * @property {string} user_name
+ * @property {string} user_id
+ * @property {StandingPlayer[]} players
+ * @property {StandingPlayer[]} former_players
+ * @property {number} total_points
+ * @property {number} [rank]
+ */
+
+/**
+ * @typedef {Object} PlayerRow
+ * @property {string} name
+ * @property {string} region
+ * @property {number} cum_points
+ * @property {boolean} qualified
+ */
+
+/**
+ * @typedef {Object} EventRow
+ * @property {number} id
+ * @property {string} name
+ * @property {number} tier
+ * @property {string} start_weekend
+ * @property {string} end_date
+ * @property {string | null} image
+ * @property {boolean} complete
+ * @property {string} image_url
+ */
+
+/**
+ * @typedef {Object} EventStandingRow
+ * @property {string} player
+ * @property {number} rank
+ * @property {number} points
+ */
+
+/**
+ * @typedef {Object} UserEventScoreRow
+ * @property {string} player
+ * @property {number} points
+ * @property {number | null} rank
+ */
+
+/**
+ * @typedef {Object} TimelineEntry
+ * @property {string} event_name
+ * @property {string} event_date
+ * @property {number} points_gained
+ * @property {number} rank
+ * @property {number} points_after
+ */
+
+/**
+ * @typedef {Object} TradeWindow
+ * @property {number} id
+ * @property {string} start_date
+ * @property {string} end_date
+ */
+
+/**
+ * @typedef {Object} TradeRequest
+ * @property {number | string} request_id
+ * @property {string} initiator_id
+ * @property {string} receiver_id
+ * @property {string} league_id
+ * @property {string} initiator_player
+ * @property {string} receiver_player
+ * @property {number} trade_window_id
+ * @property {string} created_at
+ */
+
+/**
+ * @typedef {Object} TradeRow
+ * @property {number | string} trade_id
+ * @property {string} initiator_id
+ * @property {string | null} receiver_id
+ * @property {string} initiator_player
+ * @property {string} receiver_player
+ * @property {number} trade_window_id
+ * @property {string} completed_at
+ */
+
+/**
+ * @typedef {Object} GlobalRegionStat
+ * @property {string} region
+ * @property {number} total_points
+ */
+
+/**
+ * @typedef {Object} PickedPlayerStat
+ * @property {string} player_name
+ * @property {number} pick_count
+ */
+
+/**
+ * @typedef {Object} BestScoringTeam
+ * @property {string} user_id
+ * @property {string} username
+ * @property {string} teamname
+ * @property {number} total_points
+ */
+
+/**
+ * @typedef {Object} GlobalStats
+ * @property {number} managers_count
+ * @property {number} leagues_count
+ * @property {number} trades_count
+ * @property {number} unique_players_picked
+ * @property {BestScoringTeam | null} [best_scoring_team]
+ * @property {GlobalRegionStat[]} [players_by_region]
+ * @property {PickedPlayerStat[]} [most_picked_players]
+ * @property {PickedPlayerStat[]} [least_picked_players]
+ */
+
+/**
+ * @typedef {Object} FeedEntry
+ * @property {string} created_at
+ * @property {string} [message]
+ * @property {string} [sender]
+ */
+
+export {};

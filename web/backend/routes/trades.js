@@ -1,15 +1,27 @@
-import { Router } from "express";
-import { requireAuth } from "../middleware/auth.js";
-import { TradeService } from "../services/tradeService.js";
-import { LeaderboardService } from "../services/leaderboardService.js";
+import { Router } from 'express';
+import { getBaseService, requireAuth } from '../middleware/auth.js';
+import { TradeService } from '../services/tradeService.js';
+import { LeaderboardService } from '../services/leaderboardService.js';
 
 const router = Router();
 router.use(requireAuth);
 
-router.get("/", async (req, res, next) => {
+/**
+ * @param {unknown} err
+ * @returns {import('../types.js').HttpError}
+ */
+function badRequest(err) {
+	/** @type {import('../types.js').HttpError} */
+	const out = err instanceof Error ? err : new Error(String(err));
+	out.status = 400;
+	return out;
+}
+
+router.get('/', async (req, res, next) => {
 	try {
-		const tradeService = new TradeService(req.baseService);
-		const leaderboardService = new LeaderboardService(req.baseService);
+		const base = getBaseService(req);
+		const tradeService = new TradeService(base);
+		const leaderboardService = new LeaderboardService(base);
 
 		// Run independent reads in parallel instead of waiting one-by-one.
 		// BaseService memoizes getMyLeague() so league-dependent calls share one DB lookup,
@@ -18,19 +30,17 @@ router.get("/", async (req, res, next) => {
 			leaderboardService.getLeaguemateStandings().catch(() => []),
 			tradeService.getTradeWindows().catch(() => []),
 			tradeService.getTradeHistory().catch(() => []),
-			tradeService.getOpenRequests(req.baseService.userId).catch(() => []),
+			tradeService.getOpenRequests(base.userId).catch(() => []),
 			leaderboardService.getPlayers().catch(() => []),
 		]);
 
 		// Compute free-agent pool directly in JS using active rosters already inside `standings`
 		// so we don't make two extra Supabase round-trips for team_players + players.
 		const claimedNames = new Set(
-			standings.flatMap((team) => (team.players || []).map((p) => p.player_name))
+			standings.flatMap((team) => (team.players || []).map((p) => p.player_name)),
 		);
 		const pool_players =
-			claimedNames.size === 0
-				? []
-				: allPlayers.filter((p) => !claimedNames.has(p.name));
+			claimedNames.size === 0 ? [] : allPlayers.filter((p) => !claimedNames.has(p.name));
 
 		res.json({
 			standings,
@@ -44,65 +54,56 @@ router.get("/", async (req, res, next) => {
 	}
 });
 
-router.post("/pool", async (req, res, next) => {
+router.post('/pool', async (req, res, next) => {
 	try {
 		const { give_player, receive_player } = req.body || {};
-		const service = new TradeService(req.baseService);
+		const service = new TradeService(getBaseService(req));
 		await service.createPoolRequest(give_player, receive_player);
 		res.json({ success: true });
 	} catch (err) {
-		err.status = 400;
-		next(err);
+		next(badRequest(err));
 	}
 });
 
-router.post("/request", async (req, res, next) => {
+router.post('/request', async (req, res, next) => {
 	try {
 		const { receiver_id, initiator_player, receiver_player } = req.body || {};
-		const service = new TradeService(req.baseService);
-		await service.createPlayerRequest(
-			req.baseService.userId,
-			receiver_id,
-			initiator_player,
-			receiver_player
-		);
+		const base = getBaseService(req);
+		const service = new TradeService(base);
+		await service.createPlayerRequest(base.userId, receiver_id, initiator_player, receiver_player);
 		res.json({ success: true });
 	} catch (err) {
-		err.status = 400;
-		next(err);
+		next(badRequest(err));
 	}
 });
 
-router.post("/request/:requestId/accept", async (req, res, next) => {
+router.post('/request/:requestId/accept', async (req, res, next) => {
 	try {
-		const service = new TradeService(req.baseService);
+		const service = new TradeService(getBaseService(req));
 		await service.acceptRequest(req.params.requestId);
 		res.json({ success: true });
 	} catch (err) {
-		err.status = 400;
-		next(err);
+		next(badRequest(err));
 	}
 });
 
-router.post("/request/:requestId/reject", async (req, res, next) => {
+router.post('/request/:requestId/reject', async (req, res, next) => {
 	try {
-		const service = new TradeService(req.baseService);
+		const service = new TradeService(getBaseService(req));
 		await service.rejectRequest(req.params.requestId);
 		res.json({ success: true });
 	} catch (err) {
-		err.status = 400;
-		next(err);
+		next(badRequest(err));
 	}
 });
 
-router.delete("/request/:requestId", async (req, res, next) => {
+router.delete('/request/:requestId', async (req, res, next) => {
 	try {
-		const service = new TradeService(req.baseService);
+		const service = new TradeService(getBaseService(req));
 		await service.deleteRequest(req.params.requestId);
 		res.json({ success: true });
 	} catch (err) {
-		err.status = 400;
-		next(err);
+		next(badRequest(err));
 	}
 });
 

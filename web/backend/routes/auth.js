@@ -1,9 +1,9 @@
-import { Router } from "express";
-import multer from "multer";
-import { requireAuth } from "../middleware/auth.js";
-import { AuthService } from "../services/authService.js";
-import { SignupService } from "../services/signupService.js";
-import { ImageCacheService } from "../services/imageCacheService.js";
+import { Router } from 'express';
+import multer from 'multer';
+import { getBaseService, requireAuth } from '../middleware/auth.js';
+import { AuthService } from '../services/authService.js';
+import { SignupService } from '../services/signupService.js';
+import { ImageCacheService } from '../services/imageCacheService.js';
 
 const router = Router();
 const upload = multer({
@@ -11,49 +11,63 @@ const upload = multer({
 	limits: { fileSize: 10 * 1024 * 1024 },
 });
 
-router.post("/login", async (req, res, next) => {
+/**
+ * Marks an unknown thrown value with an HTTP status before forwarding to Express's error middleware.
+ *
+ * @param {unknown} err
+ * @param {number} defaultStatus
+ * @returns {import('../types.js').HttpError}
+ */
+function withStatus(err, defaultStatus) {
+	/** @type {import('../types.js').HttpError} */
+	const out = err instanceof Error ? err : new Error(String(err));
+	out.status = out.status || defaultStatus;
+	return out;
+}
+
+router.post('/login', async (req, res, next) => {
 	try {
 		const { email, password } = req.body || {};
 		const session = await AuthService.login(email, password);
 		res.json(session);
 	} catch (err) {
-		err.status = err.status || 400;
-		next(err);
+		next(withStatus(err, 400));
 	}
 });
 
-router.post("/signup", async (req, res, next) => {
+router.post('/signup', async (req, res, next) => {
 	try {
 		const { email, password, manager_name } = req.body || {};
 		const service = new SignupService();
 		await service.signup(email, password, manager_name);
 		res.json({ success: true });
 	} catch (err) {
-		err.status = err.status || 400;
-		next(err);
+		next(withStatus(err, 400));
 	}
 });
 
-router.post("/refresh", async (req, res, next) => {
+router.post('/refresh', async (req, res, next) => {
 	try {
 		const { refresh_token } = req.body || {};
 		const session = await AuthService.loginWithToken(refresh_token);
 		res.json(session);
 	} catch (err) {
-		err.status = 401;
-		next(err);
+		const out = withStatus(err, 401);
+		out.status = 401;
+		next(out);
 	}
 });
 
-router.get("/me", requireAuth, async (req, res, next) => {
+router.get('/me', requireAuth, async (req, res, next) => {
 	try {
+		const base = getBaseService(req);
 		const [username, league_id, team_id] = await Promise.all([
-			req.baseService.getMyUsername(),
-			req.baseService.getMyLeague(),
-			req.baseService.getMyTeam(),
+			base.getMyUsername(),
+			base.getMyLeague(),
+			base.getMyTeam(),
 		]);
 		res.json({
-			user_id: req.baseService.userId,
+			user_id: base.userId,
 			username,
 			league_id,
 			team_id,
@@ -63,19 +77,20 @@ router.get("/me", requireAuth, async (req, res, next) => {
 	}
 });
 
-router.post("/avatar", requireAuth, upload.single("avatar"), async (req, res, next) => {
+router.post('/avatar', requireAuth, upload.single('avatar'), async (req, res, next) => {
 	try {
+		const base = getBaseService(req);
 		if (!req.file?.buffer) {
-			const err = new Error("No avatar image file provided.");
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('No avatar image file provided.');
 			err.status = 400;
 			throw err;
 		}
-		await req.baseService.assignAvatar(req.file.buffer);
-		ImageCacheService.invalidate("avatars", `${req.baseService.userId}.webp`);
+		await base.assignAvatar(req.file.buffer);
+		ImageCacheService.invalidate('avatars', `${base.userId}.webp`);
 		res.json({ success: true });
 	} catch (err) {
-		err.status = err.status || 400;
-		next(err);
+		next(withStatus(err, 400));
 	}
 });
 

@@ -1,8 +1,9 @@
-// @ts-nocheck
-import * as api from "$lib/server/api.js";
+import * as api from '$lib/server/api.js';
 
+/** @type {import('./$types').PageServerLoad} */
 export async function load({ locals }) {
 	const session = locals.session;
+	/** @type {{ standings: import('$lib/types.js').StandingEntry[], windows: import('$lib/types.js').TradeWindow[], history: import('$lib/types.js').TradeRow[], requests: import('$lib/types.js').TradeRequest[], pool_players: import('$lib/types.js').PlayerRow[] }} */
 	let bundle = {
 		standings: [],
 		windows: [],

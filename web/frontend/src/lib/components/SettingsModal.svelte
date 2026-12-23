@@ -1,7 +1,6 @@
 <script>
-// @ts-nocheck
-	import { sessionStore } from "$lib/controllers/session.svelte.js";
-	import { SoundManager } from "$lib/controllers/soundManager.js";
+	import { sessionStore } from '$lib/controllers/session.svelte.js';
+	import { SoundManager } from '$lib/controllers/soundManager.js';
 
 	let bgmVol = $state(Math.round(SoundManager.getBgmVolume() * 100));
 	let sfxVol = $state(Math.round(SoundManager.getEffectsVolume() * 100));
@@ -22,19 +21,21 @@
 		aria-modal="true"
 		onclick={(e) => {
 			if (e.target === e.currentTarget) {
-				SoundManager.play("button");
+				SoundManager.play('button');
 				sessionStore.settingsOpen = false;
 			}
 		}}
 	>
-		<div class="bg-primary-bg border border-[#353f8f] rounded-[8px] w-[280px] p-5 shadow-2xl flex flex-col gap-5 text-white">
+		<div
+			class="flex w-[280px] flex-col gap-5 rounded-[8px] border border-[#353f8f] bg-primary-bg p-5 text-white shadow-2xl"
+		>
 			<div class="flex items-center justify-between">
 				<span class="text-[14px] font-bold">Settings</span>
 				<button
 					type="button"
-					class="text-[#AAAAAA] hover:text-white text-[14px] font-bold cursor-pointer"
+					class="cursor-pointer text-[14px] font-bold text-[#AAAAAA] hover:text-white"
 					onclick={() => {
-						SoundManager.play("button");
+						SoundManager.play('button');
 						sessionStore.settingsOpen = false;
 					}}
 				>
@@ -43,7 +44,7 @@
 			</div>
 
 			<div class="flex items-center gap-3">
-				<img src="/icons/bgm.svg" alt="BGM" class="w-6 h-6" />
+				<img src="/icons/bgm.svg" alt="BGM" class="h-6 w-6" />
 				<input
 					type="range"
 					min="0"
@@ -53,12 +54,12 @@
 						SoundManager.setBgmVolume(bgmVol / 100);
 						SoundManager.saveSettings();
 					}}
-					class="flex-1 accent-btn-primary cursor-pointer"
+					class="flex-1 cursor-pointer accent-btn-primary"
 				/>
 			</div>
 
 			<div class="flex items-center gap-3">
-				<img src="/icons/effects.svg" alt="Effects" class="w-6 h-6" />
+				<img src="/icons/effects.svg" alt="Effects" class="h-6 w-6" />
 				<input
 					type="range"
 					min="0"
@@ -68,7 +69,7 @@
 						SoundManager.setEffectsVolume(sfxVol / 100);
 						SoundManager.saveSettings();
 					}}
-					class="flex-1 accent-btn-primary cursor-pointer"
+					class="flex-1 cursor-pointer accent-btn-primary"
 				/>
 			</div>
 
@@ -77,15 +78,15 @@
 					href="https://github.com/bfararjeh/sf6-fantasy-league/blob/main/README.md#faqs"
 					target="_blank"
 					rel="noreferrer"
-					class="text-[#999999] hover:text-white text-[14px] underline"
+					class="text-[14px] text-[#999999] underline hover:text-white"
 				>
 					FAQs
 				</a>
 				<button
 					type="button"
-					class="text-[#999999] hover:text-white text-[14px] underline cursor-pointer bg-transparent"
+					class="cursor-pointer bg-transparent text-[14px] text-[#999999] underline hover:text-white"
 					onclick={() => {
-						SoundManager.play("button");
+						SoundManager.play('button');
 						sessionStore.settingsOpen = false;
 						sessionStore.creditsOpen = true;
 					}}
@@ -94,7 +95,7 @@
 				</button>
 			</div>
 
-			<div class="text-center text-[#999999] text-[14px]">
+			<div class="text-center text-[14px] text-[#999999]">
 				Version {sessionStore.version}
 			</div>
 		</div>

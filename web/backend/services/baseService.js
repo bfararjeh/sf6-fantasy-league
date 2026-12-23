@@ -1,23 +1,29 @@
-import sharp from "sharp";
-import { globalCache } from "./ttlCache.js";
+import sharp from 'sharp';
+import { globalCache } from './ttlCache.js';
 
 const MAX_AVATAR_BYTES = 200 * 1024;
-const AVATAR_BUCKET = "avatars";
+const AVATAR_BUCKET = 'avatars';
 const SYSTEM_STATE_TTL_MS = 60 * 1000; // 1 minute: keeps banner/maintenance updates responsive without hitting DB on every click
 
 /**
  * Base service class for all authenticated Supabase-backed services.
  */
 export class BaseService {
+	/**
+	 * @param {import('../types.js').SupabaseClient} supabase
+	 * @param {string | null} userId
+	 * @param {string | null} accessToken
+	 * @param {string | null} [refreshToken]
+	 */
 	constructor(supabase, userId, accessToken, refreshToken = null) {
 		this.supabase = supabase;
 		this.userId = userId;
 		this.accessToken = accessToken;
 		this.refreshToken = refreshToken;
 
-		// Per-request memoization slots: a new BaseService is created for each HTTP request,
-		// so storing these promises prevents asking Supabase for league_id/team_id 3-4 times in one endpoint.
+		/** @type {Promise<string | null> | null} */
 		this._leaguePromise = null;
+		/** @type {Promise<string | null> | null} */
 		this._teamPromise = null;
 	}
 
@@ -39,40 +45,49 @@ export class BaseService {
 		}
 	}
 
+	/**
+	 * Awaits a PostgREST query promise, throwing if Supabase returns an error.
+	 *
+	 * @template T
+	 * @param {PromiseLike<{ data: T | null, error: { message: string } | null }>} queryPromise
+	 * @returns {Promise<T>}
+	 */
 	async verifyQuery(queryPromise) {
 		const { data, error } = await queryPromise;
 		if (error) {
 			throw new Error(`Query execution failed: ${error.message}`);
 		}
-		if (data === null || data === undefined) {
-			return null;
-		}
-		return data;
+		return /** @type {T} */ (data ?? null);
 	}
 
+	/**
+	 * Validates a 1:1 image buffer, compresses it to <= 200KB WebP, and uploads to Supabase Storage.
+	 *
+	 * @param {Buffer} buffer
+	 * @returns {Promise<void>}
+	 */
 	async assignAvatar(buffer) {
-		let img;
-		let metadata;
-
 		try {
-			img = sharp(buffer);
-			metadata = await img.metadata();
+			const img = sharp(buffer);
+			const metadata = await img.metadata();
 			if (!metadata.width || !metadata.height) {
-				throw new Error("Could not read image dimensions.");
+				throw new Error('Could not read image dimensions.');
 			}
 			const ratio = metadata.width / metadata.height;
 			if (Math.abs(ratio - 1.0) > 0.01) {
-				throw new Error("Avatar must be square (1:1 aspect ratio).");
+				throw new Error('Avatar must be square (1:1 aspect ratio).');
 			}
 		} catch (e) {
-			throw new Error(`Invalid image file: ${e.message}`);
+			const msg = e instanceof Error ? e.message : String(e);
+			throw new Error(`Invalid image file: ${msg}`);
 		}
 
+		/** @type {Buffer | null} */
 		let compressed = null;
 		try {
 			for (let quality = 90; quality >= 40; quality -= 5) {
 				const out = await sharp(buffer)
-					.toColorspace("srgb")
+					.toColorspace('srgb')
 					.webp({ quality, effort: 6 })
 					.toBuffer();
 
@@ -83,10 +98,11 @@ export class BaseService {
 			}
 
 			if (!compressed || compressed.length > MAX_AVATAR_BYTES) {
-				throw new Error("Could not compress avatar under 200KB");
+				throw new Error('Could not compress avatar under 200KB');
 			}
 		} catch (e) {
-			throw new Error(`Could not compress avatar: ${e.message}`);
+			const msg = e instanceof Error ? e.message : String(e);
+			throw new Error(`Could not compress avatar: ${msg}`);
 		}
 
 		try {
@@ -94,7 +110,7 @@ export class BaseService {
 			const { error } = await this.supabase.storage
 				.from(AVATAR_BUCKET)
 				.upload(fileName, compressed, {
-					contentType: "image/webp",
+					contentType: 'image/webp',
 					upsert: true,
 				});
 
@@ -102,14 +118,19 @@ export class BaseService {
 				throw new Error(error.message);
 			}
 		} catch (e) {
-			throw new Error(`Avatar upload failed: ${e.message}`);
+			const msg = e instanceof Error ? e.message : String(e);
+			throw new Error(`Avatar upload failed: ${msg}`);
 		}
 	}
 
+	/**
+	 * @param {string} userId
+	 * @returns {Promise<Buffer | null>}
+	 */
 	async getAvatar(userId) {
 		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 		if (!uuidRegex.test(String(userId))) {
-			throw new Error("User ID is not a valid UUID.");
+			throw new Error('User ID is not a valid UUID.');
 		}
 
 		const avatarPath = `${userId}.webp`;
@@ -126,6 +147,11 @@ export class BaseService {
 		return Buffer.from(await res.arrayBuffer());
 	}
 
+	/**
+	 * @param {string} bucket
+	 * @param {string} filename
+	 * @returns {Promise<import('../types.js').CachedImageResult | null>}
+	 */
 	async getImage(bucket, filename) {
 		try {
 			const { data } = this.supabase.storage.from(bucket).getPublicUrl(filename);
@@ -135,8 +161,8 @@ export class BaseService {
 			const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
 			if (!res.ok) return null;
 
-			const etag = res.headers.get("etag") || "";
-			const contentType = res.headers.get("content-type") || "image/webp";
+			const etag = res.headers.get('etag') || '';
+			const contentType = res.headers.get('content-type') || 'image/webp';
 			const buffer = Buffer.from(await res.arrayBuffer());
 			return { buffer, etag, contentType };
 		} catch {
@@ -144,6 +170,11 @@ export class BaseService {
 		}
 	}
 
+	/**
+	 * @param {string} bucket
+	 * @param {string} filename
+	 * @returns {Promise<string | null>}
+	 */
 	async getImageEtag(bucket, filename) {
 		try {
 			const { data } = this.supabase.storage.from(bucket).getPublicUrl(filename);
@@ -151,37 +182,37 @@ export class BaseService {
 			if (!url) return null;
 
 			const res = await fetch(url, {
-				method: "HEAD",
+				method: 'HEAD',
 				signal: AbortSignal.timeout(10000),
 			});
 			if (!res.ok) return null;
-			return res.headers.get("etag");
+			return res.headers.get('etag');
 		} catch {
 			return null;
 		}
 	}
 
+	/**
+	 * @returns {Promise<string>}
+	 */
 	async getMyUsername() {
 		const data = await this.verifyQuery(
-			this.supabase
-				.from("managers")
-				.select("manager_name")
-				.eq("user_id", this.userId)
+			this.supabase.from('managers').select('manager_name').eq('user_id', this.userId),
 		);
 		if (!data || data.length === 0) {
-			throw new Error("Manager profile not found.");
+			throw new Error('Manager profile not found.');
 		}
 		return data[0].manager_name;
 	}
 
+	/**
+	 * @returns {Promise<string | null>}
+	 */
 	async getMyLeague() {
 		// Reuse the in-flight or resolved promise for the lifetime of this single request.
 		if (!this._leaguePromise) {
 			this._leaguePromise = this.verifyQuery(
-				this.supabase
-					.from("managers")
-					.select("league_id")
-					.eq("user_id", this.userId)
+				this.supabase.from('managers').select('league_id').eq('user_id', this.userId),
 			)
 				.then((data) => (data && data.length > 0 ? data[0].league_id : null))
 				.catch((err) => {
@@ -193,14 +224,14 @@ export class BaseService {
 		return await this._leaguePromise;
 	}
 
+	/**
+	 * @returns {Promise<string | null>}
+	 */
 	async getMyTeam() {
 		// Reuse the in-flight or resolved promise for the lifetime of this single request.
 		if (!this._teamPromise) {
 			this._teamPromise = this.verifyQuery(
-				this.supabase
-					.from("teams")
-					.select("team_id")
-					.eq("team_owner", this.userId)
+				this.supabase.from('teams').select('team_id').eq('team_owner', this.userId),
 			)
 				.then((data) => (data && data.length > 0 ? data[0].team_id : null))
 				.catch((err) => {
@@ -211,15 +242,18 @@ export class BaseService {
 		return await this._teamPromise;
 	}
 
+	/**
+	 * @returns {Promise<Record<string, unknown> | null>}
+	 */
 	async getSystemState() {
 		// Global banner/maintenance status is shared by everyone — cache for 60s.
-		return await globalCache.getOrFetch("system_state", SYSTEM_STATE_TTL_MS, async () => {
+		return await globalCache.getOrFetch('system_state', SYSTEM_STATE_TTL_MS, async () => {
 			const data = await this.verifyQuery(
 				this.supabase
-					.from("system_state")
-					.select("blocking, warning_message, banner_message, version, min_version, updated_at")
-					.order("updated_at", { ascending: false })
-					.limit(1)
+					.from('system_state')
+					.select('blocking, warning_message, banner_message, version, min_version, updated_at')
+					.order('updated_at', { ascending: false })
+					.limit(1),
 			);
 			return data && data.length > 0 ? data[0] : null;
 		});

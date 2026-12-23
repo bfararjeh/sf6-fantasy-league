@@ -1,44 +1,44 @@
 @font-face {
-	font-family: "Century Gothic";
-	src: url("/fonts/centurygothic.ttf") format("truetype");
+	font-family: 'Century Gothic';
+	src: url('/fonts/centurygothic.ttf') format('truetype');
 	font-weight: 400;
 	font-style: normal;
 	font-display: swap;
 }
 
 @font-face {
-	font-family: "Century Gothic";
-	src: url("/fonts/centurygothic_bold.ttf") format("truetype");
+	font-family: 'Century Gothic';
+	src: url('/fonts/centurygothic_bold.ttf') format('truetype');
 	font-weight: 700;
 	font-style: normal;
 	font-display: swap;
 }
 
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-	--font-gothic: "Century Gothic", "Trebuchet MS", sans-serif;
+	--font-gothic: 'Century Gothic', 'Trebuchet MS', sans-serif;
 
-	--color-primary-bg: #10194D;
-	--color-base: #1E2466;
-	--color-card-bg: #090E2B;
+	--color-primary-bg: #10194d;
+	--color-base: #1e2466;
+	--color-card-bg: #090e2b;
 	--color-card-dark: #0d0d1a;
-	--color-btn-primary: #4200FF;
+	--color-btn-primary: #4200ff;
 	--color-btn-primary-hover: #642bff;
-	--color-btn-primary-active: #7A4AFF;
-	--color-btn-danger: #B80000;
+	--color-btn-primary-active: #7a4aff;
+	--color-btn-danger: #b80000;
 	--color-btn-logout: #700000;
 	--color-btn-confirm: #2faf15;
 	--color-badge-red: #b0131e;
-	--color-highlight: #FFD166;
+	--color-highlight: #ffd166;
 	--color-forfeit: #ff8168;
-	--color-gain: #3EA702;
+	--color-gain: #3ea702;
 }
 
 html,
 body {
-	background-color: #10194D;
-	color: #FFFFFF;
+	background-color: #10194d;
+	color: #ffffff;
 	font-family: var(--font-gothic);
 	font-size: 16px;
 }
@@ -46,7 +46,7 @@ body {
 /* Qt SCROLL_STYLESHEET equivalent */
 * {
 	scrollbar-width: thin;
-	scrollbar-color: #5A1DFF #0c133b;
+	scrollbar-color: #5a1dff #0c133b;
 }
 
 *::-webkit-scrollbar {
@@ -60,7 +60,7 @@ body {
 }
 
 *::-webkit-scrollbar-thumb {
-	background: #5A1DFF;
+	background: #5a1dff;
 	border-radius: 5px;
 	min-height: 20px;
 }
@@ -80,8 +80,8 @@ body {
 
 /* Qt input style equivalent */
 .sf-input {
-	background-color: #1E2466;
-	color: #FFFFFF;
+	background-color: #1e2466;
+	color: #ffffff;
 	border: 1px solid #353f8f;
 	border-radius: 4px;
 	padding: 0 8px;
@@ -90,11 +90,11 @@ body {
 }
 
 .sf-input::placeholder {
-	color: #AAAAAA;
+	color: #aaaaaa;
 }
 
 .sf-input:focus {
-	border-color: #FFD166;
+	border-color: #ffd166;
 }
 
 .sf-input:disabled,
@@ -105,8 +105,8 @@ body {
 
 /* Qt theme.py button equivalents */
 .btn-a {
-	background-color: #4200FF;
-	color: #FFFFFF;
+	background-color: #4200ff;
+	color: #ffffff;
 	border-radius: 6px;
 	padding: 8px 8px;
 	font-size: 14px;
@@ -124,14 +124,14 @@ body {
 }
 
 .btn-a:disabled {
-	background-color: #444F9C;
+	background-color: #444f9c;
 	color: #888888;
 	cursor: default;
 }
 
 .btn-a-active {
-	background-color: #7A4AFF;
-	color: #FFFFFF;
+	background-color: #7a4aff;
+	color: #ffffff;
 	border-radius: 6px;
 	padding: 8px 8px;
 	font-size: 14px;
@@ -144,7 +144,7 @@ body {
 }
 
 .btn-b {
-	background-color: #4200FF;
+	background-color: #4200ff;
 	border-radius: 6px;
 	cursor: pointer;
 	transition: background-color 120ms ease;
@@ -159,7 +159,7 @@ body {
 }
 
 .btn-b:disabled {
-	background-color: #6C6FA3;
+	background-color: #6c6fa3;
 	cursor: default;
 }
 
@@ -179,8 +179,8 @@ body {
 }
 
 .btn-e {
-	background-color: #B80000;
-	color: #FFFFFF;
+	background-color: #b80000;
+	color: #ffffff;
 	border-radius: 6px;
 	padding: 8px 8px;
 	font-size: 14px;
@@ -198,14 +198,14 @@ body {
 }
 
 .btn-e:disabled {
-	background-color: #9C4444;
+	background-color: #9c4444;
 	color: #888888;
 	cursor: default;
 }
 
 .btn-f {
 	background-color: #2faf15;
-	color: #FFFFFF;
+	color: #ffffff;
 	border-radius: 6px;
 	padding: 8px 8px;
 	font-size: 14px;
@@ -223,14 +223,14 @@ body {
 }
 
 .btn-f:disabled {
-	background-color: #31522B;
+	background-color: #31522b;
 	color: #888888;
 	cursor: default;
 }
 
 .footer-btn {
 	background-color: #4200ff;
-	color: #FFFFFF;
+	color: #ffffff;
 	font-size: 14px;
 	font-weight: 700;
 	height: 48px;

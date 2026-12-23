@@ -1,8 +1,22 @@
-// @ts-nocheck
-export async function apiRequest(path, { method = "GET", body = undefined, isFormData = false } = {}) {
+/**
+ * Performs a same-origin browser request against the SvelteKit API proxy (`/api/*`).
+ *
+ * @template {Record<string, any>} [T=Record<string, any>]
+ * @param {string} path
+ * @param {Object} [opts]
+ * @param {string} [opts.method]
+ * @param {unknown} [opts.body]
+ * @param {boolean} [opts.isFormData]
+ * @returns {Promise<T>}
+ */
+export async function apiRequest(
+	path,
+	{ method = 'GET', body = undefined, isFormData = false } = {},
+) {
+	/** @type {Record<string, string>} */
 	const headers = {};
 	if (body !== undefined && !isFormData) {
-		headers["Content-Type"] = "application/json";
+		headers['Content-Type'] = 'application/json';
 	}
 
 	const res = await fetch(path, {
@@ -12,11 +26,11 @@ export async function apiRequest(path, { method = "GET", body = undefined, isFor
 			body === undefined
 				? undefined
 				: isFormData
-					? body
+					? /** @type {BodyInit} */ (body)
 					: JSON.stringify(body),
 	});
 
-	const data = await res.json().catch(() => ({}));
+	const data = /** @type {T & { error?: string }} */ (await res.json().catch(() => ({})));
 	if (!res.ok) {
 		throw new Error(data.error || `Request failed (${res.status})`);
 	}

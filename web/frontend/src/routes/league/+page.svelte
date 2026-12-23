@@ -1,22 +1,23 @@
 <script>
-// @ts-nocheck
-	import ConfirmModal from "$lib/components/ConfirmModal.svelte";
-	import HoverImage from "$lib/components/HoverImage.svelte";
-	import PlayerStatCard from "$lib/components/PlayerStatCard.svelte";
-	import Spinner from "$lib/components/Spinner.svelte";
-	import { apiRequest } from "$lib/controllers/apiClient.js";
-	import { RealtimeListener } from "$lib/controllers/realtimeListener.js";
-	import { sessionStore } from "$lib/controllers/session.svelte.js";
-	import { SoundManager } from "$lib/controllers/soundManager.js";
+	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
+	import HoverImage from '$lib/components/HoverImage.svelte';
+	import PlayerStatCard from '$lib/components/PlayerStatCard.svelte';
+	import Spinner from '$lib/components/Spinner.svelte';
+	import { apiRequest } from '$lib/controllers/apiClient.js';
+	import { RealtimeListener } from '$lib/controllers/realtimeListener.js';
+	import { sessionStore } from '$lib/controllers/session.svelte.js';
+	import { SoundManager } from '$lib/controllers/soundManager.js';
 	import {
 		escapeHtml,
+		fallbackImg,
 		FEED_COLOURS,
 		formatLeagueMsg,
 		formatUtcTimestamp,
 		getAvatarUrl,
 		getPlayerUrl,
-	} from "$lib/utils/misc.js";
+	} from '$lib/utils/misc.js';
 
+	/** @type {{ data: import('./$types').PageData }} */
 	let { data } = $props();
 
 	let league = $state(data.league);
@@ -26,14 +27,14 @@
 	let playersPool = $state(data.players || []);
 
 	// inputs & UI state
-	let joinLeagueId = $state("");
-	let createLeagueName = $state("");
-	let draftOrderInput = $state("");
-	let forfeitInput = $state("");
-	let teamNameInput = $state("");
-	let chatInput = $state("");
-	let pickSearch = $state("");
-	let selectedPickName = $state("");
+	let joinLeagueId = $state('');
+	let createLeagueName = $state('');
+	let draftOrderInput = $state('');
+	let forfeitInput = $state('');
+	let teamNameInput = $state('');
+	let chatInput = $state('');
+	let pickSearch = $state('');
+	let selectedPickName = $state('');
 
 	let busy = $state(false);
 	let ownerPanelOpen = $state(false);
@@ -41,20 +42,34 @@
 	let mobileInfoOpen = $state(false);
 	let postDraftShowFeed = $state(true);
 	let formerExpanded = $state(false);
+	/** @type {import('$lib/types.js').TeamPlayerSummary | null} */
 	let selectedStatPlayer = $state(null);
+	/** @type {Record<string, import('$lib/types.js').TimelineEntry[]>} */
 	let statTimelineCache = $state({});
 	let statLoading = $state(false);
 
+	/**
+	 * @type {{
+	 *   open: boolean,
+	 *   title: string,
+	 *   message: string,
+	 *   confirmText: string,
+	 *   cancelText: string,
+	 *   action: (() => Promise<void>) | null,
+	 *   cancelMessage: string,
+	 * }}
+	 */
 	let confirmModal = $state({
 		open: false,
-		title: "",
-		message: "",
-		confirmText: "Confirm",
-		cancelText: "Cancel",
+		title: '',
+		message: '',
+		confirmText: 'Confirm',
+		cancelText: 'Cancel',
 		action: null,
-		cancelMessage: "",
+		cancelMessage: '',
 	});
 
+	/** @type {string | null} */
 	let lastPickNotified = null;
 
 	$effect(() => {
@@ -66,7 +81,8 @@
 	});
 
 	async function refreshLeague() {
-		const res = await apiRequest("/api/league");
+		/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history?: import('$lib/types.js').FeedEntry[], chat?: import('$lib/types.js').FeedEntry[] }} */
+		const res = await apiRequest('/api/league');
 		league = res.league;
 		team = res.team;
 		history = res.history || [];
@@ -74,7 +90,7 @@
 	}
 
 	$effect(() => {
-		sessionStore.activeHelpKey = "league";
+		sessionStore.activeHelpKey = 'league';
 		sessionStore.showRefreshButton = true;
 		sessionStore.refreshHandler = refreshLeague;
 	});
@@ -86,9 +102,10 @@
 		if (!lid || !token) return;
 
 		const listener = new RealtimeListener(token, lid, async (topic) => {
-			if (topic === "chat") {
+			if (topic === 'chat') {
 				try {
-					const res = await apiRequest("/api/league/chat");
+					/** @type {{ chat?: import('$lib/types.js').FeedEntry[] }} */
+					const res = await apiRequest('/api/league/chat');
 					chat = res.chat || [];
 				} catch {
 					// ignore transient chat errors
@@ -115,13 +132,13 @@
 	let leaguemateNames = $derived(leaguemates.map((m) => m.manager_name));
 
 	let isMyPick = $derived(
-		isLocked && !isDraftComplete && myUsername && myUsername === league?.next_pick
+		isLocked && !isDraftComplete && myUsername && myUsername === league?.next_pick,
 	);
 
 	$effect(() => {
 		if (isMyPick && hasTeam && lastPickNotified !== league?.next_pick) {
-			lastPickNotified = league?.next_pick;
-			SoundManager.play("prompt");
+			lastPickNotified = league?.next_pick || null;
+			SoundManager.play('prompt');
 		}
 		if (!isMyPick) {
 			pickerShowHistory = false;
@@ -137,17 +154,18 @@
 	});
 
 	let mergedFeed = $derived.by(() => {
+		/** @type {{ ts: string, html: string }[]} */
 		const items = [];
 		for (const entry of history) {
 			items.push({
-				ts: entry.created_at || "",
-				html: formatLeagueMsg(entry.message || "", leaguemates),
+				ts: entry.created_at || '',
+				html: formatLeagueMsg(entry.message || '', leaguemates),
 			});
 		}
 		for (const entry of chat) {
-			const html = `<span style="color:${FEED_COLOURS["1"]};">${escapeHtml(entry.sender || "")}:</span> <span style="color:#FFFFFF;">${escapeHtml(entry.message || "")}</span>`;
+			const html = `<span style="color:${FEED_COLOURS['1']};">${escapeHtml(entry.sender || '')}:</span> <span style="color:#FFFFFF;">${escapeHtml(entry.message || '')}</span>`;
 			items.push({
-				ts: entry.created_at || "",
+				ts: entry.created_at || '',
 				html,
 			});
 		}
@@ -156,9 +174,9 @@
 	});
 
 	let sortedPickNames = $derived.by(() => {
-		const names = (playersPool || []).map((p) => p.name).sort((a, b) =>
-			a.toLowerCase().localeCompare(b.toLowerCase())
-		);
+		const names = (playersPool || [])
+			.map((p) => p.name)
+			.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
 		const q = pickSearch.trim().toLowerCase();
 		if (!q) return names;
 		return names.filter((n) => n.toLowerCase().includes(q));
@@ -166,66 +184,71 @@
 
 	// -- ACTIONS --
 
+	/** @param {SubmitEvent} [e] */
 	async function createLeague(e) {
 		e?.preventDefault();
 		const name = createLeagueName.trim();
-		createLeagueName = "";
+		createLeagueName = '';
 		if (!name) {
-			sessionStore.setStatus("Please enter a league name.", 2);
+			sessionStore.setStatus('Please enter a league name.', 2);
 			return;
 		}
 		busy = true;
-		sessionStore.setStatus("Creating League...", 0);
+		sessionStore.setStatus('Creating League...', 0);
 		try {
-			await apiRequest("/api/league/create", { method: "POST", body: { league_name: name } });
+			await apiRequest('/api/league/create', { method: 'POST', body: { league_name: name } });
 			await refreshLeague();
-			sessionStore.setStatus("League created successfully!", 1);
+			sessionStore.setStatus('League created successfully!', 1);
 		} catch (err) {
-			sessionStore.setStatus(`Failed to create league: ${err.message}`, 2);
+			const msg = err instanceof Error ? err.message : String(err);
+			sessionStore.setStatus(`Failed to create league: ${msg}`, 2);
 		} finally {
 			busy = false;
 		}
 	}
 
+	/** @param {SubmitEvent} [e] */
 	async function joinLeague(e) {
 		e?.preventDefault();
 		const lid = joinLeagueId.trim();
-		joinLeagueId = "";
+		joinLeagueId = '';
 		if (!lid) {
-			sessionStore.setStatus("Please enter a league ID.", 2);
+			sessionStore.setStatus('Please enter a league ID.', 2);
 			return;
 		}
 		busy = true;
-		sessionStore.setStatus("Joining League...", 0);
+		sessionStore.setStatus('Joining League...', 0);
 		try {
-			await apiRequest("/api/league/join", { method: "POST", body: { league_id: lid } });
+			await apiRequest('/api/league/join', { method: 'POST', body: { league_id: lid } });
 			await refreshLeague();
-			sessionStore.setStatus("League joined successfully!", 1);
+			sessionStore.setStatus('League joined successfully!', 1);
 		} catch (err) {
-			sessionStore.setStatus(`Failed to join league: ${err.message}`, 2);
+			const msg = err instanceof Error ? err.message : String(err);
+			sessionStore.setStatus(`Failed to join league: ${msg}`, 2);
 		} finally {
 			busy = false;
 		}
 	}
 
 	function requestLeaveLeague() {
-		SoundManager.play("button");
+		SoundManager.play('button');
 		confirmModal = {
 			open: true,
-			title: "Leave League",
-			message: "Are you sure you would like to leave your league?",
-			confirmText: "Leave",
-			cancelText: "Cancel",
-			cancelMessage: "Leave cancelled.",
+			title: 'Leave League',
+			message: 'Are you sure you would like to leave your league?',
+			confirmText: 'Leave',
+			cancelText: 'Cancel',
+			cancelMessage: 'Leave cancelled.',
 			action: async () => {
 				busy = true;
-				sessionStore.setStatus("Leaving League...", 0);
+				sessionStore.setStatus('Leaving League...', 0);
 				try {
-					await apiRequest("/api/league/leave", { method: "POST" });
+					await apiRequest('/api/league/leave', { method: 'POST' });
 					await refreshLeague();
-					sessionStore.setStatus("League left successfully!", 1);
+					sessionStore.setStatus('League left successfully!', 1);
 				} catch (err) {
-					sessionStore.setStatus(`Failed to leave league: ${err.message}`, 2);
+					const msg = err instanceof Error ? err.message : String(err);
+					sessionStore.setStatus(`Failed to leave league: ${msg}`, 2);
 				} finally {
 					busy = false;
 				}
@@ -233,49 +256,52 @@
 		};
 	}
 
+	/** @param {Event} [e] */
 	async function assignDraftOrder(e) {
 		e?.preventDefault();
 		const raw = draftOrderInput.trim();
 		if (!raw) {
-			sessionStore.setStatus("Please enter a list of usernames.", 2);
+			sessionStore.setStatus('Please enter a list of usernames.', 2);
 			return;
 		}
-		const ordered_usernames = raw.split(",").map((s) => s.trim());
+		const ordered_usernames = raw.split(',').map((s) => s.trim());
 		busy = true;
-		sessionStore.setStatus("Assigning draft order...", 0);
+		sessionStore.setStatus('Assigning draft order...', 0);
 		try {
-			await apiRequest("/api/league/draft-order", {
-				method: "POST",
+			await apiRequest('/api/league/draft-order', {
+				method: 'POST',
 				body: { ordered_usernames },
 			});
 			await refreshLeague();
-			sessionStore.setStatus("Draft order assigned successfully!", 1);
+			sessionStore.setStatus('Draft order assigned successfully!', 1);
 		} catch (err) {
-			sessionStore.setStatus(`Failed to assign draft order: ${err.message}`, 2);
+			const msg = err instanceof Error ? err.message : String(err);
+			sessionStore.setStatus(`Failed to assign draft order: ${msg}`, 2);
 		} finally {
 			busy = false;
 		}
 	}
 
 	function requestBeginDraft() {
-		SoundManager.play("prompt");
+		SoundManager.play('prompt');
 		confirmModal = {
 			open: true,
-			title: "Begin Draft",
+			title: 'Begin Draft',
 			message:
-				"Beginning the draft will lock your league, preventing any member leaving or joining, and preventing the changing of the forfeit. Continue?",
-			confirmText: "Begin draft",
-			cancelText: "Cancel",
-			cancelMessage: "Draft cancelled.",
+				'Beginning the draft will lock your league, preventing any member leaving or joining, and preventing the changing of the forfeit. Continue?',
+			confirmText: 'Begin draft',
+			cancelText: 'Cancel',
+			cancelMessage: 'Draft cancelled.',
 			action: async () => {
 				busy = true;
-				sessionStore.setStatus("Beginning draft...", 0);
+				sessionStore.setStatus('Beginning draft...', 0);
 				try {
-					await apiRequest("/api/league/begin-draft", { method: "POST" });
+					await apiRequest('/api/league/begin-draft', { method: 'POST' });
 					await refreshLeague();
-					sessionStore.setStatus("Draft started successfully!", 1);
+					sessionStore.setStatus('Draft started successfully!', 1);
 				} catch (err) {
-					sessionStore.setStatus(`Failed to begin draft: ${err.message}`, 2);
+					const msg = err instanceof Error ? err.message : String(err);
+					sessionStore.setStatus(`Failed to begin draft: ${msg}`, 2);
 				} finally {
 					busy = false;
 				}
@@ -283,42 +309,46 @@
 		};
 	}
 
+	/** @param {SubmitEvent} [e] */
 	async function setForfeit(e) {
 		e?.preventDefault();
 		const forfeit = forfeitInput.trim();
-		forfeitInput = "";
+		forfeitInput = '';
 		if (!forfeit) {
-			sessionStore.setStatus("Please enter a forfeit.", 2);
+			sessionStore.setStatus('Please enter a forfeit.', 2);
 			return;
 		}
 		busy = true;
 		try {
-			await apiRequest("/api/league/forfeit", { method: "POST", body: { forfeit } });
+			await apiRequest('/api/league/forfeit', { method: 'POST', body: { forfeit } });
 			await refreshLeague();
-			sessionStore.setStatus("Forfeit set!", 1);
+			sessionStore.setStatus('Forfeit set!', 1);
 		} catch (err) {
-			sessionStore.setStatus(`Failed to set forfeit: ${err.message}`, 2);
+			const msg = err instanceof Error ? err.message : String(err);
+			sessionStore.setStatus(`Failed to set forfeit: ${msg}`, 2);
 		} finally {
 			busy = false;
 		}
 	}
 
+	/** @param {SubmitEvent} [e] */
 	async function createTeam(e) {
 		e?.preventDefault();
 		const team_name = teamNameInput.trim();
-		teamNameInput = "";
+		teamNameInput = '';
 		if (!team_name) {
-			sessionStore.setStatus("Please enter a team name.", 2);
+			sessionStore.setStatus('Please enter a team name.', 2);
 			return;
 		}
 		busy = true;
-		sessionStore.setStatus("Creating team...", 0);
+		sessionStore.setStatus('Creating team...', 0);
 		try {
-			await apiRequest("/api/team/create", { method: "POST", body: { team_name } });
+			await apiRequest('/api/team/create', { method: 'POST', body: { team_name } });
 			await refreshLeague();
-			sessionStore.setStatus("Team created successfully!", 1);
+			sessionStore.setStatus('Team created successfully!', 1);
 		} catch (err) {
-			sessionStore.setStatus(`Failed to create team: ${err.message}`, 2);
+			const msg = err instanceof Error ? err.message : String(err);
+			sessionStore.setStatus(`Failed to create team: ${msg}`, 2);
 		} finally {
 			busy = false;
 		}
@@ -326,69 +356,78 @@
 
 	async function pickPlayer() {
 		if (!selectedPickName) {
-			sessionStore.setStatus("Please select a player from the list.", 2);
+			sessionStore.setStatus('Please select a player from the list.', 2);
 			return;
 		}
 		const chosen = selectedPickName;
-		pickSearch = "";
+		pickSearch = '';
 		busy = true;
-		sessionStore.setStatus("Picking player...", 0);
+		sessionStore.setStatus('Picking player...', 0);
 		try {
-			await apiRequest("/api/team/pick", {
-				method: "POST",
+			await apiRequest('/api/team/pick', {
+				method: 'POST',
 				body: { player_name: chosen },
 			});
-			selectedPickName = "";
+			selectedPickName = '';
 			await refreshLeague();
-			sessionStore.setStatus(`Welcome ${chosen} to ${team?.team_name || "your team"}!`, 1);
+			sessionStore.setStatus(`Welcome ${chosen} to ${team?.team_name || 'your team'}!`, 1);
 		} catch (err) {
-			sessionStore.setStatus(`Failed to pick player: ${err.message}`, 2);
+			const msg = err instanceof Error ? err.message : String(err);
+			sessionStore.setStatus(`Failed to pick player: ${msg}`, 2);
 		} finally {
 			busy = false;
 		}
 	}
 
+	/** @param {SubmitEvent} [e] */
 	async function sendChat(e) {
 		e?.preventDefault();
 		const message = chatInput.trim();
-		chatInput = "";
+		chatInput = '';
 		if (!message) return;
 
 		try {
-			await apiRequest("/api/league/chat", {
-				method: "POST",
+			await apiRequest('/api/league/chat', {
+				method: 'POST',
 				body: { message, username: myUsername },
 			});
-			const res = await apiRequest("/api/league/chat");
+			/** @type {{ chat?: import('$lib/types.js').FeedEntry[] }} */
+			const res = await apiRequest('/api/league/chat');
 			chat = res.chat || [];
 		} catch (err) {
-			sessionStore.setStatus(`Failed to send message: ${err.message}`, 2);
+			const msg = err instanceof Error ? err.message : String(err);
+			sessionStore.setStatus(`Failed to send message: ${msg}`, 2);
 		}
 	}
 
+	/**
+	 * @param {import('$lib/types.js').TeamPlayerSummary} player
+	 */
 	async function openPostDraftStat(player) {
 		postDraftShowFeed = false;
 		selectedStatPlayer = player;
 		const id = player.id;
 		if (id in statTimelineCache) {
-			SoundManager.play("button");
+			SoundManager.play('button');
 			return;
 		}
 		statLoading = true;
 		try {
-			const params = new URLSearchParams();
-			if (player.joined_at) params.set("joined_at", player.joined_at);
-			if (player.left_at) params.set("left_at", player.left_at);
-			const res = await apiRequest(
-				`/api/events/player-timeline/${encodeURIComponent(id)}?${params.toString()}`
-			);
+			/** @type {string[]} */
+			const queryParts = [];
+			if (player.joined_at) queryParts.push(`joined_at=${encodeURIComponent(player.joined_at)}`);
+			if (player.left_at) queryParts.push(`left_at=${encodeURIComponent(player.left_at)}`);
+			const qs = queryParts.length ? `?${queryParts.join('&')}` : '';
+			/** @type {{ timeline?: import('$lib/types.js').TimelineEntry[] }} */
+			const res = await apiRequest(`/api/events/player-timeline/${encodeURIComponent(id)}${qs}`);
 			statTimelineCache = {
 				...statTimelineCache,
 				[id]: res.timeline || [],
 			};
-			SoundManager.play("button");
+			SoundManager.play('button');
 		} catch (err) {
-			sessionStore.setStatus(`Failed to load history: ${err.message}`, 2);
+			const msg = err instanceof Error ? err.message : String(err);
+			sessionStore.setStatus(`Failed to load history: ${msg}`, 2);
 		} finally {
 			statLoading = false;
 		}
@@ -404,7 +443,10 @@
 				<h1 class="text-[24px] sm:text-[32px] font-bold text-center">Create or Join a League!</h1>
 
 				<div class="flex flex-col gap-[25px]">
-					<form onsubmit={joinLeague} class="flex flex-col sm:flex-row sm:items-end justify-center gap-3">
+					<form
+						onsubmit={joinLeague}
+						class="flex flex-col sm:flex-row sm:items-end justify-center gap-3"
+					>
 						<fieldset class="flex-1 border border-[#444] rounded-[4px] px-3 pb-3 pt-1">
 							<legend class="px-1 text-[13px] text-white">Join League</legend>
 							<input
@@ -420,7 +462,10 @@
 						</button>
 					</form>
 
-					<form onsubmit={createLeague} class="flex flex-col sm:flex-row sm:items-end justify-center gap-3">
+					<form
+						onsubmit={createLeague}
+						class="flex flex-col sm:flex-row sm:items-end justify-center gap-3"
+					>
 						<fieldset class="flex-1 border border-[#444] rounded-[4px] px-3 pb-3 pt-1">
 							<legend class="px-1 text-[13px] text-white">Create League</legend>
 							<input
@@ -442,19 +487,25 @@
 		<!-- PRE-DRAFT / DRAFT STATE -->
 		<div class="flex-1 flex flex-col min-h-0">
 			<!-- pre-draft header -->
-			<div class="h-auto py-3 px-4 sm:h-[84px] sm:py-0 sm:px-[30px] flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-5 shrink-0">
-				<h1 class="text-[24px] sm:text-[34px] font-bold truncate max-w-full sm:max-w-[400px]">{league.league_name}</h1>
+			<div
+				class="h-auto py-3 px-4 sm:h-[84px] sm:py-0 sm:px-[30px] flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-5 shrink-0"
+			>
+				<h1 class="text-[24px] sm:text-[34px] font-bold truncate max-w-full sm:max-w-[400px]">
+					{league.league_name}
+				</h1>
 
 				<div class="flex flex-col items-center gap-0.5 text-center">
 					<span class="text-[12px] sm:text-[13px] font-bold text-[#BBBBBB]">
 						Members: {leaguemates.length}/5
 					</span>
 					<span class="text-[12px] sm:text-[14px] text-[#888888]">
-						{leaguemateNames.join(", ")}
+						{leaguemateNames.join(', ')}
 					</span>
 				</div>
 
-				<span class="text-[11px] sm:text-[13px] text-[#888888] select-text text-center sm:text-right break-all">
+				<span
+					class="text-[11px] sm:text-[13px] text-[#888888] select-text text-center sm:text-right break-all"
+				>
 					{league.league_id}
 				</span>
 			</div>
@@ -466,10 +517,12 @@
 			<!-- roster bar -->
 			{#if hasTeam}
 				<div class="py-1.5 flex flex-col items-center gap-1 shrink-0 px-2">
-					<div class="text-[18px] sm:text-[24px] font-bold text-white text-center">{team.team_name}</div>
+					<div class="text-[18px] sm:text-[24px] font-bold text-white text-center">
+						{team?.team_name}
+					</div>
 					<div class="flex items-center justify-center gap-1.5 sm:gap-3">
-						{#each Array(5) as _, i}
-							{const p = $derived(team.players?.[i])}
+						{#each Array(5) as _, i (i)}
+							{const p = $derived(team?.players?.[i])}
 							{#if p}
 								<div class="w-[56px] h-[56px] sm:w-[85px] sm:h-[85px] shrink-0">
 									<HoverImage
@@ -481,7 +534,9 @@
 									/>
 								</div>
 							{:else}
-								<div class="w-[56px] h-[56px] sm:w-[85px] sm:h-[85px] border-2 border-dashed border-[#555] bg-[#333] text-[#eee] flex items-center justify-center font-bold shrink-0">
+								<div
+									class="w-[56px] h-[56px] sm:w-[85px] sm:h-[85px] border-2 border-dashed border-[#555] bg-[#333] text-[#eee] flex items-center justify-center font-bold shrink-0"
+								>
 									?
 								</div>
 							{/if}
@@ -496,7 +551,9 @@
 			<!-- body: history/controls + sidebar -->
 			<div class="flex-1 flex flex-col md:flex-row min-h-0">
 				<!-- left area -->
-				<div class="flex-1 flex flex-col min-h-0 px-3 sm:pl-[30px] sm:pr-[15px] py-[10px] gap-[8px]">
+				<div
+					class="flex-1 flex flex-col min-h-0 px-3 sm:pl-[30px] sm:pr-[15px] py-[10px] gap-[8px]"
+				>
 					<!-- top toggle buttons -->
 					<div class="flex items-center justify-end gap-2 min-h-[34px]">
 						<button
@@ -504,10 +561,10 @@
 							class="btn-a md:hidden w-[80px]"
 							onclick={() => {
 								mobileInfoOpen = !mobileInfoOpen;
-								SoundManager.play("button");
+								SoundManager.play('button');
 							}}
 						>
-							{mobileInfoOpen ? "Feed" : "Info"}
+							{mobileInfoOpen ? 'Feed' : 'Info'}
 						</button>
 						{#if isOwner && !isLocked}
 							<button
@@ -516,10 +573,10 @@
 								onclick={() => {
 									mobileInfoOpen = false;
 									ownerPanelOpen = !ownerPanelOpen;
-									SoundManager.play("button");
+									SoundManager.play('button');
 								}}
 							>
-								{ownerPanelOpen ? "Close" : "Settings"}
+								{ownerPanelOpen ? 'Close' : 'Settings'}
 							</button>
 						{/if}
 						{#if isMyPick && hasTeam}
@@ -529,19 +586,25 @@
 								onclick={() => {
 									mobileInfoOpen = false;
 									pickerShowHistory = !pickerShowHistory;
-									SoundManager.play("button");
+									SoundManager.play('button');
 								}}
 							>
-								{pickerShowHistory ? "Pick Player" : "View History"}
+								{pickerShowHistory ? 'Pick Player' : 'View History'}
 							</button>
 						{/if}
 					</div>
 
 					<!-- center stack -->
-					<div class="flex-1 min-h-0 overflow-y-auto flex flex-col {mobileInfoOpen ? 'hidden md:flex' : ''}">
+					<div
+						class="flex-1 min-h-0 overflow-y-auto flex flex-col {mobileInfoOpen
+							? 'hidden md:flex'
+							: ''}"
+					>
 						{#if ownerPanelOpen && isOwner && !isLocked}
 							<!-- owner controls -->
-							<div class="flex-1 flex flex-col items-center justify-center gap-[15px] px-2 sm:px-[40px] py-[20px]">
+							<div
+								class="flex-1 flex flex-col items-center justify-center gap-[15px] px-2 sm:px-[40px] py-[20px]"
+							>
 								<h2 class="text-[20px] sm:text-[24px] font-bold text-white">Owner Controls</h2>
 
 								<div class="w-full max-w-[680px] flex flex-col sm:flex-row sm:items-end gap-3">
@@ -552,21 +615,34 @@
 											placeholder="Alice, Bob, Charlie"
 											bind:value={draftOrderInput}
 											disabled={busy}
-											onkeydown={(e) => e.key === "Enter" && assignDraftOrder(e)}
+											onkeydown={(e) => e.key === 'Enter' && assignDraftOrder(e)}
 											class="sf-input w-full h-[32px]"
 										/>
 									</fieldset>
 									<div class="flex gap-2">
-										<button type="button" disabled={busy} class="btn-a flex-1 sm:w-[100px] sm:mb-1" onclick={assignDraftOrder}>
+										<button
+											type="button"
+											disabled={busy}
+											class="btn-a flex-1 sm:w-[100px] sm:mb-1"
+											onclick={assignDraftOrder}
+										>
 											Set Order
 										</button>
-										<button type="button" disabled={busy} class="btn-a flex-1 sm:w-[110px] sm:mb-1" onclick={requestBeginDraft}>
+										<button
+											type="button"
+											disabled={busy}
+											class="btn-a flex-1 sm:w-[110px] sm:mb-1"
+											onclick={requestBeginDraft}
+										>
 											Begin Draft
 										</button>
 									</div>
 								</div>
 
-								<form onsubmit={setForfeit} class="w-full max-w-[680px] flex flex-col sm:flex-row sm:items-end gap-3">
+								<form
+									onsubmit={setForfeit}
+									class="w-full max-w-[680px] flex flex-col sm:flex-row sm:items-end gap-3"
+								>
 									<fieldset class="flex-1 border border-[#444] rounded-[4px] px-3 pb-3 pt-1">
 										<legend class="px-1 text-[13px] text-white">Set Forfeit</legend>
 										<input
@@ -606,7 +682,9 @@
 							</form>
 						{:else if isMyPick && hasTeam && !pickerShowHistory}
 							<!-- draft picker -->
-							<div class="flex-1 flex flex-col items-center justify-center gap-4 sm:gap-[18px] px-2 sm:px-[40px] py-[20px]">
+							<div
+								class="flex-1 flex flex-col items-center justify-center gap-4 sm:gap-[18px] px-2 sm:px-[40px] py-[20px]"
+							>
 								<h2 class="text-[20px] sm:text-[24px] font-bold text-center">
 									It's your turn to pick a player!
 								</h2>
@@ -615,17 +693,24 @@
 									type="text"
 									placeholder="Search players..."
 									bind:value={pickSearch}
-									onkeydown={(e) => e.key === "Enter" && pickPlayer()}
+									onkeydown={(e) => e.key === 'Enter' && pickPlayer()}
 									class="sf-input w-full max-w-[220px] h-[30px]"
 								/>
 
-								<div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-[24px] w-full">
-									<div class="w-full max-w-[260px] sm:w-[220px] h-[160px] border border-[#444] rounded-[4px] overflow-y-auto bg-card-bg">
-										{#each sortedPickNames as pname}
+								<div
+									class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-[24px] w-full"
+								>
+									<div
+										class="w-full max-w-[260px] sm:w-[220px] h-[160px] border border-[#444] rounded-[4px] overflow-y-auto bg-card-bg"
+									>
+										{#each sortedPickNames as pname (pname)}
 											<button
 												type="button"
 												onclick={() => (selectedPickName = pname)}
-												class="w-full text-left px-2.5 py-1 text-[14px] text-white cursor-pointer border-0 transition-colors {selectedPickName === pname ? 'bg-[#ad9665] text-primary-bg font-bold' : 'hover:bg-[#ad9665]/60'}"
+												class="w-full text-left px-2.5 py-1 text-[14px] text-white cursor-pointer border-0 transition-colors {selectedPickName ===
+												pname
+													? 'bg-[#ad9665] text-primary-bg font-bold'
+													: 'hover:bg-[#ad9665]/60'}"
 											>
 												{pname}
 											</button>
@@ -633,29 +718,39 @@
 									</div>
 
 									<HoverImage
-										src={selectedPickName ? getPlayerUrl(selectedPickName) : "/images/uni_placeholder.png"}
-										alt={selectedPickName || "Preview"}
+										src={selectedPickName
+											? getPlayerUrl(selectedPickName)
+											: '/images/uni_placeholder.png'}
+										alt={selectedPickName || 'Preview'}
 										size={160}
 										borderColor="#BBBBBB"
 										borderWidth={2}
 									/>
 								</div>
 
-								<button type="button" disabled={busy} class="btn-a w-[120px] sm:w-[100px]" onclick={pickPlayer}>
+								<button
+									type="button"
+									disabled={busy}
+									class="btn-a w-[120px] sm:w-[100px]"
+									onclick={pickPlayer}
+								>
 									Pick
 								</button>
 							</div>
 						{:else}
 							<!-- scrollable history + chat feed -->
 							<div class="flex-1 flex flex-col gap-0 py-1">
-								{#each mergedFeed as row}
+								{#each mergedFeed as row, i (`${row.ts}-${i}`)}
 									<div class="flex items-start gap-[8px] px-[8px] py-[10px]">
 										<span class="text-[16px] sm:text-[18px] text-[#555555] leading-none">•</span>
-										<div class="flex-1 text-[14px] sm:text-[18px] text-[#888888] break-words leading-snug">
+										<div
+											class="flex-1 text-[14px] sm:text-[18px] text-[#888888] break-words leading-snug"
+										>
+											<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 											{@html row.html}
 										</div>
 										<span class="text-[11px] sm:text-[12px] text-[#555555] shrink-0 pt-1">
-											{formatUtcTimestamp(row.ts, "feed")}
+											{formatUtcTimestamp(row.ts, 'feed')}
 										</span>
 									</div>
 								{/each}
@@ -664,7 +759,10 @@
 					</div>
 
 					<!-- chat input row -->
-					<form onsubmit={sendChat} class="{mobileInfoOpen ? 'hidden md:flex' : 'flex'} items-center gap-2 shrink-0">
+					<form
+						onsubmit={sendChat}
+						class="{mobileInfoOpen ? 'hidden md:flex' : 'flex'} items-center gap-2 shrink-0"
+					>
 						<input
 							type="text"
 							placeholder="Send a message..."
@@ -679,17 +777,21 @@
 				<div class="hidden md:block w-[2px] bg-[#444444]"></div>
 
 				<!-- right sidebar (drawer/panel on mobile) -->
-				<aside class="{mobileInfoOpen ? 'flex flex-1 overflow-y-auto' : 'hidden'} md:flex md:flex-none w-full md:w-[210px] p-[15px] flex-col gap-[12px] shrink-0">
+				<aside
+					class="{mobileInfoOpen
+						? 'flex flex-1 overflow-y-auto'
+						: 'hidden'} md:flex md:flex-none w-full md:w-[210px] p-[15px] flex-col gap-[12px] shrink-0"
+				>
 					<div class="text-[13px] font-bold text-white">Draft Order:</div>
 					<div class="text-[14px] text-[#CCCCCC] break-words">
-						{league.draft_order?.length ? league.draft_order.join(", ") : "Not set"}
+						{league.draft_order?.length ? league.draft_order.join(', ') : 'Not set'}
 					</div>
 
 					<div class="h-[1px] bg-[#444444]"></div>
 
 					<div class="text-[13px] font-bold text-white">Forfeit:</div>
 					<div class="text-[14px] font-bold text-forfeit break-words">
-						{league.forfeit || "Not yet set."}
+						{league.forfeit || 'Not yet set.'}
 					</div>
 
 					<div class="flex-1"></div>
@@ -706,7 +808,7 @@
 								/>
 							{/if}
 							<div class="text-[14px] font-bold text-[#88ff87] text-center">
-								Next: {league.next_pick || "?"}
+								Next: {league.next_pick || '?'}
 							</div>
 						</div>
 					{/if}
@@ -725,22 +827,28 @@
 		<!-- POST-DRAFT STATE -->
 		<div class="flex-1 flex flex-col min-h-0">
 			<!-- header strip -->
-			<div class="h-auto py-2.5 px-4 sm:h-[60px] sm:py-0 sm:px-[30px] flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 sm:gap-[40px] shrink-0">
+			<div
+				class="h-auto py-2.5 px-4 sm:h-[60px] sm:py-0 sm:px-[30px] flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 sm:gap-[40px] shrink-0"
+			>
 				<h1 class="text-[18px] sm:text-[20px] font-bold">{league.league_name}</h1>
-				<span class="text-[12px] sm:text-[13px] text-[#BBBBBB] truncate max-w-[200px] sm:max-w-none">{leaguemateNames.join(", ")}</span>
+				<span
+					class="text-[12px] sm:text-[13px] text-[#BBBBBB] truncate max-w-[200px] sm:max-w-none"
+				>
+					{leaguemateNames.join(', ')}
+				</span>
 				<div class="flex-1"></div>
 				<span class="text-[12px] sm:text-[13px] font-bold text-forfeit">
-					Forfeit: {league.forfeit || "None"}
+					Forfeit: {league.forfeit || 'None'}
 				</span>
 				<button
 					type="button"
 					class="btn-a w-[80px]"
 					onclick={() => {
 						postDraftShowFeed = !postDraftShowFeed;
-						SoundManager.play("button");
+						SoundManager.play('button');
 					}}
 				>
-					{postDraftShowFeed ? "Stats" : "Feed"}
+					{postDraftShowFeed ? 'Stats' : 'Feed'}
 				</button>
 			</div>
 
@@ -749,8 +857,10 @@
 			<!-- two column area (horizontal strip on mobile, left sidebar on md+) -->
 			<div class="flex-1 flex flex-col md:flex-row min-h-0">
 				<!-- portrait column -->
-				<div class="w-full md:w-[140px] overflow-x-auto md:overflow-y-auto scrollbar-hidden p-2 sm:p-[10px] flex flex-row md:flex-col items-center gap-2 sm:gap-[10px] border-b-2 md:border-b-0 border-[#444444] shrink-0">
-					{#each team?.players || [] as player}
+				<div
+					class="w-full md:w-[140px] overflow-x-auto md:overflow-y-auto scrollbar-hidden p-2 sm:p-[10px] flex flex-row md:flex-col items-center gap-2 sm:gap-[10px] border-b-2 md:border-b-0 border-[#444444] shrink-0"
+				>
+					{#each team?.players || [] as player (`${player.id}-${player.joined_at}`)}
 						<button
 							type="button"
 							onclick={() => openPostDraftStat(player)}
@@ -759,9 +869,7 @@
 							<img
 								src={getPlayerUrl(player.id)}
 								alt={player.id}
-								onerror={(e) => {
-									e.currentTarget.src = "/images/uni_placeholder.png";
-								}}
+								onerror={fallbackImg('/images/uni_placeholder.png')}
 								class="w-full h-full object-cover"
 							/>
 						</button>
@@ -773,15 +881,17 @@
 							class="btn-a md:w-full px-2.5 md:mt-2 text-[12px] md:text-[13px] shrink-0 whitespace-nowrap"
 							onclick={() => {
 								formerExpanded = !formerExpanded;
-								SoundManager.play("button");
+								SoundManager.play('button');
 							}}
 						>
-							{formerExpanded ? "▲ Former" : "▼ Former"}
+							{formerExpanded ? '▲ Former' : '▼ Former'}
 						</button>
 
 						{#if formerExpanded}
-							<div class="flex flex-row md:flex-col items-center gap-2 sm:gap-[10px] md:w-full md:pt-2 md:border-t border-white/15 shrink-0">
-								{#each team.inactive_players as fp}
+							<div
+								class="flex flex-row md:flex-col items-center gap-2 sm:gap-[10px] md:w-full md:pt-2 md:border-t border-white/15 shrink-0"
+							>
+								{#each team.inactive_players as fp (`${fp.id}-${fp.joined_at}`)}
 									<button
 										type="button"
 										onclick={() => openPostDraftStat(fp)}
@@ -790,9 +900,7 @@
 										<img
 											src={getPlayerUrl(fp.id)}
 											alt={fp.id}
-											onerror={(e) => {
-												e.currentTarget.src = "/images/uni_placeholder.png";
-											}}
+											onerror={fallbackImg('/images/uni_placeholder.png')}
 											class="w-full h-full object-cover grayscale"
 										/>
 									</button>
@@ -810,14 +918,17 @@
 						<div class="flex-1 flex flex-col min-h-0 px-3 sm:px-[15px] py-[10px] gap-[8px]">
 							<h2 class="text-[18px] sm:text-[20px] font-bold text-white">{league.league_name}</h2>
 							<div class="flex-1 overflow-y-auto flex flex-col py-1">
-								{#each mergedFeed as row}
+								{#each mergedFeed as row, i (`${row.ts}-${i}`)}
 									<div class="flex items-start gap-[8px] px-[8px] py-[10px]">
 										<span class="text-[16px] sm:text-[18px] text-[#555555] leading-none">•</span>
-										<div class="flex-1 text-[14px] sm:text-[18px] text-[#888888] break-words leading-snug">
+										<div
+											class="flex-1 text-[14px] sm:text-[18px] text-[#888888] break-words leading-snug"
+										>
+											<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 											{@html row.html}
 										</div>
 										<span class="text-[11px] sm:text-[12px] text-[#555555] shrink-0 pt-1">
-											{formatUtcTimestamp(row.ts, "feed")}
+											{formatUtcTimestamp(row.ts, 'feed')}
 										</span>
 									</div>
 								{/each}
@@ -865,7 +976,11 @@
 	<!-- bottom status bar -->
 	<div
 		class="h-[30px] flex items-center justify-center text-[16px] font-bold shrink-0"
-		style="color: {sessionStore.statusCode === 1 ? '#00ff0d' : sessionStore.statusCode === 2 ? '#FFD700' : '#FFFFFF'};"
+		style="color: {sessionStore.statusCode === 1
+			? '#00ff0d'
+			: sessionStore.statusCode === 2
+				? '#FFD700'
+				: '#FFFFFF'};"
 	>
 		{sessionStore.statusMessage}
 	</div>

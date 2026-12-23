@@ -12,12 +12,19 @@
  */
 export class TtlCache {
 	constructor() {
-		// Plain Map storing: key -> { value, expiresAt }
+		/**
+		 * Plain Map storing: key -> { value, expiresAt }
+		 * @type {Map<string, { value: unknown, expiresAt: number }>}
+		 */
 		this._store = new Map();
 	}
 
 	/**
 	 * Read a value if it exists and hasn't expired yet. Returns `null` on a miss.
+	 *
+	 * @template T
+	 * @param {string} key
+	 * @returns {T | null}
 	 */
 	get(key) {
 		const entry = this._store.get(key);
@@ -31,11 +38,16 @@ export class TtlCache {
 			return null;
 		}
 
-		return entry.value;
+		return /** @type {T} */ (entry.value);
 	}
 
 	/**
 	 * Save a value for `ttlMs` milliseconds (for example, 5 * 60 * 1000 = 5 minutes).
+	 *
+	 * @template T
+	 * @param {string} key
+	 * @param {T} value
+	 * @param {number} ttlMs
 	 */
 	set(key, value, ttlMs) {
 		this._store.set(key, {
@@ -47,8 +59,15 @@ export class TtlCache {
 	/**
 	 * Convenience helper: return the cached value if fresh, otherwise run `fetchFn()`,
 	 * save what it returns, and hand it back.
+	 *
+	 * @template T
+	 * @param {string} key
+	 * @param {number} ttlMs
+	 * @param {() => Promise<T>} fetchFn
+	 * @returns {Promise<T>}
 	 */
 	async getOrFetch(key, ttlMs, fetchFn) {
+		/** @type {T | null} */
 		const cached = this.get(key);
 		if (cached !== null) {
 			return cached;
@@ -59,6 +78,9 @@ export class TtlCache {
 		return freshValue;
 	}
 
+	/**
+	 * @param {string} key
+	 */
 	delete(key) {
 		this._store.delete(key);
 	}

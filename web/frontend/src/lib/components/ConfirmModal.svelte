@@ -1,13 +1,24 @@
 <script>
-// @ts-nocheck
-	import { SoundManager } from "$lib/controllers/soundManager.js";
+	import { SoundManager } from '$lib/controllers/soundManager.js';
 
+	/**
+	 * @type {{
+	 *   open?: boolean,
+	 *   title?: string,
+	 *   message?: string,
+	 *   confirmText?: string,
+	 *   cancelText?: string,
+	 *   showCancel?: boolean,
+	 *   onConfirm?: () => void | Promise<void>,
+	 *   onCancel?: () => void,
+	 * }}
+	 */
 	let {
 		open = false,
-		title = "",
-		message = "",
-		confirmText = "Confirm",
-		cancelText = "Cancel",
+		title = '',
+		message = '',
+		confirmText = 'Confirm',
+		cancelText = 'Cancel',
 		showCancel = true,
 		onConfirm = () => {},
 		onCancel = () => {},
@@ -21,15 +32,17 @@
 		role="dialog"
 		aria-modal="true"
 	>
-		<div class="bg-primary-bg border border-[#353f8f] rounded-[8px] p-6 w-[420px] max-w-[90vw] shadow-2xl flex flex-col gap-5 text-white">
-			<h2 class="text-[18px] font-bold text-center">{title}</h2>
-			<p class="text-[14px] text-center leading-relaxed">{message}</p>
+		<div
+			class="flex w-[420px] max-w-[90vw] flex-col gap-5 rounded-[8px] border border-[#353f8f] bg-primary-bg p-6 text-white shadow-2xl"
+		>
+			<h2 class="text-center text-[18px] font-bold">{title}</h2>
+			<p class="text-center text-[14px] leading-relaxed">{message}</p>
 			<div class="flex items-center justify-center gap-4">
 				<button
 					type="button"
 					class="btn-a min-w-[100px]"
 					onclick={() => {
-						SoundManager.play("button");
+						SoundManager.play('button');
 						onConfirm();
 					}}
 				>
@@ -40,7 +53,7 @@
 						type="button"
 						class="btn-e min-w-[100px]"
 						onclick={() => {
-							SoundManager.play("button");
+							SoundManager.play('button');
 							onCancel();
 						}}
 					>
