@@ -172,7 +172,7 @@
 			<div class="overflow-x-auto">
 				<div class="flex flex-col gap-[14px] min-w-[820px]">
 				{#each rankedTeams as team}
-					{@const rankColor = RANK_STYLES[team.rank] || "#FFFFFF"}
+					{const rankColor = $derived(RANK_STYLES[team.rank] || "#FFFFFF")}
 					<div class="bg-card-bg border border-[#2A2F5A] rounded-[8px] h-[160px] px-[12px] py-[8px] flex items-center gap-[12px]">
 						<img
 							src={getAvatarUrl(team.user_id, sessionStore.avatarVersion)}
@@ -192,7 +192,7 @@
 
 						<div class="flex items-center gap-3 shrink-0">
 							{#each Array(5) as _, i}
-								{@const p = team.players?.[i]}
+								{const p = $derived(team.players?.[i])}
 								<div class="flex flex-col items-center gap-0.5">
 									{#if p}
 										<img

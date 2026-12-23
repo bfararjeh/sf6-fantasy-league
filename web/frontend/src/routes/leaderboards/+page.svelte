@@ -103,9 +103,9 @@
 
 				<div class="w-full flex flex-col gap-[20px] pt-2">
 					{#each rankedTeams as team}
-						{@const rankColor = RANK_STYLES[team.rank] || "#FFFFFF"}
-						{@const players = team.players || []}
-						{@const former = team.former_players || []}
+						{const rankColor = $derived(RANK_STYLES[team.rank] || "#FFFFFF")}
+						{const players = $derived(team.players || [])}
+						{const former = $derived(team.former_players || [])}
 
 						<div class="bg-card-bg border-2 border-[#444444] rounded-[4px] p-3 sm:p-5 flex flex-col gap-[15px]">
 							<!-- owner + avatar row -->
@@ -134,7 +134,7 @@
 							<!-- 5 player slots -->
 							<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-[10px] px-2 sm:px-[25px]">
 								{#each Array(5) as _, i}
-									{@const p = players[i]}
+									{const p = $derived(players[i])}
 									<div class="flex flex-col items-center gap-[5px]">
 										{#if p}
 											<HoverImage

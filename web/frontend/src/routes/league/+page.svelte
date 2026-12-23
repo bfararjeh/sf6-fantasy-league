@@ -469,7 +469,7 @@
 					<div class="text-[18px] sm:text-[24px] font-bold text-white text-center">{team.team_name}</div>
 					<div class="flex items-center justify-center gap-1.5 sm:gap-3">
 						{#each Array(5) as _, i}
-							{@const p = team.players?.[i]}
+							{const p = $derived(team.players?.[i])}
 							{#if p}
 								<div class="w-[56px] h-[56px] sm:w-[85px] sm:h-[85px] shrink-0">
 									<HoverImage

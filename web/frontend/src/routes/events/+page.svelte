@@ -279,9 +279,9 @@
 						<span class="text-[12px] text-[#888888]">No match found.</span>
 					{:else}
 						{#each searchChips.slice(0, 6) as idx}
-							{@const name = events[idx]?.name || "?"}
-							{@const display = name.length > 15 ? `${name.slice(0, 15)}…` : name}
-							{@const isCur = idx === currentEventIdx}
+							{const name = $derived(events[idx]?.name || "?")}
+							{const display = $derived(name.length > 15 ? `${name.slice(0, 15)}…` : name)}
+							{const isCur = $derived(idx === currentEventIdx)}
 							<button
 								type="button"
 								class="h-[28px] px-[12px] rounded-[6px] text-[12px] text-white cursor-pointer border transition-colors hover:bg-[#2A1D7A] hover:border-[#7755FF]"
@@ -490,13 +490,13 @@
 					{:else}
 						<div class="flex flex-col gap-[30px]">
 							{#each groupByRank(currentTabData) as [rank, players]}
-								{@const rankFontSize = Math.max(20, Math.round(24 - (rank - 1) * 1.2))}
+								{const rankFontSize = $derived(Math.max(20, Math.round(24 - (rank - 1) * 1.2)))}
 								<div class="bg-card-bg border-2 border-[#444444] rounded-[8px] pt-[10px] pb-[20px] flex flex-col gap-[20px]">
 									<div class="font-bold text-center" style="font-size:{rankFontSize}px;">
 										{formatRankText(rank, players[0]?.points ?? 0)}
 									</div>
 									{#each chunkFour(players) as chunk}
-										{@const imgSize = Math.min(Math.max(80, 200 - (chunk.length - 1) * 25), 200)}
+										{const imgSize = $derived(Math.min(Math.max(80, 200 - (chunk.length - 1) * 25), 200))}
 										<div class="flex items-center justify-center gap-[15px] flex-wrap {rank <= 3 ? 'py-[12px]' : ''}">
 											{#each chunk as p}
 												<div
@@ -524,11 +524,11 @@
 							No active team found for this event.
 						</div>
 					{:else}
-						{@const totalPts = currentTabData.reduce((s, p) => s + (p.points || 0), 0)}
+						{const totalPts = $derived(currentTabData.reduce((s, p) => s + (p.points || 0), 0))}
 						<div class="flex-1 flex flex-col items-center justify-center gap-[30px]">
 							<div class="bg-card-bg border-2 border-[#444444] rounded-[4px] py-[20px] px-6 flex flex-wrap items-center justify-center gap-[30px]">
 								{#each currentTabData as p}
-									{@const inactive = p.rank === null || p.points === 0}
+									{const inactive = $derived(p.rank === null || p.points === 0)}
 									<div class="flex flex-col items-center gap-1">
 										<HoverImage
 											src={getPlayerUrl(p.player)}
@@ -552,14 +552,14 @@
 							No active teams found for this event.
 						</div>
 					{:else}
-						{@const sortedMembers = Object.entries(currentTabData).sort(
+						{const sortedMembers = $derived(Object.entries(currentTabData).sort(
 							(a, b) =>
 								Object.values(b[1]).reduce((s, x) => s + x.points, 0) -
 								Object.values(a[1]).reduce((s, x) => s + x.points, 0)
-						)}
+						))}
 						<div class="flex flex-col gap-[20px]">
 							{#each sortedMembers as [memberName, players], idx}
-								{@const totalPts = Object.values(players).reduce((s, x) => s + x.points, 0)}
+								{const totalPts = $derived(Object.values(players).reduce((s, x) => s + x.points, 0))}
 								<div class="bg-card-bg border-2 border-[#444444] rounded-[8px] p-[15px] flex flex-col gap-[10px]">
 									<div class="flex items-center gap-3">
 										<span class="text-[20px] font-bold text-[#AAAAAA] w-[40px]">#{idx + 1}</span>
@@ -569,7 +569,7 @@
 									<div class="h-[1px] bg-[#333333]"></div>
 									<div class="flex flex-wrap items-center justify-around gap-[15px]">
 										{#each Object.entries(players) as [playerName, info]}
-											{@const inactive = info.rank === null || info.points === 0}
+											{const inactive = $derived(info.rank === null || info.points === 0)}
 											<div class="flex flex-col items-center gap-1">
 												<HoverImage
 													src={getPlayerUrl(playerName)}

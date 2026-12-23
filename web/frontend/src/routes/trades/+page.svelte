@@ -477,15 +477,15 @@
 
 					<div class="w-full max-w-[500px] flex flex-col gap-[8px] pb-4">
 						{#each windows as w}
-							{@const startMs = new Date(w.start_date).getTime()}
-							{@const endMs = new Date(w.end_date).getTime()}
-							{@const isActive = currentWindow && w.id === currentWindow.id}
-							{@const isNext = nextWindow && w.id === nextWindow.id}
-							{@const isPast = endMs < nowMs}
-							{@const bg = isActive ? "#2a1f0f" : isNext ? "#1f301f" : "#0d0d1a"}
-							{@const border = isActive ? "#E87700" : isNext ? "#3EA702" : isPast ? "#555555" : "#1F4768"}
-							{@const tagText = isActive ? "Active" : isNext ? "Next" : isPast ? "Past" : "Upcoming"}
-							{@const tagColor = isActive ? "#E87700" : isNext ? "#3EA702" : isPast ? "#555555" : "#339FF8"}
+							{const startMs = $derived(new Date(w.start_date).getTime())}
+							{const endMs = $derived(new Date(w.end_date).getTime())}
+							{const isActive = $derived(currentWindow && w.id === currentWindow.id)}
+							{const isNext = $derived(nextWindow && w.id === nextWindow.id)}
+							{const isPast = $derived(endMs < nowMs)}
+							{const bg = $derived(isActive ? "#2a1f0f" : isNext ? "#1f301f" : "#0d0d1a")}
+							{const border = $derived(isActive ? "#E87700" : isNext ? "#3EA702" : isPast ? "#555555" : "#1F4768")}
+							{const tagText = $derived(isActive ? "Active" : isNext ? "Next" : isPast ? "Past" : "Upcoming")}
+							{const tagColor = $derived(isActive ? "#E87700" : isNext ? "#3EA702" : isPast ? "#555555" : "#339FF8")}
 
 							<div
 								class="rounded-[6px] border px-[15px] py-[10px] flex items-center justify-between"
@@ -593,7 +593,7 @@
 
 					<div class="flex items-center justify-center gap-[20px] flex-wrap">
 						{#each myTeamPlayers as player}
-							{@const selected = utpSelectedMy?.player_name === player.player_name}
+							{const selected = $derived(utpSelectedMy?.player_name === player.player_name)}
 							<button
 								type="button"
 								onclick={() => {
@@ -807,7 +807,7 @@
 								<h3 class="text-[18px] font-bold">{utuSelectedMate.user_name}'s Team</h3>
 								<div class="flex flex-wrap items-center justify-center gap-[40px]">
 									{#each utuSelectedMate.players || [] as player}
-										{@const sel = utuCreateTheirPlayer?.player_name === player.player_name}
+										{const sel = $derived(utuCreateTheirPlayer?.player_name === player.player_name)}
 										<button
 											type="button"
 											onclick={() => {
@@ -827,7 +827,7 @@
 								<h3 class="text-[18px] font-bold">Your Team</h3>
 								<div class="flex flex-wrap items-center justify-center gap-[40px]">
 									{#each myTeamPlayers as player}
-										{@const sel = utuCreateMyPlayer?.player_name === player.player_name}
+										{const sel = $derived(utuCreateMyPlayer?.player_name === player.player_name)}
 										<button
 											type="button"
 											onclick={() => {
