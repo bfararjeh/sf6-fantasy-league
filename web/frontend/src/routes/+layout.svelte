@@ -56,7 +56,7 @@
 <!-- Subtle top loading bar shown while SvelteKit is switching routes so clicks always feel responsive -->
 {#if navigating.to}
 	<div
-		class="pointer-events-none fixed top-0 right-0 left-0 z-50 h-[3px] animate-pulse bg-[#FFD166]"
+		class="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] animate-pulse bg-highlight"
 	></div>
 {/if}
 

@@ -109,18 +109,18 @@
 								src={getAvatarUrl(bestTeam.user_id, sessionStore.avatarVersion)}
 								alt={bestTeam.username}
 								onerror={fallbackImg('/images/uni_placeholder.png')}
-								class="h-[150px] w-[150px] shrink-0 rounded-[5px] border-[3px] border-white object-cover sm:h-[200px] sm:w-[200px]"
+								class="size-[150px] shrink-0 rounded-[5px] border-[3px] border-white object-cover sm:size-[200px]"
 							/>
 							<div
 								class="flex w-full flex-col items-center justify-center gap-1.5 text-center sm:w-[300px]"
 							>
 								<div
-									class="max-w-full text-[30px] leading-tight font-bold break-words text-[#FFD700] sm:text-[46px]"
+									class="max-w-full text-[30px] leading-tight font-bold wrap-break-word text-[#FFD700] sm:text-[46px]"
 									style="filter: drop-shadow(0 0 12px #FFD700);"
 								>
 									#1 {bestTeam.username}
 								</div>
-								<div class="max-w-full text-[20px] font-bold break-words sm:text-[28px]">
+								<div class="max-w-full text-[20px] font-bold wrap-break-word sm:text-[28px]">
 									{bestTeam.teamname}
 								</div>
 								<div class="mt-1 text-[18px] font-bold sm:mt-2 sm:text-[24px]">

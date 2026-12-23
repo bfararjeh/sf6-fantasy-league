@@ -218,7 +218,7 @@
 				alt={card.player.name}
 				draggable="false"
 				onerror={fallbackImg('/images/uni_placeholder.png')}
-				class="h-full w-full object-cover"
+				class="size-full object-cover"
 			/>
 		</button>
 	{/each}

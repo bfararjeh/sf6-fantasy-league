@@ -51,14 +51,14 @@
 </script>
 
 <!-- markup -->
-<div class="flex-1 overflow-y-auto px-4 sm:px-[50px] py-[15px]">
-	<div class="max-w-[1100px] mx-auto flex flex-col items-center">
+<div class="flex-1 overflow-y-auto px-4 py-[15px] sm:px-[50px]">
+	<div class="mx-auto flex max-w-[1100px] flex-col items-center">
 		<!-- header -->
 		<div
-			class="w-full flex flex-col md:grid md:grid-cols-3 items-center md:items-start gap-3 md:gap-5"
+			class="flex w-full flex-col items-center gap-3 md:grid md:grid-cols-3 md:items-start md:gap-5"
 		>
 			<h1
-				class="order-first md:order-2 text-[36px] sm:text-[48px] md:text-[64px] font-bold text-center leading-none"
+				class="order-first text-center text-[36px] leading-none font-bold sm:text-[48px] md:order-2 md:text-[64px]"
 			>
 				Leaderboards
 			</h1>
@@ -94,7 +94,7 @@
 
 		<!-- status label -->
 		<div
-			class="h-[30px] flex items-center justify-center text-[14px] sm:text-[16px] font-bold"
+			class="flex h-[30px] items-center justify-center text-[14px] font-bold sm:text-[16px]"
 			style="color: {sessionStore.statusCode === 1
 				? '#00ff0d'
 				: sessionStore.statusCode === 2
@@ -105,7 +105,7 @@
 		</div>
 
 		{#if rankedTeams.length > 0}
-			<div class="w-full flex flex-col items-center gap-[20px]">
+			<div class="flex w-full flex-col items-center gap-[20px]">
 				<button
 					type="button"
 					class="btn-a px-4"
@@ -117,29 +117,29 @@
 					Export League
 				</button>
 
-				<div class="w-full flex flex-col gap-[20px] pt-2">
+				<div class="flex w-full flex-col gap-[20px] pt-2">
 					{#each rankedTeams as team (team.user_id || team.team_name)}
 						{const rankColor = $derived(RANK_STYLES[team.rank] || '#FFFFFF')}
 						{const players = $derived(team.players || [])}
 						{const former = $derived(team.former_players || [])}
 
 						<div
-							class="bg-card-bg border-2 border-[#444444] rounded-[4px] p-3 sm:p-5 flex flex-col gap-[15px]"
+							class="flex flex-col gap-[15px] rounded-[4px] border-2 border-[#444444] bg-card-bg p-3 sm:p-5"
 						>
 							<!-- owner + avatar row -->
-							<div class="flex flex-col md:flex-row items-center justify-center gap-4 sm:gap-6">
+							<div class="flex flex-col items-center justify-center gap-4 sm:gap-6 md:flex-row">
 								<img
 									src={getAvatarUrl(team.user_id, sessionStore.avatarVersion)}
 									alt={team.user_name}
 									onerror={fallbackImg('/images/uni_placeholder.png')}
-									class="w-[160px] h-[160px] sm:w-[250px] sm:h-[250px] object-cover border-[3px] border-white rounded-[5px] shrink-0"
+									class="size-[160px] shrink-0 rounded-[5px] border-[3px] border-white object-cover sm:size-[250px]"
 								/>
 
 								<div
-									class="w-full md:w-[500px] max-w-full flex flex-col items-center justify-center gap-1.5 text-center"
+									class="flex w-full max-w-full flex-col items-center justify-center gap-1.5 text-center md:w-[500px]"
 								>
 									<div
-										class="text-[28px] sm:text-[46px] font-bold leading-tight truncate max-w-full"
+										class="max-w-full truncate text-[28px] leading-tight font-bold sm:text-[46px]"
 										style="color: {rankColor}; {team.rank <= 3
 											? `filter: drop-shadow(0 0 12px ${rankColor});`
 											: ''}"
@@ -147,10 +147,10 @@
 										#{team.rank}
 										{team.user_name}
 									</div>
-									<div class="text-[20px] sm:text-[28px] font-bold break-words max-w-full">
+									<div class="max-w-full text-[20px] font-bold wrap-break-word sm:text-[28px]">
 										{team.team_name}
 									</div>
-									<div class="text-[14px] sm:text-[16px] mt-1 sm:mt-2">
+									<div class="mt-1 text-[14px] sm:mt-2 sm:text-[16px]">
 										Total Points: {team.total_points}
 									</div>
 								</div>
@@ -158,7 +158,7 @@
 
 							<!-- 5 player slots -->
 							<div
-								class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-[10px] px-2 sm:px-[25px]"
+								class="grid grid-cols-2 gap-[10px] px-2 sm:grid-cols-3 sm:px-[25px] md:grid-cols-5"
 							>
 								{#each Array(5) as _, i (i)}
 									{const p = $derived(players[i])}
@@ -171,18 +171,18 @@
 												borderColor="#BBBBBB"
 												borderWidth={2}
 											/>
-											<span class="text-[14px] sm:text-[16px] font-bold text-center">
+											<span class="text-center text-[14px] font-bold sm:text-[16px]">
 												{p.player_name}
 											</span>
-											<span class="text-[13px] sm:text-[14px] font-bold text-center">
+											<span class="text-center text-[13px] font-bold sm:text-[14px]">
 												{p.points}
 											</span>
-											<span class="text-[12px] sm:text-[14px] text-[#BBBBBB] text-center">
+											<span class="text-center text-[12px] text-[#BBBBBB] sm:text-[14px]">
 												{formatUtcTimestamp(p.joined_at, 'date')}
 											</span>
 										{:else}
 											<div
-												class="w-full max-w-[150px] aspect-square border-2 border-dashed border-[#555] bg-[#333] text-[#eee] flex items-center justify-center font-bold text-[20px]"
+												class="flex aspect-square w-full max-w-[150px] items-center justify-center border-2 border-dashed border-[#555] bg-[#333] text-[20px] font-bold text-[#eee]"
 											>
 												?
 											</div>
@@ -207,22 +207,22 @@
 
 									{#if expandedFormer[team.team_name]}
 										<div
-											class="w-full px-2 sm:px-[80px] py-[10px] grid grid-cols-4 gap-y-[10px] gap-x-2 sm:gap-x-6 text-center"
+											class="grid w-full grid-cols-4 gap-x-2 gap-y-[10px] px-2 py-[10px] text-center sm:gap-x-6 sm:px-[80px]"
 										>
-											<div class="text-[13px] sm:text-[16px] font-bold text-white">Player</div>
-											<div class="text-[13px] sm:text-[16px] font-bold text-white">Points</div>
-											<div class="text-[13px] sm:text-[16px] font-bold text-white">Joined At</div>
-											<div class="text-[13px] sm:text-[16px] font-bold text-white">Left At</div>
+											<div class="text-[13px] font-bold text-white sm:text-[16px]">Player</div>
+											<div class="text-[13px] font-bold text-white sm:text-[16px]">Points</div>
+											<div class="text-[13px] font-bold text-white sm:text-[16px]">Joined At</div>
+											<div class="text-[13px] font-bold text-white sm:text-[16px]">Left At</div>
 
 											{#each former as fp (`${fp.player_name}-${fp.joined_at}`)}
-												<div class="text-[12px] sm:text-[14px] text-[#BBBBBB] truncate">
+												<div class="truncate text-[12px] text-[#BBBBBB] sm:text-[14px]">
 													{fp.player_name}
 												</div>
-												<div class="text-[12px] sm:text-[14px] text-[#BBBBBB]">{fp.points}</div>
-												<div class="text-[12px] sm:text-[14px] text-[#BBBBBB]">
+												<div class="text-[12px] text-[#BBBBBB] sm:text-[14px]">{fp.points}</div>
+												<div class="text-[12px] text-[#BBBBBB] sm:text-[14px]">
 													{formatUtcTimestamp(fp.joined_at, 'date')}
 												</div>
-												<div class="text-[12px] sm:text-[14px] text-[#BBBBBB]">
+												<div class="text-[12px] text-[#BBBBBB] sm:text-[14px]">
 													{formatUtcTimestamp(fp.left_at, 'date')}
 												</div>
 											{/each}

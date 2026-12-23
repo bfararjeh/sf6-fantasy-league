@@ -15,7 +15,7 @@
 <footer class="flex w-full shrink-0 flex-col">
 	{#if sessionStore.systemState?.blocking}
 		<div
-			class="flex min-h-[72px] w-full items-center justify-center bg-[#700000] px-[10px] py-2 text-center text-[13px] font-bold text-white select-text sm:h-[100px] sm:text-[16px]"
+			class="flex min-h-[72px] w-full items-center justify-center bg-btn-logout px-[10px] py-2 text-center text-[13px] font-bold text-white select-text sm:h-[100px] sm:text-[16px]"
 		>
 			{sessionStore.systemState.warning_message ||
 				'Server connection has been lost. Please reload the app.'}
@@ -37,7 +37,7 @@
 			{#each BUTTONS as btn (btn.href)}
 				<a
 					href={btn.href}
-					class="footer-btn flex min-w-0 flex-1 items-center justify-center truncate border-0 px-1 !text-[11px] no-underline sm:!text-[14px]"
+					class="footer-btn flex min-w-0 flex-1 items-center justify-center truncate border-0 px-1 text-[11px]! no-underline sm:text-[14px]!"
 					onclick={() => {
 						SoundManager.play('loaded');
 					}}

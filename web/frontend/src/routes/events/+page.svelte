@@ -301,15 +301,15 @@
 <!-- markup -->
 {#if !detailEvent}
 	<div
-		class="flex-1 flex flex-col items-center justify-between px-4 sm:px-[50px] py-[15px] gap-4 overflow-y-auto"
+		class="flex flex-1 flex-col items-center justify-between gap-4 overflow-y-auto px-4 py-[15px] sm:px-[50px]"
 	>
 		<!-- top header -->
 		<div
-			class="w-full max-w-[1100px] flex flex-col md:grid md:grid-cols-3 items-center md:items-start gap-3 md:gap-5"
+			class="flex w-full max-w-[1100px] flex-col items-center gap-3 md:grid md:grid-cols-3 md:items-start md:gap-5"
 		>
 			<div class="hidden md:block"></div>
 			<h1
-				class="text-[32px] sm:text-[48px] md:text-[64px] font-bold text-center leading-none whitespace-nowrap"
+				class="text-center text-[32px] leading-none font-bold whitespace-nowrap sm:text-[48px] md:text-[64px]"
 			>
 				CPT Season XIII
 			</h1>
@@ -328,29 +328,29 @@
 		</div>
 
 		<!-- search bar + chips -->
-		<div class="flex flex-col items-center gap-[6px] w-full">
+		<div class="flex w-full flex-col items-center gap-[6px]">
 			<form
 				onsubmit={(e) => {
 					e.preventDefault();
 					handleSearch();
 				}}
-				class="w-full max-w-[420px] flex items-center justify-center gap-2 py-1"
+				class="flex w-full max-w-[420px] items-center justify-center gap-2 py-1"
 			>
 				<input
 					type="text"
 					placeholder="Search events..."
 					bind:value={searchQuery}
-					class="flex-1 min-w-0 max-w-[300px] h-[34px] bg-card-bg text-white border-2 border-[#2A3380] focus:border-[#4200FF] rounded-[8px] px-[10px] text-[13px] outline-none placeholder-[#AAAAAA]"
+					class="h-[34px] max-w-[300px] min-w-0 flex-1 rounded-[8px] border-2 border-[#2A3380] bg-card-bg px-[10px] text-[13px] text-white placeholder-[#AAAAAA] outline-none focus:border-btn-primary"
 				/>
 				<button
 					type="submit"
-					class="btn-a w-[72px] sm:w-[100px] h-[34px] py-0 flex items-center justify-center shrink-0"
+					class="btn-a flex h-[34px] w-[72px] shrink-0 items-center justify-center py-0 sm:w-[100px]"
 				>
 					Go
 				</button>
 			</form>
 
-			<div class="min-h-[36px] flex flex-wrap items-center justify-center gap-2">
+			<div class="flex min-h-[36px] flex-wrap items-center justify-center gap-2">
 				{#if searchChips !== null}
 					{#if searchChips.length === 0}
 						<span class="text-[12px] text-[#888888]">No match found.</span>
@@ -361,7 +361,7 @@
 							{const isCur = $derived(idx === currentEventIdx)}
 							<button
 								type="button"
-								class="h-[28px] px-[12px] rounded-[6px] text-[12px] text-white cursor-pointer border transition-colors hover:bg-[#2A1D7A] hover:border-[#7755FF]"
+								class="h-[28px] cursor-pointer rounded-[6px] border px-[12px] text-[12px] text-white transition-colors hover:border-[#7755FF] hover:bg-[#2A1D7A]"
 								style="background-color: {isCur ? '#4200FF' : '#1A1F4D'}; border-color: {isCur
 									? '#7755FF'
 									: '#2A3380'};"
@@ -383,39 +383,41 @@
 		</div>
 
 		<!-- carousel -->
-		<div class="w-full max-w-[974px] flex items-center justify-center gap-1 sm:gap-[12px]">
+		<div class="flex w-full max-w-[974px] items-center justify-center gap-1 sm:gap-[12px]">
 			<button
 				type="button"
-				class="w-[36px] sm:w-[64px] md:w-[125px] h-auto py-4 md:h-[320px] flex items-center justify-center bg-transparent cursor-pointer shrink-0"
+				class="flex h-auto w-[36px] shrink-0 cursor-pointer items-center justify-center bg-transparent py-4 sm:w-[64px] md:h-[320px] md:w-[125px]"
 				onclick={() => changeEvent(-1)}
 				aria-label="Previous event"
 			>
-				<img src="/icons/arrow_left.svg" alt="Previous" class="w-6 h-6 sm:w-8 sm:h-8" />
+				<img src="/icons/arrow_left.svg" alt="Previous" class="size-6 sm:size-8" />
 			</button>
 
 			<div
-				class="flex-1 min-w-0 max-w-[700px] md:w-[700px] md:flex-none h-auto md:h-[320px] overflow-hidden relative"
+				class="relative h-auto max-w-[700px] min-w-0 flex-1 overflow-hidden md:h-[320px] md:w-[700px] md:flex-none"
 			>
 				{#if currentEvent}
 					<button
 						type="button"
 						onclick={() => openEventDetail(currentEvent)}
-						class="w-full h-auto md:h-[320px] bg-card-bg border-2 border-white rounded-[12px] p-4 sm:pl-[40px] sm:pr-[30px] sm:py-[30px] flex flex-col-reverse sm:flex-row items-center gap-4 sm:gap-[30px] text-center sm:text-left cursor-pointer"
+						class="flex h-auto w-full cursor-pointer flex-col-reverse items-center gap-4 rounded-[12px] border-2 border-white bg-card-bg p-4 text-center sm:flex-row sm:gap-[30px] sm:py-[30px] sm:pr-[30px] sm:pl-[40px] sm:text-left md:h-[320px]"
 						style="transform: translateX({slideOffset}%); transition: {slideTransition
 							? 'transform 150ms cubic-bezier(0.33, 1, 0.68, 1)'
 							: 'none'};"
 					>
-						<div class="flex-1 flex flex-col justify-center gap-2 sm:gap-[12px] h-full min-w-0">
-							<h2 class="text-[20px] sm:text-[26px] font-bold text-white leading-tight break-words">
+						<div class="flex h-full min-w-0 flex-1 flex-col justify-center gap-2 sm:gap-[12px]">
+							<h2
+								class="text-[20px] leading-tight font-bold wrap-break-word text-white sm:text-[26px]"
+							>
 								{currentEvent.name || 'N/A'}
 							</h2>
-							<p class="text-[15px] sm:text-[18px] text-[#AAAAAA]">
+							<p class="text-[15px] text-[#AAAAAA] sm:text-[18px]">
 								{formatUtcTimestamp(currentEvent.start_weekend, 'date')}
 							</p>
-							<p class="text-[14px] sm:text-[16px] text-[#666666]">
+							<p class="text-[14px] text-[#666666] sm:text-[16px]">
 								{currentEvent.tier > 0 ? `Tier ${currentEvent.tier}` : 'Non-standard Tier'}
 							</p>
-							<div class="hidden sm:block flex-1"></div>
+							<div class="hidden flex-1 sm:block"></div>
 							<span class="text-[13px] text-white">Click to view details →</span>
 						</div>
 
@@ -423,7 +425,7 @@
 							src={currentEvent.image_url}
 							alt={currentEvent.name}
 							onerror={fallbackImg('/images/event_placeholder.png')}
-							class="w-[150px] h-[150px] sm:w-[220px] sm:h-[220px] md:w-[260px] md:h-[260px] object-contain shrink-0"
+							class="size-[150px] shrink-0 object-contain sm:size-[220px] md:size-[260px]"
 						/>
 					</button>
 				{/if}
@@ -431,17 +433,17 @@
 
 			<button
 				type="button"
-				class="w-[36px] sm:w-[64px] md:w-[125px] h-auto py-4 md:h-[320px] flex items-center justify-center bg-transparent cursor-pointer shrink-0"
+				class="flex h-auto w-[36px] shrink-0 cursor-pointer items-center justify-center bg-transparent py-4 sm:w-[64px] md:h-[320px] md:w-[125px]"
 				onclick={() => changeEvent(1)}
 				aria-label="Next event"
 			>
-				<img src="/icons/arrow_right.svg" alt="Next" class="w-6 h-6 sm:w-8 sm:h-8" />
+				<img src="/icons/arrow_right.svg" alt="Next" class="size-6 sm:size-8" />
 			</button>
 		</div>
 
 		<!-- status pill -->
 		<div
-			class="w-[200px] text-center text-[16px] sm:text-[18px] font-bold text-white px-[10px] py-[6px] rounded-[8px]"
+			class="w-[200px] rounded-[8px] px-[10px] py-[6px] text-center text-[16px] font-bold text-white sm:text-[18px]"
 			style="background-color: {statusBadge.color};"
 		>
 			{statusBadge.text}
@@ -449,26 +451,24 @@
 
 		<!-- 13-month timeline -->
 		<div class="w-full overflow-x-auto pb-2">
-			<div class="w-max mx-auto flex flex-col items-center gap-1">
+			<div class="mx-auto flex w-max flex-col items-center gap-1">
 				<div class="flex items-center justify-center">
 					{#each timelineDots as dot, i (i)}
 						<button
 							type="button"
 							disabled={dot.eventIdx === null}
 							onclick={() => jumpToEvent(dot.eventIdx)}
-							class="w-[40px] flex items-center justify-center bg-transparent border-0 {dot.eventIdx !==
+							class="flex w-[40px] items-center justify-center border-0 bg-transparent {dot.eventIdx !==
 							null
 								? 'cursor-pointer'
 								: 'cursor-default'}"
 							aria-label={dot.label}
 						>
-							<span
-								class="w-[12px] h-[12px] rounded-full block"
-								style="background-color: {dot.color};"
+							<span class="block size-[12px] rounded-full" style="background-color: {dot.color};"
 							></span>
 						</button>
 						{#if i < timelineDots.length - 1}
-							<div class="w-[40px] h-[2px] bg-[#333]"></div>
+							<div class="h-[2px] w-[40px] bg-[#333]"></div>
 						{/if}
 					{/each}
 				</div>
@@ -479,7 +479,7 @@
 							type="button"
 							disabled={dot.eventIdx === null}
 							onclick={() => jumpToEvent(dot.eventIdx)}
-							class="w-[40px] text-center text-[12px] font-bold text-[#AAAAAA] bg-transparent border-0 {dot.eventIdx !==
+							class="w-[40px] border-0 bg-transparent text-center text-[12px] font-bold text-[#AAAAAA] {dot.eventIdx !==
 							null
 								? 'cursor-pointer hover:text-white'
 								: 'cursor-default'}"
@@ -497,25 +497,27 @@
 {:else}
 	<!-- event detail view -->
 	<div
-		class="flex-1 flex flex-col md:flex-row min-h-0 overflow-y-auto md:overflow-hidden p-4 gap-5"
+		class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 md:flex-row md:overflow-hidden"
 	>
 		<!-- left side -->
-		<div class="w-full md:w-[320px] flex flex-col items-center justify-between py-2 gap-4 shrink-0">
+		<div class="flex w-full shrink-0 flex-col items-center justify-between gap-4 py-2 md:w-[320px]">
 			<div class="hidden md:block"></div>
-			<div class="flex flex-col items-center gap-2 sm:gap-3 text-center">
+			<div class="flex flex-col items-center gap-2 text-center sm:gap-3">
 				<img
 					src={detailEvent.image_url}
 					alt={detailEvent.name}
 					onerror={fallbackImg('/images/event_placeholder.png')}
-					class="w-[180px] h-[180px] md:w-[300px] md:h-[300px] object-contain"
+					class="size-[180px] object-contain md:size-[300px]"
 				/>
-				<h2 class="text-[22px] md:text-[28px] font-bold leading-tight max-w-[280px] break-words">
+				<h2
+					class="max-w-[280px] text-[22px] leading-tight font-bold wrap-break-word md:text-[28px]"
+				>
 					{detailEvent.name || 'N/A'}
 				</h2>
-				<p class="text-[16px] md:text-[20px] font-bold">
+				<p class="text-[16px] font-bold md:text-[20px]">
 					{formatUtcTimestamp(detailEvent.start_weekend, 'date')}
 				</p>
-				<p class="text-[16px] md:text-[20px] font-bold">
+				<p class="text-[16px] font-bold md:text-[20px]">
 					{detailEvent.tier > 0 ? `Tier ${detailEvent.tier}` : 'Non-standard Tier'}
 				</p>
 			</div>
@@ -533,7 +535,7 @@
 		</div>
 
 		<!-- right side -->
-		<div class="flex-1 flex flex-col min-h-[420px] md:min-h-0 gap-3">
+		<div class="flex min-h-[420px] flex-1 flex-col gap-3 md:min-h-0">
 			<div class="grid grid-cols-3 gap-2">
 				<button
 					type="button"
@@ -559,31 +561,31 @@
 			</div>
 
 			<div
-				class="flex-1 min-h-0 border-2 border-white rounded-[8px] overflow-y-auto p-[10px] flex flex-col"
+				class="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-[8px] border-2 border-white p-[10px]"
 			>
 				{#if !activeTab}
-					<div class="flex-1 flex items-center justify-center">
+					<div class="flex flex-1 items-center justify-center">
 						<EmptyLogo />
 					</div>
 				{:else if tabLoading}
-					<div class="flex-1 flex items-center justify-center">
+					<div class="flex flex-1 items-center justify-center">
 						<Spinner size={32} />
 					</div>
 				{:else if tabError}
-					<div class="flex-1 flex items-center justify-center text-center text-white">
+					<div class="flex flex-1 items-center justify-center text-center text-white">
 						{tabError}
 					</div>
 				{:else if activeTab === 'all'}
 					{#if !allStandingsData || allStandingsData.length === 0}
-						<div class="flex-1 flex items-center justify-center">No data available</div>
+						<div class="flex flex-1 items-center justify-center">No data available</div>
 					{:else}
 						<div class="flex flex-col gap-[30px]">
 							{#each groupByRank(allStandingsData) as [rank, players] (rank)}
 								{const rankFontSize = $derived(Math.max(20, Math.round(24 - (rank - 1) * 1.2)))}
 								<div
-									class="bg-card-bg border-2 border-[#444444] rounded-[8px] pt-[10px] pb-[20px] flex flex-col gap-[20px]"
+									class="flex flex-col gap-[20px] rounded-[8px] border-2 border-[#444444] bg-card-bg pt-[10px] pb-[20px]"
 								>
-									<div class="font-bold text-center" style="font-size:{rankFontSize}px;">
+									<div class="text-center font-bold" style="font-size:{rankFontSize}px;">
 										{formatRankText(rank, players[0]?.points ?? 0)}
 									</div>
 									{#each chunkFour(players) as chunk, ci (ci)}
@@ -591,7 +593,7 @@
 											Math.min(Math.max(80, 200 - (chunk.length - 1) * 25), 200),
 										)}
 										<div
-											class="flex items-center justify-center gap-[15px] flex-wrap {rank <= 3
+											class="flex flex-wrap items-center justify-center gap-[15px] {rank <= 3
 												? 'py-[12px]'
 												: ''}"
 										>
@@ -617,20 +619,20 @@
 					{/if}
 				{:else if activeTab === 'me'}
 					{#if !myScoresData || myScoresData.length === 0}
-						<div class="flex-1 flex items-center justify-center">
+						<div class="flex flex-1 items-center justify-center">
 							No active team found for this event.
 						</div>
 					{:else}
 						{const totalPts = $derived(myScoresData.reduce((s, p) => s + (p.points || 0), 0))}
-						<div class="flex-1 flex flex-col items-center justify-center gap-[30px]">
+						<div class="flex flex-1 flex-col items-center justify-center gap-[30px]">
 							<div
-								class="bg-card-bg border-2 border-[#444444] rounded-[4px] py-[20px] px-6 flex flex-wrap items-center justify-center gap-[30px]"
+								class="flex flex-wrap items-center justify-center gap-[30px] rounded-[4px] border-2 border-[#444444] bg-card-bg px-6 py-[20px]"
 							>
 								{#each myScoresData as p (p.player)}
 									{const inactive = $derived(p.rank === null || p.points === 0)}
 									<div class="flex flex-col items-center gap-1">
 										<HoverImage src={getPlayerUrl(p.player)} alt={p.player} size={125} {inactive} />
-										<span class="font-bold text-center">{p.player}</span>
+										<span class="text-center font-bold">{p.player}</span>
 										<span class="text-center text-[14px]">
 											{formatRankText(p.rank, p.points)}
 										</span>
@@ -642,7 +644,7 @@
 					{/if}
 				{:else if activeTab === 'league'}
 					{#if !leagueScoresData || Object.keys(leagueScoresData).length === 0}
-						<div class="flex-1 flex items-center justify-center">
+						<div class="flex flex-1 items-center justify-center">
 							No active teams found for this event.
 						</div>
 					{:else}
@@ -659,14 +661,14 @@
 									Object.values(players).reduce((s, x) => s + x.points, 0),
 								)}
 								<div
-									class="bg-card-bg border-2 border-[#444444] rounded-[8px] p-[15px] flex flex-col gap-[10px]"
+									class="flex flex-col gap-[10px] rounded-[8px] border-2 border-[#444444] bg-card-bg p-[15px]"
 								>
 									<div class="flex items-center gap-3">
-										<span class="text-[20px] font-bold text-[#AAAAAA] w-[40px]">#{idx + 1}</span>
-										<span class="text-[20px] font-bold flex-1">{memberName}</span>
+										<span class="w-[40px] text-[20px] font-bold text-[#AAAAAA]">#{idx + 1}</span>
+										<span class="flex-1 text-[20px] font-bold">{memberName}</span>
 										<span class="text-[18px] font-bold text-gain">+{totalPts} pts</span>
 									</div>
-									<div class="h-[1px] bg-[#333333]"></div>
+									<div class="h-px bg-[#333333]"></div>
 									<div class="flex flex-wrap items-center justify-around gap-[15px]">
 										{#each Object.entries(players) as [playerName, info] (playerName)}
 											{const inactive = $derived(info.rank === null || info.points === 0)}
@@ -678,7 +680,7 @@
 													{inactive}
 													tooltip={playerName}
 												/>
-												<span class="text-[12px] font-bold text-center">
+												<span class="text-center text-[12px] font-bold">
 													{formatRankText(info.rank, info.points)}
 												</span>
 											</div>

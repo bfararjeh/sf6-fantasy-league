@@ -435,48 +435,48 @@
 </script>
 
 <!-- markup -->
-<div class="flex-1 flex flex-col min-h-0">
+<div class="flex min-h-0 flex-1 flex-col">
 	{#if !league}
 		<!-- NO LEAGUE STATE -->
-		<div class="flex-1 flex items-center justify-center px-4 sm:px-[50px] overflow-y-auto py-6">
-			<div class="w-full max-w-[600px] flex flex-col gap-8 sm:gap-[50px]">
-				<h1 class="text-[24px] sm:text-[32px] font-bold text-center">Create or Join a League!</h1>
+		<div class="flex flex-1 items-center justify-center overflow-y-auto px-4 py-6 sm:px-[50px]">
+			<div class="flex w-full max-w-[600px] flex-col gap-8 sm:gap-[50px]">
+				<h1 class="text-center text-[24px] font-bold sm:text-[32px]">Create or Join a League!</h1>
 
 				<div class="flex flex-col gap-[25px]">
 					<form
 						onsubmit={joinLeague}
-						class="flex flex-col sm:flex-row sm:items-end justify-center gap-3"
+						class="flex flex-col justify-center gap-3 sm:flex-row sm:items-end"
 					>
-						<fieldset class="flex-1 border border-[#444] rounded-[4px] px-3 pb-3 pt-1">
+						<fieldset class="flex-1 rounded-[4px] border border-[#444] px-3 pt-1 pb-3">
 							<legend class="px-1 text-[13px] text-white">Join League</legend>
 							<input
 								type="text"
 								placeholder="League ID"
 								bind:value={joinLeagueId}
 								disabled={busy}
-								class="sf-input w-full h-[32px]"
+								class="sf-input h-[32px] w-full"
 							/>
 						</fieldset>
-						<button type="submit" disabled={busy} class="btn-a w-full sm:w-[100px] mb-1">
+						<button type="submit" disabled={busy} class="btn-a mb-1 w-full sm:w-[100px]">
 							Join
 						</button>
 					</form>
 
 					<form
 						onsubmit={createLeague}
-						class="flex flex-col sm:flex-row sm:items-end justify-center gap-3"
+						class="flex flex-col justify-center gap-3 sm:flex-row sm:items-end"
 					>
-						<fieldset class="flex-1 border border-[#444] rounded-[4px] px-3 pb-3 pt-1">
+						<fieldset class="flex-1 rounded-[4px] border border-[#444] px-3 pt-1 pb-3">
 							<legend class="px-1 text-[13px] text-white">Create League</legend>
 							<input
 								type="text"
 								placeholder="League Name"
 								bind:value={createLeagueName}
 								disabled={busy}
-								class="sf-input w-full h-[32px]"
+								class="sf-input h-[32px] w-full"
 							/>
 						</fieldset>
-						<button type="submit" disabled={busy} class="btn-a w-full sm:w-[100px] mb-1">
+						<button type="submit" disabled={busy} class="btn-a mb-1 w-full sm:w-[100px]">
 							Create
 						</button>
 					</form>
@@ -485,26 +485,26 @@
 		</div>
 	{:else if !isDraftComplete}
 		<!-- PRE-DRAFT / DRAFT STATE -->
-		<div class="flex-1 flex flex-col min-h-0">
+		<div class="flex min-h-0 flex-1 flex-col">
 			<!-- pre-draft header -->
 			<div
-				class="h-auto py-3 px-4 sm:h-[84px] sm:py-0 sm:px-[30px] flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-5 shrink-0"
+				class="flex h-auto shrink-0 flex-col items-center justify-between gap-2 px-4 py-3 sm:h-[84px] sm:flex-row sm:gap-5 sm:px-[30px] sm:py-0"
 			>
-				<h1 class="text-[24px] sm:text-[34px] font-bold truncate max-w-full sm:max-w-[400px]">
+				<h1 class="max-w-full truncate text-[24px] font-bold sm:max-w-[400px] sm:text-[34px]">
 					{league.league_name}
 				</h1>
 
 				<div class="flex flex-col items-center gap-0.5 text-center">
-					<span class="text-[12px] sm:text-[13px] font-bold text-[#BBBBBB]">
+					<span class="text-[12px] font-bold text-[#BBBBBB] sm:text-[13px]">
 						Members: {leaguemates.length}/5
 					</span>
-					<span class="text-[12px] sm:text-[14px] text-[#888888]">
+					<span class="text-[12px] text-[#888888] sm:text-[14px]">
 						{leaguemateNames.join(', ')}
 					</span>
 				</div>
 
 				<span
-					class="text-[11px] sm:text-[13px] text-[#888888] select-text text-center sm:text-right break-all"
+					class="text-center text-[11px] break-all text-[#888888] select-text sm:text-right sm:text-[13px]"
 				>
 					{league.league_id}
 				</span>
@@ -516,15 +516,15 @@
 
 			<!-- roster bar -->
 			{#if hasTeam}
-				<div class="py-1.5 flex flex-col items-center gap-1 shrink-0 px-2">
-					<div class="text-[18px] sm:text-[24px] font-bold text-white text-center">
+				<div class="flex shrink-0 flex-col items-center gap-1 px-2 py-1.5">
+					<div class="text-center text-[18px] font-bold text-white sm:text-[24px]">
 						{team?.team_name}
 					</div>
 					<div class="flex items-center justify-center gap-1.5 sm:gap-3">
 						{#each Array(5) as _, i (i)}
 							{const p = $derived(team?.players?.[i])}
 							{#if p}
-								<div class="w-[56px] h-[56px] sm:w-[85px] sm:h-[85px] shrink-0">
+								<div class="size-[56px] shrink-0 sm:size-[85px]">
 									<HoverImage
 										src={getPlayerUrl(p.id)}
 										alt={p.id}
@@ -535,7 +535,7 @@
 								</div>
 							{:else}
 								<div
-									class="w-[56px] h-[56px] sm:w-[85px] sm:h-[85px] border-2 border-dashed border-[#555] bg-[#333] text-[#eee] flex items-center justify-center font-bold shrink-0"
+									class="flex size-[56px] shrink-0 items-center justify-center border-2 border-dashed border-[#555] bg-[#333] font-bold text-[#eee] sm:size-[85px]"
 								>
 									?
 								</div>
@@ -549,16 +549,16 @@
 			{/if}
 
 			<!-- body: history/controls + sidebar -->
-			<div class="flex-1 flex flex-col md:flex-row min-h-0">
+			<div class="flex min-h-0 flex-1 flex-col md:flex-row">
 				<!-- left area -->
 				<div
-					class="flex-1 flex flex-col min-h-0 px-3 sm:pl-[30px] sm:pr-[15px] py-[10px] gap-[8px]"
+					class="flex min-h-0 flex-1 flex-col gap-[8px] px-3 py-[10px] sm:pr-[15px] sm:pl-[30px]"
 				>
 					<!-- top toggle buttons -->
-					<div class="flex items-center justify-end gap-2 min-h-[34px]">
+					<div class="flex min-h-[34px] items-center justify-end gap-2">
 						<button
 							type="button"
-							class="btn-a md:hidden w-[80px]"
+							class="btn-a w-[80px] md:hidden"
 							onclick={() => {
 								mobileInfoOpen = !mobileInfoOpen;
 								SoundManager.play('button');
@@ -596,19 +596,19 @@
 
 					<!-- center stack -->
 					<div
-						class="flex-1 min-h-0 overflow-y-auto flex flex-col {mobileInfoOpen
+						class="flex min-h-0 flex-1 flex-col overflow-y-auto {mobileInfoOpen
 							? 'hidden md:flex'
 							: ''}"
 					>
 						{#if ownerPanelOpen && isOwner && !isLocked}
 							<!-- owner controls -->
 							<div
-								class="flex-1 flex flex-col items-center justify-center gap-[15px] px-2 sm:px-[40px] py-[20px]"
+								class="flex flex-1 flex-col items-center justify-center gap-[15px] px-2 py-[20px] sm:px-[40px]"
 							>
-								<h2 class="text-[20px] sm:text-[24px] font-bold text-white">Owner Controls</h2>
+								<h2 class="text-[20px] font-bold text-white sm:text-[24px]">Owner Controls</h2>
 
-								<div class="w-full max-w-[680px] flex flex-col sm:flex-row sm:items-end gap-3">
-									<fieldset class="flex-1 border border-[#444] rounded-[4px] px-3 pb-3 pt-1">
+								<div class="flex w-full max-w-[680px] flex-col gap-3 sm:flex-row sm:items-end">
+									<fieldset class="flex-1 rounded-[4px] border border-[#444] px-3 pt-1 pb-3">
 										<legend class="px-1 text-[13px] text-white">Assign Draft Order</legend>
 										<input
 											type="text"
@@ -616,14 +616,14 @@
 											bind:value={draftOrderInput}
 											disabled={busy}
 											onkeydown={(e) => e.key === 'Enter' && assignDraftOrder(e)}
-											class="sf-input w-full h-[32px]"
+											class="sf-input h-[32px] w-full"
 										/>
 									</fieldset>
 									<div class="flex gap-2">
 										<button
 											type="button"
 											disabled={busy}
-											class="btn-a flex-1 sm:w-[100px] sm:mb-1"
+											class="btn-a flex-1 sm:mb-1 sm:w-[100px]"
 											onclick={assignDraftOrder}
 										>
 											Set Order
@@ -631,7 +631,7 @@
 										<button
 											type="button"
 											disabled={busy}
-											class="btn-a flex-1 sm:w-[110px] sm:mb-1"
+											class="btn-a flex-1 sm:mb-1 sm:w-[110px]"
 											onclick={requestBeginDraft}
 										>
 											Begin Draft
@@ -641,19 +641,19 @@
 
 								<form
 									onsubmit={setForfeit}
-									class="w-full max-w-[680px] flex flex-col sm:flex-row sm:items-end gap-3"
+									class="flex w-full max-w-[680px] flex-col gap-3 sm:flex-row sm:items-end"
 								>
-									<fieldset class="flex-1 border border-[#444] rounded-[4px] px-3 pb-3 pt-1">
+									<fieldset class="flex-1 rounded-[4px] border border-[#444] px-3 pt-1 pb-3">
 										<legend class="px-1 text-[13px] text-white">Set Forfeit</legend>
 										<input
 											type="text"
 											placeholder="Loser must..."
 											bind:value={forfeitInput}
 											disabled={busy}
-											class="sf-input w-full h-[32px]"
+											class="sf-input h-[32px] w-full"
 										/>
 									</fieldset>
-									<button type="submit" disabled={busy} class="btn-a w-full sm:w-[100px] sm:mb-1">
+									<button type="submit" disabled={busy} class="btn-a w-full sm:mb-1 sm:w-[100px]">
 										Submit
 									</button>
 								</form>
@@ -662,17 +662,17 @@
 							<!-- team creator -->
 							<form
 								onsubmit={createTeam}
-								class="flex-1 flex flex-col items-center justify-center gap-[20px] px-2 sm:px-[60px]"
+								class="flex flex-1 flex-col items-center justify-center gap-[20px] px-2 sm:px-[60px]"
 							>
-								<h2 class="text-[20px] sm:text-[24px] font-bold">Name your team!</h2>
-								<div class="w-full max-w-[520px] flex flex-col sm:flex-row items-center gap-3">
-									<div class="w-full sm:flex-1 border border-[#444] rounded-[4px] p-3">
+								<h2 class="text-[20px] font-bold sm:text-[24px]">Name your team!</h2>
+								<div class="flex w-full max-w-[520px] flex-col items-center gap-3 sm:flex-row">
+									<div class="w-full rounded-[4px] border border-[#444] p-3 sm:flex-1">
 										<input
 											type="text"
 											placeholder="My Team..."
 											bind:value={teamNameInput}
 											disabled={busy}
-											class="sf-input w-full h-[32px]"
+											class="sf-input h-[32px] w-full"
 										/>
 									</div>
 									<button type="submit" disabled={busy} class="btn-a w-full sm:w-[100px]">
@@ -683,9 +683,9 @@
 						{:else if isMyPick && hasTeam && !pickerShowHistory}
 							<!-- draft picker -->
 							<div
-								class="flex-1 flex flex-col items-center justify-center gap-4 sm:gap-[18px] px-2 sm:px-[40px] py-[20px]"
+								class="flex flex-1 flex-col items-center justify-center gap-4 px-2 py-[20px] sm:gap-[18px] sm:px-[40px]"
 							>
-								<h2 class="text-[20px] sm:text-[24px] font-bold text-center">
+								<h2 class="text-center text-[20px] font-bold sm:text-[24px]">
 									It's your turn to pick a player!
 								</h2>
 
@@ -694,22 +694,22 @@
 									placeholder="Search players..."
 									bind:value={pickSearch}
 									onkeydown={(e) => e.key === 'Enter' && pickPlayer()}
-									class="sf-input w-full max-w-[220px] h-[30px]"
+									class="sf-input h-[30px] w-full max-w-[220px]"
 								/>
 
 								<div
-									class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-[24px] w-full"
+									class="flex w-full flex-col items-center justify-center gap-4 sm:flex-row sm:gap-[24px]"
 								>
 									<div
-										class="w-full max-w-[260px] sm:w-[220px] h-[160px] border border-[#444] rounded-[4px] overflow-y-auto bg-card-bg"
+										class="h-[160px] w-full max-w-[260px] overflow-y-auto rounded-[4px] border border-[#444] bg-card-bg sm:w-[220px]"
 									>
 										{#each sortedPickNames as pname (pname)}
 											<button
 												type="button"
 												onclick={() => (selectedPickName = pname)}
-												class="w-full text-left px-2.5 py-1 text-[14px] text-white cursor-pointer border-0 transition-colors {selectedPickName ===
+												class="w-full cursor-pointer border-0 px-2.5 py-1 text-left text-[14px] text-white transition-colors {selectedPickName ===
 												pname
-													? 'bg-[#ad9665] text-primary-bg font-bold'
+													? 'bg-[#ad9665] font-bold text-primary-bg'
 													: 'hover:bg-[#ad9665]/60'}"
 											>
 												{pname}
@@ -739,17 +739,17 @@
 							</div>
 						{:else}
 							<!-- scrollable history + chat feed -->
-							<div class="flex-1 flex flex-col gap-0 py-1">
+							<div class="flex flex-1 flex-col gap-0 py-1">
 								{#each mergedFeed as row, i (`${row.ts}-${i}`)}
 									<div class="flex items-start gap-[8px] px-[8px] py-[10px]">
-										<span class="text-[16px] sm:text-[18px] text-[#555555] leading-none">•</span>
+										<span class="text-[16px] leading-none text-[#555555] sm:text-[18px]">•</span>
 										<div
-											class="flex-1 text-[14px] sm:text-[18px] text-[#888888] break-words leading-snug"
+											class="flex-1 text-[14px] leading-snug wrap-break-word text-[#888888] sm:text-[18px]"
 										>
 											<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 											{@html row.html}
 										</div>
-										<span class="text-[11px] sm:text-[12px] text-[#555555] shrink-0 pt-1">
+										<span class="shrink-0 pt-1 text-[11px] text-[#555555] sm:text-[12px]">
 											{formatUtcTimestamp(row.ts, 'feed')}
 										</span>
 									</div>
@@ -761,36 +761,36 @@
 					<!-- chat input row -->
 					<form
 						onsubmit={sendChat}
-						class="{mobileInfoOpen ? 'hidden md:flex' : 'flex'} items-center gap-2 shrink-0"
+						class="{mobileInfoOpen ? 'hidden md:flex' : 'flex'} shrink-0 items-center gap-2"
 					>
 						<input
 							type="text"
 							placeholder="Send a message..."
 							maxlength={128}
 							bind:value={chatInput}
-							class="sf-input flex-1 min-w-0 h-[34px]"
+							class="sf-input h-[34px] min-w-0 flex-1"
 						/>
 						<button type="submit" class="btn-a w-[70px] shrink-0">Send</button>
 					</form>
 				</div>
 
-				<div class="hidden md:block w-[2px] bg-[#444444]"></div>
+				<div class="hidden w-[2px] bg-[#444444] md:block"></div>
 
 				<!-- right sidebar (drawer/panel on mobile) -->
 				<aside
 					class="{mobileInfoOpen
 						? 'flex flex-1 overflow-y-auto'
-						: 'hidden'} md:flex md:flex-none w-full md:w-[210px] p-[15px] flex-col gap-[12px] shrink-0"
+						: 'hidden'} w-full shrink-0 flex-col gap-[12px] p-[15px] md:flex md:w-[210px] md:flex-none"
 				>
 					<div class="text-[13px] font-bold text-white">Draft Order:</div>
-					<div class="text-[14px] text-[#CCCCCC] break-words">
+					<div class="text-[14px] wrap-break-word text-[#CCCCCC]">
 						{league.draft_order?.length ? league.draft_order.join(', ') : 'Not set'}
 					</div>
 
-					<div class="h-[1px] bg-[#444444]"></div>
+					<div class="h-px bg-[#444444]"></div>
 
 					<div class="text-[13px] font-bold text-white">Forfeit:</div>
-					<div class="text-[14px] font-bold text-forfeit break-words">
+					<div class="text-[14px] font-bold wrap-break-word text-forfeit">
 						{league.forfeit || 'Not yet set.'}
 					</div>
 
@@ -807,13 +807,13 @@
 									borderWidth={2}
 								/>
 							{/if}
-							<div class="text-[14px] font-bold text-[#88ff87] text-center">
+							<div class="text-center text-[14px] font-bold text-[#88ff87]">
 								Next: {league.next_pick || '?'}
 							</div>
 						</div>
 					{/if}
 
-					<div class="h-[1px] bg-[#444444]"></div>
+					<div class="h-px bg-[#444444]"></div>
 
 					{#if !isLocked && !isDraftComplete}
 						<button type="button" disabled={busy} class="btn-e w-full" onclick={requestLeaveLeague}>
@@ -825,19 +825,19 @@
 		</div>
 	{:else}
 		<!-- POST-DRAFT STATE -->
-		<div class="flex-1 flex flex-col min-h-0">
+		<div class="flex min-h-0 flex-1 flex-col">
 			<!-- header strip -->
 			<div
-				class="h-auto py-2.5 px-4 sm:h-[60px] sm:py-0 sm:px-[30px] flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 sm:gap-[40px] shrink-0"
+				class="flex h-auto shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:h-[60px] sm:flex-nowrap sm:gap-[40px] sm:px-[30px] sm:py-0"
 			>
-				<h1 class="text-[18px] sm:text-[20px] font-bold">{league.league_name}</h1>
+				<h1 class="text-[18px] font-bold sm:text-[20px]">{league.league_name}</h1>
 				<span
-					class="text-[12px] sm:text-[13px] text-[#BBBBBB] truncate max-w-[200px] sm:max-w-none"
+					class="max-w-[200px] truncate text-[12px] text-[#BBBBBB] sm:max-w-none sm:text-[13px]"
 				>
 					{leaguemateNames.join(', ')}
 				</span>
 				<div class="flex-1"></div>
-				<span class="text-[12px] sm:text-[13px] font-bold text-forfeit">
+				<span class="text-[12px] font-bold text-forfeit sm:text-[13px]">
 					Forfeit: {league.forfeit || 'None'}
 				</span>
 				<button
@@ -855,22 +855,22 @@
 			<div class="h-[2px] bg-[#444444]"></div>
 
 			<!-- two column area (horizontal strip on mobile, left sidebar on md+) -->
-			<div class="flex-1 flex flex-col md:flex-row min-h-0">
+			<div class="flex min-h-0 flex-1 flex-col md:flex-row">
 				<!-- portrait column -->
 				<div
-					class="w-full md:w-[140px] overflow-x-auto md:overflow-y-auto scrollbar-hidden p-2 sm:p-[10px] flex flex-row md:flex-col items-center gap-2 sm:gap-[10px] border-b-2 md:border-b-0 border-[#444444] shrink-0"
+					class="scrollbar-hidden flex w-full shrink-0 flex-row items-center gap-2 overflow-x-auto border-b-2 border-[#444444] p-2 sm:gap-[10px] sm:p-[10px] md:w-[140px] md:flex-col md:overflow-y-auto md:border-b-0"
 				>
 					{#each team?.players || [] as player (`${player.id}-${player.joined_at}`)}
 						<button
 							type="button"
 							onclick={() => openPostDraftStat(player)}
-							class="w-[68px] h-[68px] md:w-[100px] md:h-[100px] border-2 border-[#BBBBBB] p-0 bg-transparent cursor-pointer shrink-0 overflow-hidden"
+							class="size-[68px] shrink-0 cursor-pointer overflow-hidden border-2 border-[#BBBBBB] bg-transparent p-0 md:size-[100px]"
 						>
 							<img
 								src={getPlayerUrl(player.id)}
 								alt={player.id}
 								onerror={fallbackImg('/images/uni_placeholder.png')}
-								class="w-full h-full object-cover"
+								class="size-full object-cover"
 							/>
 						</button>
 					{/each}
@@ -878,7 +878,7 @@
 					{#if team?.inactive_players?.length}
 						<button
 							type="button"
-							class="btn-a md:w-full px-2.5 md:mt-2 text-[12px] md:text-[13px] shrink-0 whitespace-nowrap"
+							class="btn-a shrink-0 px-2.5 text-[12px] whitespace-nowrap md:mt-2 md:w-full md:text-[13px]"
 							onclick={() => {
 								formerExpanded = !formerExpanded;
 								SoundManager.play('button');
@@ -889,19 +889,19 @@
 
 						{#if formerExpanded}
 							<div
-								class="flex flex-row md:flex-col items-center gap-2 sm:gap-[10px] md:w-full md:pt-2 md:border-t border-white/15 shrink-0"
+								class="flex shrink-0 flex-row items-center gap-2 border-white/15 sm:gap-[10px] md:w-full md:flex-col md:border-t md:pt-2"
 							>
 								{#each team.inactive_players as fp (`${fp.id}-${fp.joined_at}`)}
 									<button
 										type="button"
 										onclick={() => openPostDraftStat(fp)}
-										class="w-[68px] h-[68px] md:w-[100px] md:h-[100px] border-2 border-[#555555] p-0 bg-transparent cursor-pointer shrink-0 overflow-hidden"
+										class="size-[68px] shrink-0 cursor-pointer overflow-hidden border-2 border-[#555555] bg-transparent p-0 md:size-[100px]"
 									>
 										<img
 											src={getPlayerUrl(fp.id)}
 											alt={fp.id}
 											onerror={fallbackImg('/images/uni_placeholder.png')}
-											class="w-full h-full object-cover grayscale"
+											class="size-full object-cover grayscale"
 										/>
 									</button>
 								{/each}
@@ -910,48 +910,48 @@
 					{/if}
 				</div>
 
-				<div class="hidden md:block w-[2px] bg-[#444444]"></div>
+				<div class="hidden w-[2px] bg-[#444444] md:block"></div>
 
 				<!-- right panel: feed or stats -->
-				<div class="flex-1 flex flex-col min-h-0">
+				<div class="flex min-h-0 flex-1 flex-col">
 					{#if postDraftShowFeed}
-						<div class="flex-1 flex flex-col min-h-0 px-3 sm:px-[15px] py-[10px] gap-[8px]">
-							<h2 class="text-[18px] sm:text-[20px] font-bold text-white">{league.league_name}</h2>
-							<div class="flex-1 overflow-y-auto flex flex-col py-1">
+						<div class="flex min-h-0 flex-1 flex-col gap-[8px] px-3 py-[10px] sm:px-[15px]">
+							<h2 class="text-[18px] font-bold text-white sm:text-[20px]">{league.league_name}</h2>
+							<div class="flex flex-1 flex-col overflow-y-auto py-1">
 								{#each mergedFeed as row, i (`${row.ts}-${i}`)}
 									<div class="flex items-start gap-[8px] px-[8px] py-[10px]">
-										<span class="text-[16px] sm:text-[18px] text-[#555555] leading-none">•</span>
+										<span class="text-[16px] leading-none text-[#555555] sm:text-[18px]">•</span>
 										<div
-											class="flex-1 text-[14px] sm:text-[18px] text-[#888888] break-words leading-snug"
+											class="flex-1 text-[14px] leading-snug wrap-break-word text-[#888888] sm:text-[18px]"
 										>
 											<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 											{@html row.html}
 										</div>
-										<span class="text-[11px] sm:text-[12px] text-[#555555] shrink-0 pt-1">
+										<span class="shrink-0 pt-1 text-[11px] text-[#555555] sm:text-[12px]">
 											{formatUtcTimestamp(row.ts, 'feed')}
 										</span>
 									</div>
 								{/each}
 							</div>
-							<form onsubmit={sendChat} class="flex items-center gap-2 shrink-0">
+							<form onsubmit={sendChat} class="flex shrink-0 items-center gap-2">
 								<input
 									type="text"
 									placeholder="Send a message..."
 									maxlength={128}
 									bind:value={chatInput}
-									class="sf-input flex-1 min-w-0 h-[34px]"
+									class="sf-input h-[34px] min-w-0 flex-1"
 								/>
 								<button type="submit" class="btn-a w-[70px] shrink-0">Send</button>
 							</form>
 						</div>
 					{:else}
-						<div class="flex-1 overflow-y-auto px-4 sm:px-[30px] py-4 sm:py-[20px]">
+						<div class="flex-1 overflow-y-auto p-4 sm:px-[30px] sm:py-[20px]">
 							{#if !selectedStatPlayer}
-								<div class="h-full flex items-center justify-center text-[16px] text-[#AAAAAA]">
+								<div class="flex h-full items-center justify-center text-[16px] text-[#AAAAAA]">
 									Select a player to view their stats.
 								</div>
 							{:else if statLoading}
-								<div class="h-full flex items-center justify-center text-[13px] text-[#AAAAAA]">
+								<div class="flex h-full items-center justify-center text-[13px] text-[#AAAAAA]">
 									<Spinner size={40} />
 								</div>
 							{:else}
@@ -975,7 +975,7 @@
 
 	<!-- bottom status bar -->
 	<div
-		class="h-[30px] flex items-center justify-center text-[16px] font-bold shrink-0"
+		class="flex h-[30px] shrink-0 items-center justify-center text-[16px] font-bold"
 		style="color: {sessionStore.statusCode === 1
 			? '#00ff0d'
 			: sessionStore.statusCode === 2

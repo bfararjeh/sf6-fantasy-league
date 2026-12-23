@@ -44,7 +44,7 @@
 			</div>
 
 			<div class="flex items-center gap-3">
-				<img src="/icons/bgm.svg" alt="BGM" class="h-6 w-6" />
+				<img src="/icons/bgm.svg" alt="BGM" class="size-6" />
 				<input
 					type="range"
 					min="0"
@@ -59,7 +59,7 @@
 			</div>
 
 			<div class="flex items-center gap-3">
-				<img src="/icons/effects.svg" alt="Effects" class="h-6 w-6" />
+				<img src="/icons/effects.svg" alt="Effects" class="size-6" />
 				<input
 					type="range"
 					min="0"

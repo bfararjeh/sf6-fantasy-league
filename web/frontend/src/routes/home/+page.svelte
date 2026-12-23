@@ -65,9 +65,7 @@
 		<EmptyLogo />
 	</div>
 {:else}
-	<div
-		class="flex flex-1 flex-col justify-between overflow-y-auto px-4 py-4 sm:px-[25px] sm:py-[25px]"
-	>
+	<div class="flex flex-1 flex-col justify-between overflow-y-auto p-4 sm:p-[25px]">
 		<!-- top row -->
 		<div class="flex flex-col items-center gap-6 md:flex-row md:gap-8">
 			<div class="flex shrink-0 flex-col items-center gap-3">
@@ -75,7 +73,7 @@
 					src={getAvatarUrl(sessionStore.userId, sessionStore.avatarVersion)}
 					alt={sessionStore.user}
 					onerror={fallbackImg('/images/uni_placeholder.png')}
-					class="h-[170px] w-[170px] rounded-[5px] border-[5px] border-white object-cover sm:h-[250px] sm:w-[250px]"
+					class="size-[170px] rounded-[5px] border-[5px] border-white object-cover sm:size-[250px]"
 				/>
 
 				<input
@@ -101,7 +99,7 @@
 
 			<div class="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 sm:gap-5">
 				<h1
-					class="max-w-full text-center text-[28px] leading-tight font-bold break-words sm:text-[44px] md:text-[56px]"
+					class="max-w-full text-center text-[28px] leading-tight font-bold wrap-break-word sm:text-[44px] md:text-[56px]"
 					style="font-size: clamp(26px, 5vw, {welcomeFontSize}px);"
 				>
 					Welcome back, {sessionStore.user || ''}.

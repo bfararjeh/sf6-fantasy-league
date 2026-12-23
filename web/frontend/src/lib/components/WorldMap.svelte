@@ -29,9 +29,7 @@
 </script>
 
 <!-- markup -->
-<div
-	class="flex aspect-[2000/857] w-[600px] max-w-full items-center justify-center overflow-hidden"
->
+<div class="flex aspect-2000/857 w-[600px] max-w-full items-center justify-center overflow-hidden">
 	{#if renderedSvg}
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 		{@html renderedSvg}

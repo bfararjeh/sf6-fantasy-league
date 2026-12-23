@@ -7,8 +7,7 @@ export default {
 	singleQuote: true,
 	trailingComma: 'all',
 	printWidth: 100,
-	plugins: ['prettier-plugin-svelte', 'prettier-plugin-tailwindcss'],
-	tailwindStylesheet: './frontend/src/app.css',
+	plugins: ['prettier-plugin-svelte'],
 	overrides: [
 		{
 			files: '*.svelte',

@@ -49,7 +49,7 @@
 	onmouseleave={() => (hovered = false)}
 >
 	<div
-		class="flex h-full w-full items-center justify-center overflow-hidden"
+		class="flex size-full items-center justify-center overflow-hidden"
 		style={borderColor && borderWidth ? `border: ${borderWidth}px solid ${borderColor};` : ''}
 	>
 		<img
@@ -58,7 +58,7 @@
 			loading="lazy"
 			decoding="async"
 			onerror={fallbackImg(fallback)}
-			class="h-full w-full object-cover transition-transform duration-150 ease-out"
+			class="size-full object-cover transition-transform duration-150 ease-out"
 			style="transform: scale({hovered ? hoverScale : 1}); {inactive
 				? 'filter: grayscale(100%);'
 				: ''}"

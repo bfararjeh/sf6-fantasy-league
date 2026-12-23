@@ -1,12 +1,15 @@
 import prettier from 'eslint-config-prettier';
 import js from '@eslint/js';
 import { includeIgnoreFile } from '@eslint/compat';
+import betterTailwindcss from 'eslint-plugin-better-tailwindcss';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import { fileURLToPath } from 'node:url';
 import svelteConfig from './frontend/svelte.config.js';
 
 const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url));
+const frontendDir = fileURLToPath(new URL('./frontend', import.meta.url));
+const tailwindEntryPoint = fileURLToPath(new URL('./frontend/src/app.css', import.meta.url));
 
 export default [
 	includeIgnoreFile(gitignorePath),
@@ -69,6 +72,24 @@ export default [
 					overrides: { typeof: false },
 				},
 			],
+		},
+	},
+	{
+		files: ['frontend/**/*.{svelte,js}'],
+		plugins: {
+			'better-tailwindcss': betterTailwindcss,
+		},
+		settings: {
+			'better-tailwindcss': {
+				cwd: frontendDir,
+				entryPoint: tailwindEntryPoint,
+			},
+		},
+		rules: {
+			'better-tailwindcss/enforce-canonical-classes': 'error',
+			'better-tailwindcss/enforce-consistent-class-order': 'error',
+			'better-tailwindcss/no-duplicate-classes': 'error',
+			'better-tailwindcss/no-conflicting-classes': 'error',
 		},
 	},
 	prettier,

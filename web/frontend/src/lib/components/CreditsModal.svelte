@@ -28,7 +28,7 @@
 				<h2 class="text-center text-[28px] font-bold text-white">Credits</h2>
 				<button
 					type="button"
-					class="h-8 w-8 cursor-pointer text-[18px] font-bold text-[#AAAAAA] hover:text-white"
+					class="size-8 cursor-pointer text-[18px] font-bold text-[#AAAAAA] hover:text-white"
 					onclick={() => {
 						SoundManager.play('button');
 						sessionStore.creditsOpen = false;
@@ -51,7 +51,7 @@
 						<img
 							src="/images/fararjeh.png"
 							alt="Fararjeh"
-							class="h-[130px] w-[130px] object-contain transition-all sm:h-[180px] sm:w-[180px]"
+							class="size-[130px] object-contain transition-all sm:size-[180px]"
 							style={selected === 'fararjeh'
 								? 'filter: drop-shadow(0 0 18px rgba(123, 156, 255, 0.86));'
 								: ''}
@@ -72,7 +72,7 @@
 						<img
 							src="/images/nabil.png"
 							alt="Nabil"
-							class="h-[130px] w-[130px] object-contain transition-all sm:h-[180px] sm:w-[180px]"
+							class="size-[130px] object-contain transition-all sm:size-[180px]"
 							style={selected === 'nabil'
 								? 'filter: drop-shadow(0 0 18px rgba(123, 156, 255, 0.86));'
 								: ''}

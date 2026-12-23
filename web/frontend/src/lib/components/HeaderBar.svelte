@@ -86,9 +86,9 @@
 			title="Refresh"
 			disabled={refreshCooldown}
 			onclick={onRefresh}
-			class="btn-b flex h-[34px] w-[34px] shrink-0 items-center justify-center sm:h-[40px] sm:w-[40px]"
+			class="btn-b flex size-[34px] shrink-0 items-center justify-center sm:size-[40px]"
 		>
-			<img src="/icons/refresh.svg" alt="Refresh" class="h-6 w-6 sm:h-8 sm:w-8" />
+			<img src="/icons/refresh.svg" alt="Refresh" class="size-6 sm:size-8" />
 		</button>
 	{/if}
 
@@ -99,9 +99,9 @@
 			SoundManager.play('button');
 			sessionStore.helpOpen = true;
 		}}
-		class="btn-b flex h-[34px] w-[34px] shrink-0 items-center justify-center sm:h-[40px] sm:w-[40px]"
+		class="btn-b flex size-[34px] shrink-0 items-center justify-center sm:size-[40px]"
 	>
-		<img src="/icons/help.svg" alt="Help" class="h-6 w-6 sm:h-8 sm:w-8" />
+		<img src="/icons/help.svg" alt="Help" class="size-6 sm:size-8" />
 	</button>
 
 	<button
@@ -111,18 +111,18 @@
 			SoundManager.play('button');
 			sessionStore.settingsOpen = true;
 		}}
-		class="btn-b flex h-[34px] w-[34px] shrink-0 items-center justify-center sm:h-[40px] sm:w-[40px]"
+		class="btn-b flex size-[34px] shrink-0 items-center justify-center sm:size-[40px]"
 	>
-		<img src="/icons/settings.svg" alt="Settings" class="h-6 w-6 sm:h-8 sm:w-8" />
+		<img src="/icons/settings.svg" alt="Settings" class="size-6 sm:size-8" />
 	</button>
 
 	<button
 		type="button"
 		title="Logout"
 		onclick={onLogout}
-		class="btn-c flex h-[34px] w-[34px] shrink-0 items-center justify-center sm:h-[40px] sm:w-[40px]"
+		class="btn-c flex size-[34px] shrink-0 items-center justify-center sm:size-[40px]"
 	>
-		<img src="/icons/logout.svg" alt="Logout" class="h-6 w-6 sm:h-8 sm:w-8" />
+		<img src="/icons/logout.svg" alt="Logout" class="size-6 sm:size-8" />
 	</button>
 </header>
 <!-- end of markup -->

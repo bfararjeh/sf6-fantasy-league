@@ -57,12 +57,12 @@
 </script>
 
 <!-- markup -->
-<div class="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 py-4">
+<div class="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto p-4">
 	<div class="flex flex-1 flex-col items-center justify-center gap-5">
 		<img
 			src="/images/logo.png"
 			alt="Fantasy SF6 Logo"
-			class="h-[120px] w-[120px] object-contain select-none sm:h-[150px] sm:w-[150px]"
+			class="size-[120px] object-contain select-none sm:size-[150px]"
 		/>
 
 		<form
@@ -122,13 +122,13 @@
 			<button
 				type="submit"
 				disabled={pending}
-				class="h-[40px] w-full cursor-pointer rounded-[6px] bg-[#4200ff] text-[14px] font-bold text-white transition-colors hover:bg-[#642bff] active:bg-[#3900d5] disabled:bg-[#444F9C] disabled:text-[#888888]"
+				class="h-[40px] w-full cursor-pointer rounded-[6px] bg-btn-primary text-[14px] font-bold text-white transition-colors hover:bg-btn-primary-hover active:bg-[#3900d5] disabled:bg-[#444F9C] disabled:text-[#888888]"
 			>
 				Sign Up
 			</button>
 
 			<p
-				class="flex min-h-[80px] w-full items-center justify-center text-center text-[12px] break-words"
+				class="flex min-h-[80px] w-full items-center justify-center text-center text-[12px] wrap-break-word"
 				style="color: {statusColor};"
 			>
 				{statusText}

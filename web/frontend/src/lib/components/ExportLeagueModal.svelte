@@ -170,13 +170,13 @@
 		}}
 	>
 		<div
-			class="bg-[#0A0F2E] border border-[#2A2F5A] rounded-[8px] w-[980px] max-w-[95vw] max-h-[90vh] overflow-y-auto px-3 sm:px-[20px] py-[16px] flex flex-col gap-3"
+			class="flex max-h-[90vh] w-[980px] max-w-[95vw] flex-col gap-3 overflow-y-auto rounded-[8px] border border-[#2A2F5A] bg-[#0A0F2E] px-3 py-[16px] sm:px-[20px]"
 		>
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<button type="button" class="btn-f px-4" disabled={saving} onclick={downloadPng}>
 					{saving ? 'Exporting...' : 'Save PNG'}
 				</button>
-				<h2 class="text-[24px] sm:text-[48px] font-bold text-white text-center">{leagueName}</h2>
+				<h2 class="text-center text-[24px] font-bold text-white sm:text-[48px]">{leagueName}</h2>
 				<button
 					type="button"
 					class="btn-e w-[90px]"
@@ -190,28 +190,28 @@
 			</div>
 
 			<div class="overflow-x-auto">
-				<div class="flex flex-col gap-[14px] min-w-[820px]">
+				<div class="flex min-w-[820px] flex-col gap-[14px]">
 					{#each rankedTeams as team (team.user_id || team.team_name)}
 						{const rankColor = $derived(RANK_STYLES[team.rank] || '#FFFFFF')}
 						<div
-							class="bg-card-bg border border-[#2A2F5A] rounded-[8px] h-[160px] px-[12px] py-[8px] flex items-center gap-[12px]"
+							class="flex h-[160px] items-center gap-[12px] rounded-[8px] border border-[#2A2F5A] bg-card-bg px-[12px] py-[8px]"
 						>
 							<img
 								src={getAvatarUrl(team.user_id, sessionStore.avatarVersion)}
 								alt={team.user_name}
 								onerror={fallbackImg('/images/uni_placeholder.png')}
-								class="w-[120px] h-[120px] object-cover border-2 border-white rounded-[4px] shrink-0"
+								class="size-[120px] shrink-0 rounded-[4px] border-2 border-white object-cover"
 							/>
-							<div class="flex flex-col justify-center gap-0.5 min-w-0 flex-1">
-								<span class="text-[22px] font-bold truncate" style="color: {rankColor};">
+							<div class="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+								<span class="truncate text-[22px] font-bold" style="color: {rankColor};">
 									#{team.rank}
 									{team.user_name}
 								</span>
-								<span class="text-[16px] text-[#AAAAAA] truncate">{team.team_name}</span>
+								<span class="truncate text-[16px] text-[#AAAAAA]">{team.team_name}</span>
 								<span class="text-[16px] font-bold text-gain">{team.total_points} pts</span>
 							</div>
 
-							<div class="flex items-center gap-3 shrink-0">
+							<div class="flex shrink-0 items-center gap-3">
 								{#each Array(5) as _, i (i)}
 									{const p = $derived(team.players?.[i])}
 									<div class="flex flex-col items-center gap-0.5">
@@ -220,18 +220,18 @@
 												src={getPlayerUrl(p.player_name)}
 												alt={p.player_name}
 												onerror={fallbackImg('/images/uni_placeholder.png')}
-												class="w-[100px] h-[100px] object-cover"
+												class="size-[100px] object-cover"
 											/>
-											<span class="text-[13px] text-[#CCCCCC] text-center w-[100px]">
+											<span class="w-[100px] text-center text-[13px] text-[#CCCCCC]">
 												{p.points ?? 0}
 											</span>
 										{:else}
 											<div
-												class="w-[100px] h-[100px] border border-dashed border-[#444] bg-[#1A1F4D] text-[#555] flex items-center justify-center font-bold"
+												class="flex size-[100px] items-center justify-center border border-dashed border-[#444] bg-[#1A1F4D] font-bold text-[#555]"
 											>
 												?
 											</div>
-											<span class="text-[13px] text-[#CCCCCC] w-[100px]">&nbsp;</span>
+											<span class="w-[100px] text-[13px] text-[#CCCCCC]">&nbsp;</span>
 										{/if}
 									</div>
 								{/each}

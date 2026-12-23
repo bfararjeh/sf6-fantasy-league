@@ -37,7 +37,7 @@
 				<h2 class="text-center text-[24px] font-bold">{help.title}</h2>
 				<button
 					type="button"
-					class="h-8 w-8 cursor-pointer text-[18px] font-bold text-[#AAAAAA] hover:text-white"
+					class="size-8 cursor-pointer text-[18px] font-bold text-[#AAAAAA] hover:text-white"
 					onclick={() => {
 						SoundManager.play('button');
 						sessionStore.helpOpen = false;
