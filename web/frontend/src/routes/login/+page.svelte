@@ -56,14 +56,11 @@
 <!-- markup -->
 <div class="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto p-4">
 	<div class="flex flex-1 items-center justify-center">
-		<form
-			onsubmit={attemptLogin}
-			class="flex w-full max-w-[350px] flex-col items-center gap-[15px]"
-		>
+		<form onsubmit={attemptLogin} class="flex w-full max-w-87.5 flex-col items-center gap-3.75">
 			<img
 				src="/images/logo.png"
 				alt="Fantasy SF6 Logo"
-				class="size-[200px] object-contain select-none sm:size-[300px]"
+				class="size-50 object-contain select-none sm:size-75"
 			/>
 
 			<input
@@ -71,7 +68,7 @@
 				placeholder="Email"
 				bind:value={email}
 				disabled={pending}
-				class="sf-input h-[30px] w-full"
+				class="sf-input h-7.5 w-full"
 			/>
 
 			<input
@@ -79,7 +76,7 @@
 				placeholder="Password"
 				bind:value={password}
 				disabled={pending}
-				class="sf-input h-[30px] w-full"
+				class="sf-input h-7.5 w-full"
 			/>
 
 			<button
@@ -96,13 +93,13 @@
 			<button
 				type="submit"
 				disabled={pending}
-				class="h-[40px] w-full cursor-pointer rounded-[6px] bg-btn-primary text-[14px] font-bold text-white transition-colors hover:bg-btn-primary-hover active:bg-[#3900d5] disabled:bg-[#444F9C] disabled:text-[#888888]"
+				class="h-10 w-full cursor-pointer rounded-md bg-btn-primary text-[14px] font-bold text-white transition-colors hover:bg-btn-primary-hover active:bg-[#3900d5] disabled:bg-[#444F9C] disabled:text-[#888888]"
 			>
 				Login
 			</button>
 
 			<p
-				class="flex min-h-[50px] w-full items-center justify-center text-center text-[12px] wrap-break-word"
+				class="flex min-h-12.5 w-full items-center justify-center text-center text-[12px] wrap-break-word"
 				style="color: {statusColor};"
 			>
 				{statusText}

@@ -67,7 +67,7 @@
 
 	{#if tooltip && hovered}
 		<div
-			class="pointer-events-none absolute top-full left-1/2 z-40 mt-1.5 -translate-x-1/2 rounded-[6px] border border-white bg-[#0b1136] px-2.5 py-1 text-[16px] font-bold whitespace-nowrap text-white shadow-lg"
+			class="pointer-events-none absolute top-full left-1/2 z-40 mt-1.5 -translate-x-1/2 rounded-md border border-white bg-[#0b1136] px-2.5 py-1 text-[16px] font-bold whitespace-nowrap text-white shadow-lg"
 		>
 			{tooltip}
 		</div>

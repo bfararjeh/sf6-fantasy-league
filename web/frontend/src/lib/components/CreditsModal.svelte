@@ -21,7 +21,7 @@
 		}}
 	>
 		<div
-			class="flex max-h-[90dvh] min-h-0 w-[800px] max-w-[92vw] flex-col justify-between gap-5 overflow-y-auto rounded-[8px] border border-[#353f8f] bg-primary-bg px-4 py-[20px] shadow-2xl sm:min-h-[600px] sm:px-[30px]"
+			class="flex max-h-[90dvh] min-h-0 w-200 max-w-[92vw] flex-col justify-between gap-5 overflow-y-auto rounded-lg border border-[#353f8f] bg-primary-bg px-4 py-5 shadow-2xl sm:min-h-150 sm:px-7.5"
 		>
 			<div class="flex items-center justify-between">
 				<span class="w-8"></span>
@@ -51,7 +51,7 @@
 						<img
 							src="/images/fararjeh.png"
 							alt="Fararjeh"
-							class="size-[130px] object-contain transition-all sm:size-[180px]"
+							class="size-32.5 object-contain transition-all sm:size-45"
 							style={selected === 'fararjeh'
 								? 'filter: drop-shadow(0 0 18px rgba(123, 156, 255, 0.86));'
 								: ''}
@@ -72,7 +72,7 @@
 						<img
 							src="/images/nabil.png"
 							alt="Nabil"
-							class="size-[130px] object-contain transition-all sm:size-[180px]"
+							class="size-32.5 object-contain transition-all sm:size-45"
 							style={selected === 'nabil'
 								? 'filter: drop-shadow(0 0 18px rgba(123, 156, 255, 0.86));'
 								: ''}
@@ -83,7 +83,7 @@
 			</div>
 
 			<div class="flex flex-1 items-center justify-center px-4">
-				<p class="text-center text-[14px] leading-relaxed text-white">
+				<p class="text-center text-sm/relaxed text-white">
 					{CREDITS_BIOS[selected]}
 				</p>
 			</div>

@@ -63,7 +63,7 @@
 						src={getFlagUrl(region)}
 						alt={region}
 						onerror={fallbackImg('/icons/flags/placeholder.png')}
-						class="h-[14px] w-[20px] object-contain"
+						class="h-3.5 w-5 object-contain"
 					/>
 				</div>
 			</div>
@@ -79,7 +79,7 @@
 
 	<!-- stats row -->
 	<div
-		class="grid grid-cols-2 gap-y-3 divide-white/10 rounded-[6px] bg-card-bg px-3 py-[12px] sm:grid-cols-5 sm:gap-y-0 sm:divide-x sm:px-[15px]"
+		class="grid grid-cols-2 gap-y-3 divide-white/10 rounded-md bg-card-bg p-3 sm:grid-cols-5 sm:gap-y-0 sm:divide-x sm:px-3.75"
 	>
 		<div class="flex flex-col items-center justify-center gap-0.5 px-2">
 			<span class="text-center text-[13px] text-[#AAAAAA] sm:text-[14px]">Events Played</span>

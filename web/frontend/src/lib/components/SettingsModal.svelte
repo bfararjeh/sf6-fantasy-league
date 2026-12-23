@@ -27,7 +27,7 @@
 		}}
 	>
 		<div
-			class="flex w-[280px] flex-col gap-5 rounded-[8px] border border-[#353f8f] bg-primary-bg p-5 text-white shadow-2xl"
+			class="flex w-70 flex-col gap-5 rounded-lg border border-[#353f8f] bg-primary-bg p-5 text-white shadow-2xl"
 		>
 			<div class="flex items-center justify-between">
 				<span class="text-[14px] font-bold">Settings</span>

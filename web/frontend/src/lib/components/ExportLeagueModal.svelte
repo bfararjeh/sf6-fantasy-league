@@ -170,7 +170,7 @@
 		}}
 	>
 		<div
-			class="flex max-h-[90vh] w-[980px] max-w-[95vw] flex-col gap-3 overflow-y-auto rounded-[8px] border border-[#2A2F5A] bg-[#0A0F2E] px-3 py-[16px] sm:px-[20px]"
+			class="flex max-h-[90vh] w-245 max-w-[95vw] flex-col gap-3 overflow-y-auto rounded-lg border border-[#2A2F5A] bg-[#0A0F2E] px-3 py-4 sm:px-5"
 		>
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<button type="button" class="btn-f px-4" disabled={saving} onclick={downloadPng}>
@@ -179,7 +179,7 @@
 				<h2 class="text-center text-[24px] font-bold text-white sm:text-[48px]">{leagueName}</h2>
 				<button
 					type="button"
-					class="btn-e w-[90px]"
+					class="btn-e w-22.5"
 					onclick={() => {
 						SoundManager.play('button');
 						onClose();
@@ -190,17 +190,17 @@
 			</div>
 
 			<div class="overflow-x-auto">
-				<div class="flex min-w-[820px] flex-col gap-[14px]">
+				<div class="flex min-w-205 flex-col gap-3.5">
 					{#each rankedTeams as team (team.user_id || team.team_name)}
 						{const rankColor = $derived(RANK_STYLES[team.rank] || '#FFFFFF')}
 						<div
-							class="flex h-[160px] items-center gap-[12px] rounded-[8px] border border-[#2A2F5A] bg-card-bg px-[12px] py-[8px]"
+							class="flex h-40 items-center gap-3 rounded-lg border border-[#2A2F5A] bg-card-bg px-3 py-2"
 						>
 							<img
 								src={getAvatarUrl(team.user_id, sessionStore.avatarVersion)}
 								alt={team.user_name}
 								onerror={fallbackImg('/images/uni_placeholder.png')}
-								class="size-[120px] shrink-0 rounded-[4px] border-2 border-white object-cover"
+								class="size-30 shrink-0 rounded-sm border-2 border-white object-cover"
 							/>
 							<div class="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
 								<span class="truncate text-[22px] font-bold" style="color: {rankColor};">
@@ -220,18 +220,18 @@
 												src={getPlayerUrl(p.player_name)}
 												alt={p.player_name}
 												onerror={fallbackImg('/images/uni_placeholder.png')}
-												class="size-[100px] object-cover"
+												class="size-25 object-cover"
 											/>
-											<span class="w-[100px] text-center text-[13px] text-[#CCCCCC]">
+											<span class="w-25 text-center text-[13px] text-[#CCCCCC]">
 												{p.points ?? 0}
 											</span>
 										{:else}
 											<div
-												class="flex size-[100px] items-center justify-center border border-dashed border-[#444] bg-[#1A1F4D] font-bold text-[#555]"
+												class="flex size-25 items-center justify-center border border-dashed border-[#444] bg-[#1A1F4D] font-bold text-[#555]"
 											>
 												?
 											</div>
-											<span class="w-[100px] text-[13px] text-[#CCCCCC]">&nbsp;</span>
+											<span class="w-25 text-[13px] text-[#CCCCCC]">&nbsp;</span>
 										{/if}
 									</div>
 								{/each}

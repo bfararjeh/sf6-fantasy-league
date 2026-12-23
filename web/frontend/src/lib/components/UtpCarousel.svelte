@@ -197,7 +197,7 @@
 <!-- markup -->
 <div
 	bind:this={containerEl}
-	class="relative h-[140px] w-full cursor-pointer touch-pan-y overflow-hidden select-none"
+	class="relative h-35 w-full cursor-pointer touch-pan-y overflow-hidden select-none"
 	onpointerdown={handlePointerDown}
 	onpointermove={handlePointerMove}
 	onpointerup={handlePointerUp}

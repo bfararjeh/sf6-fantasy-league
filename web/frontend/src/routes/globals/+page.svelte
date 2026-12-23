@@ -52,8 +52,8 @@
 </script>
 
 <!-- markup -->
-<div class="flex-1 overflow-y-auto px-4 py-[15px] sm:px-[50px]">
-	<div class="mx-auto flex max-w-[1100px] flex-col items-center pb-8">
+<div class="flex-1 overflow-y-auto px-4 py-3.75 sm:px-12.5">
+	<div class="mx-auto flex max-w-275 flex-col items-center pb-8">
 		<!-- header -->
 		<div
 			class="flex w-full flex-col items-center gap-3 md:grid md:grid-cols-3 md:items-start md:gap-5"
@@ -98,24 +98,24 @@
 		</p>
 
 		{#if stats}
-			<div class="flex w-full flex-col items-center gap-[30px]">
+			<div class="flex w-full flex-col items-center gap-7.5">
 				{#if bestTeam && Object.keys(bestTeam).length > 0}
-					<div class="flex w-full flex-col items-center gap-[10px]">
+					<div class="flex w-full flex-col items-center gap-2.5">
 						<h2 class="text-center text-[24px] font-bold sm:text-[32px]">Global Best Team:</h2>
 						<div
-							class="flex w-full max-w-[560px] flex-col items-center gap-[15px] rounded-[4px] border-2 border-[#555555] p-4 sm:flex-row"
+							class="flex w-full max-w-140 flex-col items-center gap-3.75 rounded-sm border-2 border-[#555555] p-4 sm:flex-row"
 						>
 							<img
 								src={getAvatarUrl(bestTeam.user_id, sessionStore.avatarVersion)}
 								alt={bestTeam.username}
 								onerror={fallbackImg('/images/uni_placeholder.png')}
-								class="size-[150px] shrink-0 rounded-[5px] border-[3px] border-white object-cover sm:size-[200px]"
+								class="size-37.5 shrink-0 rounded-[5px] border-[3px] border-white object-cover sm:size-50"
 							/>
 							<div
-								class="flex w-full flex-col items-center justify-center gap-1.5 text-center sm:w-[300px]"
+								class="flex w-full flex-col items-center justify-center gap-1.5 text-center sm:w-75"
 							>
 								<div
-									class="max-w-full text-[30px] leading-tight font-bold wrap-break-word text-[#FFD700] sm:text-[46px]"
+									class="max-w-full text-3xl/tight font-bold wrap-break-word text-[#FFD700] sm:text-[46px]"
 									style="filter: drop-shadow(0 0 12px #FFD700);"
 								>
 									#1 {bestTeam.username}
@@ -132,9 +132,7 @@
 				{/if}
 
 				<!-- main stats grid -->
-				<div
-					class="grid grid-cols-2 gap-x-3 gap-y-[6px] text-[14px] sm:gap-x-[20px] sm:text-[16px]"
-				>
+				<div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[14px] sm:gap-x-5 sm:text-[16px]">
 					<span class="text-right font-bold">Total Number of Managers:</span>
 					<span class="text-left">{stats.managers_count ?? 0}</span>
 
@@ -149,7 +147,7 @@
 				</div>
 
 				<!-- Points by Region -->
-				<div class="flex w-full flex-col gap-[25px]">
+				<div class="flex w-full flex-col gap-6.25">
 					<button
 						type="button"
 						class="btn-a w-full"
@@ -162,18 +160,16 @@
 					</button>
 
 					{#if showRegions}
-						<div
-							class="grid grid-cols-1 gap-x-[20px] gap-y-[15px] px-[10px] py-[5px] sm:grid-cols-3"
-						>
+						<div class="grid grid-cols-1 gap-x-5 gap-y-3.75 px-2.5 py-1.25 sm:grid-cols-3">
 							{#each regionsSorted as r (r.region)}
-								<div class="flex flex-col items-center gap-[5px] p-[5px]">
-									<div class="flex items-center gap-[5px]">
+								<div class="flex flex-col items-center gap-1.25 p-1.25">
+									<div class="flex items-center gap-1.25">
 										<span class="text-[20px] font-bold">{r.region || 'Unknown'}</span>
 										<img
 											src={getFlagUrl(r.region)}
 											alt={r.region}
 											onerror={fallbackImg('/icons/flags/placeholder.png')}
-											class="h-[18px] w-[24px] object-contain"
+											class="h-4.5 w-6 object-contain"
 										/>
 									</div>
 									<span class="text-center text-[16px]">{r.total_points ?? 0} pts</span>
@@ -184,7 +180,7 @@
 				</div>
 
 				<!-- Most Picked Players -->
-				<div class="flex w-full flex-col gap-[25px]">
+				<div class="flex w-full flex-col gap-6.25">
 					<button
 						type="button"
 						class="btn-a w-full"
@@ -197,11 +193,11 @@
 					</button>
 
 					{#if showMostPicked}
-						<div class="flex flex-col gap-[15px] px-[10px] py-[5px]">
+						<div class="flex flex-col gap-3.75 px-2.5 py-1.25">
 							{#each chunkFive(stats.most_picked_players || []) as batch, bi (bi)}
-								<div class="flex flex-wrap items-center justify-center gap-[20px]">
+								<div class="flex flex-wrap items-center justify-center gap-5">
 									{#each batch as player (player.player_name)}
-										<div class="flex flex-col items-center gap-[5px]">
+										<div class="flex flex-col items-center gap-1.25">
 											<HoverImage
 												src={getPlayerUrl(player.player_name)}
 												alt={player.player_name}
@@ -220,7 +216,7 @@
 				</div>
 
 				<!-- Least Picked Players -->
-				<div class="flex w-full flex-col gap-[25px]">
+				<div class="flex w-full flex-col gap-6.25">
 					<button
 						type="button"
 						class="btn-a w-full"
@@ -233,11 +229,11 @@
 					</button>
 
 					{#if showLeastPicked}
-						<div class="flex flex-col gap-[15px] px-[10px] py-[5px]">
+						<div class="flex flex-col gap-3.75 px-2.5 py-1.25">
 							{#each chunkFive(stats.least_picked_players || []) as batch, bi (bi)}
-								<div class="flex flex-wrap items-center justify-center gap-[20px]">
+								<div class="flex flex-wrap items-center justify-center gap-5">
 									{#each batch as player (player.player_name)}
-										<div class="flex flex-col items-center gap-[5px]">
+										<div class="flex flex-col items-center gap-1.25">
 											<HoverImage
 												src={getPlayerUrl(player.player_name)}
 												alt={player.player_name}

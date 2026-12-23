@@ -103,10 +103,10 @@
 </script>
 
 <!-- markup -->
-<div class="w-full overflow-hidden rounded-[6px] bg-card-bg">
+<div class="w-full overflow-hidden rounded-md bg-card-bg">
 	<svg
 		viewBox="0 0 {W} {H}"
-		class="block h-auto w-full md:h-[400px]"
+		class="block h-auto w-full md:h-100"
 		preserveAspectRatio="xMidYMid meet"
 	>
 		<!-- y-axis grid lines + labels -->

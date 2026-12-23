@@ -51,8 +51,8 @@
 </script>
 
 <!-- markup -->
-<div class="flex-1 overflow-y-auto px-4 py-[15px] sm:px-[50px]">
-	<div class="mx-auto flex max-w-[1100px] flex-col items-center">
+<div class="flex-1 overflow-y-auto px-4 py-3.75 sm:px-12.5">
+	<div class="mx-auto flex max-w-275 flex-col items-center">
 		<!-- header -->
 		<div
 			class="flex w-full flex-col items-center gap-3 md:grid md:grid-cols-3 md:items-start md:gap-5"
@@ -94,7 +94,7 @@
 
 		<!-- status label -->
 		<div
-			class="flex h-[30px] items-center justify-center text-[14px] font-bold sm:text-[16px]"
+			class="flex h-7.5 items-center justify-center text-[14px] font-bold sm:text-[16px]"
 			style="color: {sessionStore.statusCode === 1
 				? '#00ff0d'
 				: sessionStore.statusCode === 2
@@ -105,7 +105,7 @@
 		</div>
 
 		{#if rankedTeams.length > 0}
-			<div class="flex w-full flex-col items-center gap-[20px]">
+			<div class="flex w-full flex-col items-center gap-5">
 				<button
 					type="button"
 					class="btn-a px-4"
@@ -117,14 +117,14 @@
 					Export League
 				</button>
 
-				<div class="flex w-full flex-col gap-[20px] pt-2">
+				<div class="flex w-full flex-col gap-5 pt-2">
 					{#each rankedTeams as team (team.user_id || team.team_name)}
 						{const rankColor = $derived(RANK_STYLES[team.rank] || '#FFFFFF')}
 						{const players = $derived(team.players || [])}
 						{const former = $derived(team.former_players || [])}
 
 						<div
-							class="flex flex-col gap-[15px] rounded-[4px] border-2 border-[#444444] bg-card-bg p-3 sm:p-5"
+							class="flex flex-col gap-3.75 rounded-sm border-2 border-[#444444] bg-card-bg p-3 sm:p-5"
 						>
 							<!-- owner + avatar row -->
 							<div class="flex flex-col items-center justify-center gap-4 sm:gap-6 md:flex-row">
@@ -132,11 +132,11 @@
 									src={getAvatarUrl(team.user_id, sessionStore.avatarVersion)}
 									alt={team.user_name}
 									onerror={fallbackImg('/images/uni_placeholder.png')}
-									class="size-[160px] shrink-0 rounded-[5px] border-[3px] border-white object-cover sm:size-[250px]"
+									class="size-40 shrink-0 rounded-[5px] border-[3px] border-white object-cover sm:size-62.5"
 								/>
 
 								<div
-									class="flex w-full max-w-full flex-col items-center justify-center gap-1.5 text-center md:w-[500px]"
+									class="flex w-full max-w-full flex-col items-center justify-center gap-1.5 text-center md:w-125"
 								>
 									<div
 										class="max-w-full truncate text-[28px] leading-tight font-bold sm:text-[46px]"
@@ -157,12 +157,10 @@
 							</div>
 
 							<!-- 5 player slots -->
-							<div
-								class="grid grid-cols-2 gap-[10px] px-2 sm:grid-cols-3 sm:px-[25px] md:grid-cols-5"
-							>
+							<div class="grid grid-cols-2 gap-2.5 px-2 sm:grid-cols-3 sm:px-6.25 md:grid-cols-5">
 								{#each Array(5) as _, i (i)}
 									{const p = $derived(players[i])}
-									<div class="flex flex-col items-center gap-[5px]">
+									<div class="flex flex-col items-center gap-1.25">
 										{#if p}
 											<HoverImage
 												src={getPlayerUrl(p.player_name)}
@@ -182,7 +180,7 @@
 											</span>
 										{:else}
 											<div
-												class="flex aspect-square w-full max-w-[150px] items-center justify-center border-2 border-dashed border-[#555] bg-[#333] text-[20px] font-bold text-[#eee]"
+												class="flex aspect-square w-full max-w-37.5 items-center justify-center border-2 border-dashed border-[#555] bg-[#333] text-[20px] font-bold text-[#eee]"
 											>
 												?
 											</div>
@@ -207,7 +205,7 @@
 
 									{#if expandedFormer[team.team_name]}
 										<div
-											class="grid w-full grid-cols-4 gap-x-2 gap-y-[10px] px-2 py-[10px] text-center sm:gap-x-6 sm:px-[80px]"
+											class="grid w-full grid-cols-4 gap-x-2 gap-y-2.5 px-2 py-2.5 text-center sm:gap-x-6 sm:px-20"
 										>
 											<div class="text-[13px] font-bold text-white sm:text-[16px]">Player</div>
 											<div class="text-[13px] font-bold text-white sm:text-[16px]">Points</div>

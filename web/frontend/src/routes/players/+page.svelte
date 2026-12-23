@@ -93,10 +93,10 @@
 
 <!-- markup -->
 {#if !selectedPlayer}
-	<div class="flex-1 overflow-y-auto px-4 py-[15px] sm:px-[50px]">
-		<div class="mx-auto flex max-w-[1100px] flex-col items-center gap-6 sm:gap-[50px]">
+	<div class="flex-1 overflow-y-auto px-4 py-3.75 sm:px-12.5">
+		<div class="mx-auto flex max-w-275 flex-col items-center gap-6 sm:gap-12.5">
 			<!-- header + controls -->
-			<div class="flex w-full flex-col items-center gap-[15px]">
+			<div class="flex w-full flex-col items-center gap-3.75">
 				<div
 					class="flex w-full flex-col items-center gap-3 md:grid md:grid-cols-3 md:items-start md:gap-5"
 				>
@@ -135,27 +135,27 @@
 					</div>
 				</div>
 
-				<div class="flex w-full flex-wrap items-center justify-center gap-[10px]">
-					<button type="button" class="btn-a w-[110px]" onclick={cycleSort}>
+				<div class="flex w-full flex-wrap items-center justify-center gap-2.5">
+					<button type="button" class="btn-a w-27.5" onclick={cycleSort}>
 						{SORT_LABELS[currentSort]}
 					</button>
 					<input
 						type="text"
 						placeholder="Search players..."
 						bind:value={searchQuery}
-						class="sf-input h-[34px] w-full max-w-[250px]"
+						class="sf-input h-8.5 w-full max-w-62.5"
 					/>
 				</div>
 			</div>
 
 			<!-- 5-column player grid -->
 			<div
-				class="grid w-full grid-cols-2 justify-items-center gap-3 pb-8 sm:grid-cols-3 sm:gap-x-[18px] sm:gap-y-[24px] md:grid-cols-5"
+				class="grid w-full grid-cols-2 justify-items-center gap-3 pb-8 sm:grid-cols-3 sm:gap-x-4.5 sm:gap-y-6 md:grid-cols-5"
 			>
 				{#each visiblePlayers as player (player.name)}
 					<button
 						type="button"
-						class="flex w-full cursor-pointer flex-col items-center gap-[10px] border-0 bg-transparent p-0 text-white"
+						class="flex w-full cursor-pointer flex-col items-center gap-2.5 border-0 bg-transparent p-0 text-white"
 						onclick={() => openPlayerDetail(player)}
 					>
 						<HoverImage
@@ -175,7 +175,7 @@
 									src={getFlagUrl(player.region)}
 									alt={player.region}
 									onerror={fallbackImg('/icons/flags/placeholder.png')}
-									class="h-[12px] w-[18px] object-contain"
+									class="h-3 w-4.5 object-contain"
 								/>
 							</div>
 						</div>
@@ -187,8 +187,8 @@
 {:else}
 	<!-- detail page -->
 	<div class="flex min-h-0 flex-1 flex-col">
-		<div class="flex-1 overflow-y-auto px-4 py-[15px] sm:px-[50px]">
-			<div class="mx-auto flex max-w-[1000px] flex-col gap-[25px] px-0 py-[10px] sm:px-[60px]">
+		<div class="flex-1 overflow-y-auto px-4 py-3.75 sm:px-12.5">
+			<div class="mx-auto flex max-w-250 flex-col gap-6.25 px-0 py-2.5 sm:px-15">
 				<div class="flex flex-col items-center gap-2">
 					<h1 class="text-center text-[36px] leading-none font-bold sm:text-[64px]">Player Pool</h1>
 					<p class="text-center text-[14px] text-[#666666]">
@@ -219,7 +219,7 @@
 		<div class="flex shrink-0 items-center justify-center py-4">
 			<button
 				type="button"
-				class="btn-e w-[100px]"
+				class="btn-e w-25"
 				onclick={() => {
 					SoundManager.play('error');
 					selectedPlayer = null;

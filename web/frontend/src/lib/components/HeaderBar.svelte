@@ -71,10 +71,10 @@
 
 <!-- markup -->
 <header
-	class="flex min-h-[52px] w-full shrink-0 items-center gap-1.5 p-2 sm:min-h-[60px] sm:gap-[10px] sm:p-[10px]"
+	class="flex min-h-13 w-full shrink-0 items-center gap-1.5 p-2 sm:min-h-15 sm:gap-2.5 sm:p-2.5"
 >
 	<div
-		class="line-clamp-2 min-w-0 flex-1 rounded-[6px] px-2.5 py-1.5 text-[11px] leading-snug font-medium sm:line-clamp-none sm:px-[12px] sm:py-[8px] sm:text-[13px]"
+		class="line-clamp-2 min-w-0 flex-1 rounded-md px-2.5 py-1.5 text-[11px] leading-snug font-medium sm:line-clamp-none sm:px-3 sm:py-2 sm:text-[13px]"
 		style="background-color: {bannerConfig.bg}; color: {bannerConfig.color};"
 	>
 		{bannerConfig.text}
@@ -86,7 +86,7 @@
 			title="Refresh"
 			disabled={refreshCooldown}
 			onclick={onRefresh}
-			class="btn-b flex size-[34px] shrink-0 items-center justify-center sm:size-[40px]"
+			class="btn-b flex size-8.5 shrink-0 items-center justify-center sm:size-10"
 		>
 			<img src="/icons/refresh.svg" alt="Refresh" class="size-6 sm:size-8" />
 		</button>
@@ -99,7 +99,7 @@
 			SoundManager.play('button');
 			sessionStore.helpOpen = true;
 		}}
-		class="btn-b flex size-[34px] shrink-0 items-center justify-center sm:size-[40px]"
+		class="btn-b flex size-8.5 shrink-0 items-center justify-center sm:size-10"
 	>
 		<img src="/icons/help.svg" alt="Help" class="size-6 sm:size-8" />
 	</button>
@@ -111,7 +111,7 @@
 			SoundManager.play('button');
 			sessionStore.settingsOpen = true;
 		}}
-		class="btn-b flex size-[34px] shrink-0 items-center justify-center sm:size-[40px]"
+		class="btn-b flex size-8.5 shrink-0 items-center justify-center sm:size-10"
 	>
 		<img src="/icons/settings.svg" alt="Settings" class="size-6 sm:size-8" />
 	</button>
@@ -120,7 +120,7 @@
 		type="button"
 		title="Logout"
 		onclick={onLogout}
-		class="btn-c flex size-[34px] shrink-0 items-center justify-center sm:size-[40px]"
+		class="btn-c flex size-8.5 shrink-0 items-center justify-center sm:size-10"
 	>
 		<img src="/icons/logout.svg" alt="Logout" class="size-6 sm:size-8" />
 	</button>

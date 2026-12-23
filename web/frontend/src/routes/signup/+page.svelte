@@ -62,16 +62,11 @@
 		<img
 			src="/images/logo.png"
 			alt="Fantasy SF6 Logo"
-			class="size-[120px] object-contain select-none sm:size-[150px]"
+			class="size-30 object-contain select-none sm:size-37.5"
 		/>
 
-		<form
-			onsubmit={attemptSignup}
-			class="flex w-full max-w-[320px] flex-col items-center gap-[15px]"
-		>
-			<p
-				class="flex min-h-[85px] flex-col justify-center gap-3 text-center text-[14px] leading-snug"
-			>
+		<form onsubmit={attemptSignup} class="flex w-full max-w-[320px] flex-col items-center gap-3.75">
+			<p class="flex min-h-21.25 flex-col justify-center gap-3 text-center text-sm/snug">
 				<span>Username must be 2-16 characters, letters, numbers, and underscores only.</span>
 				<span>Password must be at least 8 characters long.</span>
 			</p>
@@ -81,7 +76,7 @@
 				placeholder="Username"
 				bind:value={username}
 				disabled={pending}
-				class="sf-input h-[30px] w-full"
+				class="sf-input h-7.5 w-full"
 			/>
 
 			<input
@@ -89,7 +84,7 @@
 				placeholder="Email"
 				bind:value={email}
 				disabled={pending}
-				class="sf-input h-[30px] w-full"
+				class="sf-input h-7.5 w-full"
 			/>
 
 			<input
@@ -97,7 +92,7 @@
 				placeholder="Password"
 				bind:value={password}
 				disabled={pending}
-				class="sf-input h-[30px] w-full"
+				class="sf-input h-7.5 w-full"
 			/>
 
 			<input
@@ -105,7 +100,7 @@
 				placeholder="Re-enter password"
 				bind:value={passwordVerify}
 				disabled={pending}
-				class="sf-input h-[30px] w-full"
+				class="sf-input h-7.5 w-full"
 			/>
 
 			<button
@@ -122,13 +117,13 @@
 			<button
 				type="submit"
 				disabled={pending}
-				class="h-[40px] w-full cursor-pointer rounded-[6px] bg-btn-primary text-[14px] font-bold text-white transition-colors hover:bg-btn-primary-hover active:bg-[#3900d5] disabled:bg-[#444F9C] disabled:text-[#888888]"
+				class="h-10 w-full cursor-pointer rounded-md bg-btn-primary text-[14px] font-bold text-white transition-colors hover:bg-btn-primary-hover active:bg-[#3900d5] disabled:bg-[#444F9C] disabled:text-[#888888]"
 			>
 				Sign Up
 			</button>
 
 			<p
-				class="flex min-h-[80px] w-full items-center justify-center text-center text-[12px] wrap-break-word"
+				class="flex min-h-20 w-full items-center justify-center text-center text-[12px] wrap-break-word"
 				style="color: {statusColor};"
 			>
 				{statusText}

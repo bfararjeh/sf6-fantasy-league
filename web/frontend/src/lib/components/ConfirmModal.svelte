@@ -33,14 +33,14 @@
 		aria-modal="true"
 	>
 		<div
-			class="flex w-[420px] max-w-[90vw] flex-col gap-5 rounded-[8px] border border-[#353f8f] bg-primary-bg p-6 text-white shadow-2xl"
+			class="flex w-105 max-w-[90vw] flex-col gap-5 rounded-lg border border-[#353f8f] bg-primary-bg p-6 text-white shadow-2xl"
 		>
 			<h2 class="text-center text-[18px] font-bold">{title}</h2>
-			<p class="text-center text-[14px] leading-relaxed">{message}</p>
+			<p class="text-center text-sm/relaxed">{message}</p>
 			<div class="flex items-center justify-center gap-4">
 				<button
 					type="button"
-					class="btn-a min-w-[100px]"
+					class="btn-a min-w-25"
 					onclick={() => {
 						SoundManager.play('button');
 						onConfirm();
@@ -51,7 +51,7 @@
 				{#if showCancel}
 					<button
 						type="button"
-						class="btn-e min-w-[100px]"
+						class="btn-e min-w-25"
 						onclick={() => {
 							SoundManager.play('button');
 							onCancel();

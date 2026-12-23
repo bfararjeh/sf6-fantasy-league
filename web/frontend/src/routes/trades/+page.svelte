@@ -369,17 +369,17 @@
 <!-- markup -->
 <div class="flex min-h-0 flex-1 flex-col">
 	<div
-		class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-[15px] sm:gap-[30px] sm:px-[50px]"
+		class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3.75 sm:gap-7.5 sm:px-12.5"
 	>
 		<!-- title row -->
 		<div
-			class="mx-auto flex w-full max-w-[1100px] shrink-0 flex-col items-center gap-3 md:grid md:grid-cols-3 md:items-start md:gap-5"
+			class="mx-auto flex w-full max-w-275 shrink-0 flex-col items-center gap-3 md:grid md:grid-cols-3 md:items-start md:gap-5"
 		>
 			<div class="hidden md:block"></div>
 			<h1 class="text-center text-[36px] leading-none font-bold sm:text-[48px] md:text-[64px]">
 				Trades
 			</h1>
-			<div class="flex justify-center md:justify-end md:pr-[10px]">
+			<div class="flex justify-center md:justify-end md:pr-2.5">
 				<button
 					type="button"
 					class="btn-a"
@@ -394,18 +394,18 @@
 		</div>
 
 		<!-- main content stack -->
-		<div class="mx-auto flex min-h-0 w-full max-w-[1100px] flex-1 flex-col">
+		<div class="mx-auto flex min-h-0 w-full max-w-275 flex-1 flex-col">
 			{#if standings.length === 0}
-				<div class="flex flex-1 items-center justify-center pb-[100px]">
+				<div class="flex flex-1 items-center justify-center pb-25">
 					<p class="text-center text-[16px] text-[#AAAAAA]">
 						You can't trade if you're not in a league!
 					</p>
 				</div>
 			{:else if subView === 'history'}
 				<!-- TRADE HISTORY -->
-				<div class="flex flex-1 flex-col gap-[30px] overflow-y-auto px-0 pb-6 sm:px-[20px]">
+				<div class="flex flex-1 flex-col gap-7.5 overflow-y-auto px-0 pb-6 sm:px-5">
 					{#if tradeHistory.length === 0}
-						<div class="flex flex-1 items-center justify-center pb-[100px]">
+						<div class="flex flex-1 items-center justify-center pb-25">
 							<EmptyLogo />
 						</div>
 					{:else}
@@ -416,8 +416,8 @@
 								>
 									{group.header}
 								</h2>
-								<div class="overflow-x-auto rounded-[4px] border-2 border-[#444444]">
-									<table class="w-full min-w-[540px] border-collapse text-center">
+								<div class="overflow-x-auto rounded-sm border-2 border-[#444444]">
+									<table class="w-full min-w-135 border-collapse text-center">
 										<thead class="border-b-2 border-[#444444] bg-card-bg">
 											<tr class="text-[14px] font-bold text-white sm:text-[16px]">
 												<th class="px-3 py-2">Initiator</th>
@@ -429,7 +429,7 @@
 										</thead>
 										<tbody>
 											{#each group.rows as trade (trade.trade_id)}
-												<tr class="h-[95px] border-b border-[#222222]">
+												<tr class="h-23.75 border-b border-[#222222]">
 													<td class="px-3 py-2">
 														<div class="flex justify-center">
 															<HoverImage
@@ -495,7 +495,7 @@
 				<div class="flex flex-1 flex-col items-center justify-between gap-8 py-4">
 					<div class="flex flex-col items-center gap-2">
 						<div
-							class="rounded-[8px] bg-badge-red px-[20px] py-[10px] text-center text-[22px] font-bold text-white sm:text-[32px]"
+							class="rounded-lg bg-badge-red px-5 py-2.5 text-center text-[22px] font-bold text-white sm:text-[32px]"
 						>
 							{countdownText}
 						</div>
@@ -514,7 +514,7 @@
 						</p>
 					</div>
 
-					<div class="flex w-full max-w-[500px] flex-col gap-[8px] pb-4">
+					<div class="flex w-full max-w-125 flex-col gap-2 pb-4">
 						{#each windows as w (w.id)}
 							{const endMs = $derived(new Date(w.end_date).getTime())}
 							{const isActive = $derived(currentWindow && w.id === currentWindow.id)}
@@ -532,7 +532,7 @@
 							)}
 
 							<div
-								class="flex items-center justify-between rounded-[6px] border px-[15px] py-[10px]"
+								class="flex items-center justify-between rounded-md border px-3.75 py-2.5"
 								style="background-color: {bg}; border-color: {border};"
 							>
 								<span class="text-[14px]" style="color: {isPast ? '#686868' : '#FFFFFF'};">
@@ -556,7 +556,7 @@
 							<h2 class="text-[30px] leading-none font-bold text-white sm:text-[48px]">
 								Market Trade
 							</h2>
-							<div class="flex w-[180px] justify-center sm:w-[250px]">
+							<div class="flex w-45 justify-center sm:w-62.5">
 								<HoverImage
 									src="/images/u2p.png"
 									alt="Market Trade"
@@ -565,19 +565,19 @@
 									onclick={goToUtp}
 								/>
 							</div>
-							<p class="max-w-[340px] text-[14px] text-[#AAAAAA] sm:text-[16px]">
+							<p class="max-w-85 text-[14px] text-[#AAAAAA] sm:text-[16px]">
 								Trade with any free player in the open player pool.
 							</p>
-							<div class="hidden h-[22px] md:block"></div>
+							<div class="hidden h-5.5 md:block"></div>
 						</div>
 
-						<div class="hidden h-[340px] w-px bg-[#444444] md:block"></div>
+						<div class="hidden h-85 w-px bg-[#444444] md:block"></div>
 
 						<div class="flex flex-col items-center gap-4 p-2 text-center">
 							<h2 class="text-[30px] leading-none font-bold text-white sm:text-[48px]">
 								Manager Trade
 							</h2>
-							<div class="flex w-[180px] justify-center sm:w-[250px]">
+							<div class="flex w-45 justify-center sm:w-62.5">
 								<HoverImage
 									src="/images/u2u.png"
 									alt="Manager Trade"
@@ -586,11 +586,11 @@
 									onclick={goToUtu}
 								/>
 							</div>
-							<p class="max-w-[340px] text-[14px] text-[#AAAAAA] sm:text-[16px]">
+							<p class="max-w-85 text-[14px] text-[#AAAAAA] sm:text-[16px]">
 								Accept, reject, and create trades for owned players.
 							</p>
 							<div
-								class="flex h-[22px] items-center justify-center rounded-[4px] border px-[10px] py-[2px] text-[11px] font-bold"
+								class="flex h-5.5 items-center justify-center rounded-sm border px-2.5 py-0.5 text-[11px] font-bold"
 								style={tradeRequests.length > 0
 									? 'color:#C6DFC3; background-color:#02830D; border-color:#16C506;'
 									: 'color:#C6DFC3; background-color:#86551C; border-color:#F79400;'}
@@ -603,9 +603,7 @@
 					</div>
 
 					<div class="flex flex-col items-center gap-2.5">
-						<div
-							class="rounded-[8px] bg-badge-red px-[10px] py-[5px] text-[16px] font-bold text-white"
-						>
+						<div class="rounded-lg bg-badge-red px-2.5 py-1.25 text-[16px] font-bold text-white">
 							{tradesRemaining} trades remaining!
 						</div>
 						<div class="text-[12px] text-[#AAAAAA]">{windowEndText}</div>
@@ -614,13 +612,13 @@
 			{:else if subView === 'utp'}
 				<!-- U2P MARKET TRADE -->
 				<div class="flex flex-1 flex-col justify-between gap-5 pb-4">
-					<div class="flex flex-col items-center gap-[10px]">
+					<div class="flex flex-col items-center gap-2.5">
 						<input
 							type="text"
 							placeholder="Search players..."
 							bind:value={utpSearch}
 							readonly={utpSelectedPool !== null}
-							class="sf-input h-[30px] w-[250px]"
+							class="sf-input h-7.5 w-62.5"
 						/>
 
 						<div class="text-center text-[20px] font-bold text-white">
@@ -644,7 +642,7 @@
 						/>
 					</div>
 
-					<div class="flex flex-wrap items-center justify-center gap-[20px]">
+					<div class="flex flex-wrap items-center justify-center gap-5">
 						{#each myTeamPlayers as player (player.player_name)}
 							{const selected = $derived(utpSelectedMy?.player_name === player.player_name)}
 							<button
@@ -652,7 +650,7 @@
 								onclick={() => {
 									utpSelectedMy = selected ? null : player;
 								}}
-								class="flex cursor-pointer flex-col items-center gap-[5px] border-0 bg-transparent p-0 transition-opacity"
+								class="flex cursor-pointer flex-col items-center gap-1.25 border-0 bg-transparent p-0 transition-opacity"
 								style="opacity: {selected || utpSelectedMy === null ? 1 : 0.35};"
 							>
 								<HoverImage
@@ -668,10 +666,10 @@
 						{/each}
 					</div>
 
-					<div class="flex items-center justify-center gap-[20px]">
+					<div class="flex items-center justify-center gap-5">
 						<button
 							type="button"
-							class="btn-f w-[100px]"
+							class="btn-f w-25"
 							disabled={busy || !utpSelectedPool || !utpSelectedMy}
 							onclick={confirmUtpTrade}
 						>
@@ -679,7 +677,7 @@
 						</button>
 						<button
 							type="button"
-							class="btn-e w-[100px]"
+							class="btn-e w-25"
 							onclick={() => {
 								subView = 'main';
 								SoundManager.play('button');
@@ -691,12 +689,12 @@
 				</div>
 			{:else if subView === 'utu'}
 				<!-- U2U MANAGER TRADE -->
-				<div class="flex min-h-0 flex-1 flex-col gap-[20px] pb-4">
-					<div class="grid min-h-0 flex-1 grid-cols-1 gap-[20px] md:grid-cols-[1fr_1px_1fr]">
+				<div class="flex min-h-0 flex-1 flex-col gap-5 pb-4">
+					<div class="grid min-h-0 flex-1 grid-cols-1 gap-5 md:grid-cols-[1fr_1px_1fr]">
 						<!-- Incoming -->
-						<div class="flex min-h-0 flex-col gap-[10px]">
+						<div class="flex min-h-0 flex-col gap-2.5">
 							<h2 class="text-center text-[24px] font-bold">Incoming Requests</h2>
-							<div class="flex flex-1 flex-col gap-[10px] overflow-y-auto p-[15px]">
+							<div class="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3.75">
 								{#if incomingRequests.length === 0}
 									<div class="flex flex-1 items-center justify-center">
 										<EmptyLogo />
@@ -704,37 +702,37 @@
 								{:else}
 									{#each incomingRequests as r (r.request_id)}
 										<div
-											class="flex flex-col gap-[8px] rounded-[8px] border border-[#333333] bg-card-dark p-2.5 sm:p-[10px]"
+											class="flex flex-col gap-2 rounded-lg border border-[#333333] bg-card-dark p-2.5 sm:p-2.5"
 										>
-											<div class="flex items-center justify-around gap-2 sm:gap-[10px]">
-												<div class="flex w-[110px] flex-col items-center gap-1 sm:w-[140px]">
+											<div class="flex items-center justify-around gap-2 sm:gap-2.5">
+												<div class="flex w-27.5 flex-col items-center gap-1 sm:w-35">
 													<HoverImage
 														src={getPlayerUrl(r.initiator_player)}
 														alt={r.initiator_player}
 														size={140}
 													/>
 													<div
-														class="text-center text-[14px] leading-tight font-bold text-[#36D136] sm:text-[16px]"
+														class="text-center text-sm/tight font-bold text-[#36D136] sm:text-[16px]"
 													>
 														You Get<br />{r.initiator_player}
 													</div>
 												</div>
-												<div class="flex w-[110px] flex-col items-center gap-1 sm:w-[140px]">
+												<div class="flex w-27.5 flex-col items-center gap-1 sm:w-35">
 													<HoverImage
 														src={getPlayerUrl(r.receiver_player)}
 														alt={r.receiver_player}
 														size={140}
 													/>
 													<div
-														class="text-center text-[14px] leading-tight font-bold text-[#FF4545] sm:text-[16px]"
+														class="text-center text-sm/tight font-bold text-[#FF4545] sm:text-[16px]"
 													>
 														You Give<br />{r.receiver_player}
 													</div>
 												</div>
 											</div>
 
-											<div class="flex items-center justify-center gap-[25px] pt-1">
-												<div class="flex flex-col items-center gap-[5px]">
+											<div class="flex items-center justify-center gap-6.25 pt-1">
+												<div class="flex flex-col items-center gap-1.25">
 													<span class="text-[16px] font-bold">
 														From: {getUsername(r.initiator_id)}
 													</span>
@@ -747,17 +745,17 @@
 														{formatUtcTimestamp(r.created_at, 'trade')}
 													</span>
 												</div>
-												<div class="flex flex-col gap-[10px]">
+												<div class="flex flex-col gap-2.5">
 													<button
 														type="button"
-														class="btn-f flex size-[35px] items-center justify-center p-0"
+														class="btn-f flex size-8.75 items-center justify-center p-0"
 														onclick={() => acceptRequest(r)}
 													>
 														O
 													</button>
 													<button
 														type="button"
-														class="btn-e flex size-[35px] items-center justify-center p-0"
+														class="btn-e flex size-8.75 items-center justify-center p-0"
 														onclick={() => rejectRequest(r)}
 													>
 														X
@@ -773,9 +771,9 @@
 						<div class="hidden bg-[#444444] md:block"></div>
 
 						<!-- Outgoing -->
-						<div class="flex min-h-0 flex-col gap-[10px]">
+						<div class="flex min-h-0 flex-col gap-2.5">
 							<h2 class="text-center text-[24px] font-bold">Outgoing Requests</h2>
-							<div class="flex flex-1 flex-col gap-[10px] overflow-y-auto p-[15px]">
+							<div class="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3.75">
 								{#if outgoingRequests.length === 0}
 									<div class="flex flex-1 items-center justify-center">
 										<EmptyLogo />
@@ -783,37 +781,37 @@
 								{:else}
 									{#each outgoingRequests as r (r.request_id)}
 										<div
-											class="flex flex-col gap-[8px] rounded-[8px] border border-[#333333] bg-card-dark p-2.5 sm:p-[10px]"
+											class="flex flex-col gap-2 rounded-lg border border-[#333333] bg-card-dark p-2.5 sm:p-2.5"
 										>
-											<div class="flex items-center justify-around gap-2 sm:gap-[10px]">
-												<div class="flex w-[110px] flex-col items-center gap-1 sm:w-[140px]">
+											<div class="flex items-center justify-around gap-2 sm:gap-2.5">
+												<div class="flex w-27.5 flex-col items-center gap-1 sm:w-35">
 													<HoverImage
 														src={getPlayerUrl(r.initiator_player)}
 														alt={r.initiator_player}
 														size={140}
 													/>
 													<div
-														class="text-center text-[14px] leading-tight font-bold text-[#FF4545] sm:text-[16px]"
+														class="text-center text-sm/tight font-bold text-[#FF4545] sm:text-[16px]"
 													>
 														You Give<br />{r.initiator_player}
 													</div>
 												</div>
-												<div class="flex w-[110px] flex-col items-center gap-1 sm:w-[140px]">
+												<div class="flex w-27.5 flex-col items-center gap-1 sm:w-35">
 													<HoverImage
 														src={getPlayerUrl(r.receiver_player)}
 														alt={r.receiver_player}
 														size={140}
 													/>
 													<div
-														class="text-center text-[14px] leading-tight font-bold text-[#36D136] sm:text-[16px]"
+														class="text-center text-sm/tight font-bold text-[#36D136] sm:text-[16px]"
 													>
 														You Get<br />{r.receiver_player}
 													</div>
 												</div>
 											</div>
 
-											<div class="flex items-center justify-center gap-[25px] pt-1">
-												<div class="flex flex-col items-center gap-[5px]">
+											<div class="flex items-center justify-center gap-6.25 pt-1">
+												<div class="flex flex-col items-center gap-1.25">
 													<span class="text-[16px] font-bold">
 														To: {getUsername(r.receiver_id)}
 													</span>
@@ -828,7 +826,7 @@
 												</div>
 												<button
 													type="button"
-													class="btn-e flex size-[35px] items-center justify-center p-0"
+													class="btn-e flex size-8.75 items-center justify-center p-0"
 													onclick={() => cancelRequest(r)}
 												>
 													X
@@ -841,11 +839,11 @@
 						</div>
 					</div>
 
-					<div class="flex shrink-0 items-center justify-center gap-[20px]">
-						<button type="button" class="btn-f w-[100px]" onclick={goToUtuCreate}> Request </button>
+					<div class="flex shrink-0 items-center justify-center gap-5">
+						<button type="button" class="btn-f w-25" onclick={goToUtuCreate}> Request </button>
 						<button
 							type="button"
-							class="btn-e w-[100px]"
+							class="btn-e w-25"
 							onclick={() => {
 								subView = 'main';
 								SoundManager.play('error');
@@ -857,11 +855,11 @@
 				</div>
 			{:else if subView === 'utu_create'}
 				<!-- U2U CREATE REQUEST -->
-				<div class="flex flex-1 flex-col justify-between gap-[20px] pb-4">
+				<div class="flex flex-1 flex-col justify-between gap-5 pb-4">
 					{#if !utuSelectedMate}
-						<div class="flex flex-1 flex-col items-center justify-center gap-[30px]">
+						<div class="flex flex-1 flex-col items-center justify-center gap-7.5">
 							<h2 class="text-[24px] font-bold text-white">Select a trade partner</h2>
-							<div class="flex flex-wrap items-center justify-center gap-[40px]">
+							<div class="flex flex-wrap items-center justify-center gap-10">
 								{#each standings.filter((m) => m.user_id !== myUserId) as mate (mate.user_id)}
 									<button
 										type="button"
@@ -871,7 +869,7 @@
 											utuCreateTheirPlayer = null;
 											SoundManager.play('button');
 										}}
-										class="flex cursor-pointer flex-col items-center gap-[10px] border-0 bg-transparent p-0 text-white"
+										class="flex cursor-pointer flex-col items-center gap-2.5 border-0 bg-transparent p-0 text-white"
 									>
 										<HoverImage
 											src={getAvatarUrl(mate.user_id, sessionStore.avatarVersion)}
@@ -885,10 +883,10 @@
 							</div>
 						</div>
 					{:else}
-						<div class="flex flex-1 flex-col items-center justify-center gap-[20px]">
-							<div class="flex flex-col items-center gap-[10px]">
+						<div class="flex flex-1 flex-col items-center justify-center gap-5">
+							<div class="flex flex-col items-center gap-2.5">
 								<h3 class="text-[18px] font-bold">{utuSelectedMate.user_name}'s Team</h3>
-								<div class="flex flex-wrap items-center justify-center gap-[40px]">
+								<div class="flex flex-wrap items-center justify-center gap-10">
 									{#each utuSelectedMate.players || [] as player (player.player_name)}
 										{const sel = $derived(utuCreateTheirPlayer?.player_name === player.player_name)}
 										<button
@@ -896,7 +894,7 @@
 											onclick={() => {
 												utuCreateTheirPlayer = sel ? null : player;
 											}}
-											class="flex cursor-pointer flex-col items-center gap-[5px] border-0 bg-transparent p-0 transition-opacity"
+											class="flex cursor-pointer flex-col items-center gap-1.25 border-0 bg-transparent p-0 transition-opacity"
 											style="opacity: {sel || utuCreateTheirPlayer === null ? 1 : 0.35};"
 										>
 											<HoverImage
@@ -910,9 +908,9 @@
 								</div>
 							</div>
 
-							<div class="mt-4 flex flex-col items-center gap-[10px]">
+							<div class="mt-4 flex flex-col items-center gap-2.5">
 								<h3 class="text-[18px] font-bold">Your Team</h3>
-								<div class="flex flex-wrap items-center justify-center gap-[40px]">
+								<div class="flex flex-wrap items-center justify-center gap-10">
 									{#each myTeamPlayers as player (player.player_name)}
 										{const sel = $derived(utuCreateMyPlayer?.player_name === player.player_name)}
 										<button
@@ -920,7 +918,7 @@
 											onclick={() => {
 												utuCreateMyPlayer = sel ? null : player;
 											}}
-											class="flex cursor-pointer flex-col items-center gap-[5px] border-0 bg-transparent p-0 transition-opacity"
+											class="flex cursor-pointer flex-col items-center gap-1.25 border-0 bg-transparent p-0 transition-opacity"
 											style="opacity: {sel || utuCreateMyPlayer === null ? 1 : 0.35};"
 										>
 											<HoverImage
@@ -936,10 +934,10 @@
 						</div>
 					{/if}
 
-					<div class="flex items-center justify-center gap-[20px]">
+					<div class="flex items-center justify-center gap-5">
 						<button
 							type="button"
-							class="btn-f w-[100px]"
+							class="btn-f w-25"
 							disabled={busy || !utuCreateMyPlayer || !utuCreateTheirPlayer}
 							onclick={confirmCreateRequest}
 						>
@@ -947,7 +945,7 @@
 						</button>
 						<button
 							type="button"
-							class="btn-e w-[100px]"
+							class="btn-e w-25"
 							onclick={() => {
 								SoundManager.play('error');
 								if (utuSelectedMate) {
@@ -969,7 +967,7 @@
 
 	<!-- bottom status bar -->
 	<div
-		class="flex h-[30px] shrink-0 items-center justify-center text-[16px] font-bold"
+		class="flex h-7.5 shrink-0 items-center justify-center text-[16px] font-bold"
 		style="color: {sessionStore.statusCode === 1
 			? '#00ff0d'
 			: sessionStore.statusCode === 2

@@ -61,11 +61,11 @@
 
 <!-- markup -->
 {#if sessionStore.systemState?.blocking}
-	<div class="flex flex-1 items-center justify-center px-[25px]">
+	<div class="flex flex-1 items-center justify-center px-6.25">
 		<EmptyLogo />
 	</div>
 {:else}
-	<div class="flex flex-1 flex-col justify-between overflow-y-auto p-4 sm:p-[25px]">
+	<div class="flex flex-1 flex-col justify-between overflow-y-auto p-4 sm:p-6.25">
 		<!-- top row -->
 		<div class="flex flex-col items-center gap-6 md:flex-row md:gap-8">
 			<div class="flex shrink-0 flex-col items-center gap-3">
@@ -73,7 +73,7 @@
 					src={getAvatarUrl(sessionStore.userId, sessionStore.avatarVersion)}
 					alt={sessionStore.user}
 					onerror={fallbackImg('/images/uni_placeholder.png')}
-					class="size-[170px] rounded-[5px] border-[5px] border-white object-cover sm:size-[250px]"
+					class="size-42.5 rounded-[5px] border-[5px] border-white object-cover sm:size-62.5"
 				/>
 
 				<input
@@ -112,10 +112,10 @@
 
 		<!-- home yap -->
 		<div
-			class="mx-auto flex max-w-[1050px] flex-1 flex-col items-center justify-center gap-4 px-2 py-6 sm:px-[50px]"
+			class="mx-auto flex max-w-262.5 flex-1 flex-col items-center justify-center gap-4 px-2 py-6 sm:px-12.5"
 		>
 			{#each HOME_YAP as paragraph, i (i)}
-				<p class="text-center text-[14px] leading-relaxed select-text sm:text-[16px]">
+				<p class="text-center text-sm/relaxed select-text sm:text-[16px]">
 					{paragraph}
 				</p>
 			{/each}

@@ -28,9 +28,9 @@
 		}}
 	>
 		<div
-			class="flex max-h-[85vh] flex-col gap-3 overflow-y-auto rounded-[8px] border border-[#353f8f] bg-primary-bg px-6 py-4 shadow-2xl {isWide
-				? 'w-[800px]'
-				: 'w-[600px]'} max-w-[92vw]"
+			class="flex max-h-[85vh] flex-col gap-3 overflow-y-auto rounded-lg border border-[#353f8f] bg-primary-bg px-6 py-4 shadow-2xl {isWide
+				? 'w-200'
+				: 'w-150'} max-w-[92vw]"
 		>
 			<div class="flex items-center justify-between">
 				<span class="w-8"></span>
@@ -47,7 +47,7 @@
 				</button>
 			</div>
 
-			<div class="flex flex-col items-center gap-3 text-center text-[14px] leading-relaxed">
+			<div class="flex flex-col items-center gap-3 text-center text-sm/relaxed">
 				{#each help.lines as line, idx (idx)}
 					{#if sessionStore.activeHelpKey === 'league' && idx === 2}
 						<div class="flex w-full flex-col items-center gap-4 sm:flex-row">
@@ -55,14 +55,14 @@
 							<img
 								src="/images/draft_example.png"
 								alt="Draft example"
-								class="h-auto w-full max-w-[260px] shrink-0 object-contain"
+								class="h-auto w-full max-w-65 shrink-0 object-contain"
 							/>
 						</div>
 					{:else if sessionStore.activeHelpKey === 'trades' && idx === 1}
 						<img
 							src="/images/trade_example.png"
 							alt="Trade example"
-							class="my-1 h-auto w-full max-w-[500px] object-contain"
+							class="my-1 h-auto w-full max-w-125 object-contain"
 						/>
 						<p>{line}</p>
 					{:else}

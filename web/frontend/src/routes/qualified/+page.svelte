@@ -26,8 +26,8 @@
 </script>
 
 <!-- markup -->
-<div class="flex-1 overflow-y-auto px-4 py-[15px] sm:px-[50px]">
-	<div class="mx-auto flex max-w-[1100px] flex-col items-center gap-6 pb-8 sm:gap-[50px]">
+<div class="flex-1 overflow-y-auto px-4 py-3.75 sm:px-12.5">
+	<div class="mx-auto flex max-w-275 flex-col items-center gap-6 pb-8 sm:gap-12.5">
 		<!-- header -->
 		<div
 			class="flex w-full flex-col items-center gap-3 md:grid md:grid-cols-3 md:items-start md:gap-5"
@@ -38,7 +38,7 @@
 			>
 				Qualified Players
 			</h1>
-			<div class="flex justify-center md:justify-end md:pr-[10px]">
+			<div class="flex justify-center md:justify-end md:pr-2.5">
 				<button
 					type="button"
 					class="btn-a"
@@ -54,16 +54,16 @@
 
 		<!-- 4-column 48-slot grid -->
 		<div
-			class="grid w-full grid-cols-2 justify-items-center gap-4 sm:gap-8 md:grid-cols-4 md:gap-[50px]"
+			class="grid w-full grid-cols-2 justify-items-center gap-4 sm:gap-8 md:grid-cols-4 md:gap-12.5"
 		>
 			{#each slots as player, i (i)}
-				<div class="flex w-full flex-col items-center gap-[10px]">
+				<div class="flex w-full flex-col items-center gap-2.5">
 					{#if player}
 						<HoverImage src={getPlayerUrl(player.name)} alt={player.name} size={200} />
 						<span class="text-center text-[15px] font-bold sm:text-[20px]">{player.name}</span>
 					{:else}
 						<div
-							class="flex aspect-square w-full max-w-[200px] items-center justify-center border-2 border-dashed border-[#555] bg-[#333] text-[24px] font-bold text-[#eee]"
+							class="flex aspect-square w-full max-w-50 items-center justify-center border-2 border-dashed border-[#555] bg-[#333] text-[24px] font-bold text-[#eee]"
 						>
 							?
 						</div>

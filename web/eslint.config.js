@@ -83,6 +83,7 @@ export default [
 			'better-tailwindcss': {
 				cwd: frontendDir,
 				entryPoint: tailwindEntryPoint,
+				rootFontSize: 16,
 			},
 		},
 		rules: {
