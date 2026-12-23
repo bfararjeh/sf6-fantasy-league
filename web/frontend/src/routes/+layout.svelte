@@ -2,7 +2,7 @@
 // @ts-nocheck
 	import "../app.css";
 	import { onMount } from "svelte";
-	import { page } from "$app/state";
+	import { navigating, page } from "$app/state";
 	import { goto } from "$app/navigation";
 	import HeaderBar from "$lib/components/HeaderBar.svelte";
 	import FooterNav from "$lib/components/FooterNav.svelte";
@@ -53,6 +53,11 @@
 </script>
 
 <!-- markup -->
+<!-- Subtle top loading bar shown while SvelteKit is switching routes so clicks always feel responsive -->
+{#if navigating.to}
+	<div class="fixed top-0 left-0 right-0 h-[3px] bg-[#FFD166] z-50 animate-pulse pointer-events-none"></div>
+{/if}
+
 <div class="flex flex-col h-dvh w-full overflow-hidden bg-primary-bg text-white">
 	{#if !isAuthPage}
 		<HeaderBar />

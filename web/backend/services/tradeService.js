@@ -1,3 +1,8 @@
+import { globalCache } from "./ttlCache.js";
+
+const TRADE_WINDOWS_TTL_MS = 15 * 60 * 1000; // 15 minutes: trade window dates are fixed ahead of time
+const PLAYERS_TTL_MS = 5 * 60 * 1000; // 5 minutes: shared with LeaderboardService.getPlayers()
+
 export class TradeService {
 	constructor(base) {
 		this.base = base;
@@ -6,13 +11,16 @@ export class TradeService {
 	}
 
 	async getTradeWindows() {
-		const data = await this.base.verifyQuery(
-			this.supabase
-				.from("trade_windows")
-				.select("*")
-				.order("start_date", { ascending: true })
-		);
-		return data || [];
+		// Cache shared trade windows so every visit to /trades doesn't re-query the calendar.
+		return await globalCache.getOrFetch("trade_windows", TRADE_WINDOWS_TTL_MS, async () => {
+			const data = await this.base.verifyQuery(
+				this.supabase
+					.from("trade_windows")
+					.select("*")
+					.order("start_date", { ascending: true })
+			);
+			return data || [];
+		});
 	}
 
 	async getOpenRequests(userId) {
@@ -44,9 +52,13 @@ export class TradeService {
 			return [];
 		}
 
-		const allPlayers = await this.base.verifyQuery(
-			this.supabase.from("players").select("*")
-		);
+		// Pull the full player pool from globalCache instead of downloading every player from Supabase again.
+		const allPlayers = await globalCache.getOrFetch("players", PLAYERS_TTL_MS, async () => {
+			const players = await this.base.verifyQuery(
+				this.supabase.from("players").select("*")
+			);
+			return players || [];
+		});
 
 		return (allPlayers || []).filter((p) => !claimedNames.has(p.name));
 	}

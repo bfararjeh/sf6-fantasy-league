@@ -1,3 +1,8 @@
+import { globalCache } from "./ttlCache.js";
+
+const PLAYERS_TTL_MS = 5 * 60 * 1000; // 5 minutes: pro player roster rarely changes mid-day
+const GLOBAL_STATS_TTL_MS = 15 * 60 * 1000; // 15 minutes: DB job only recalculates global stats once every 24h
+
 export class LeaderboardService {
 	constructor(base) {
 		this.base = base;
@@ -95,20 +100,26 @@ export class LeaderboardService {
 	}
 
 	async getPlayers() {
-		const players = await this.base.verifyQuery(
-			this.supabase.from("players").select("*")
-		);
-		return players || [];
+		// Cache in globalCache because every user sees the exact same list of pro players.
+		return await globalCache.getOrFetch("players", PLAYERS_TTL_MS, async () => {
+			const players = await this.base.verifyQuery(
+				this.supabase.from("players").select("*")
+			);
+			return players || [];
+		});
 	}
 
 	async getGlobalStats() {
-		const globalStats = await this.base.verifyQuery(
-			this.supabase
-				.from("global_stats")
-				.select("*")
-				.order("run_at", { ascending: false })
-				.limit(1)
-		);
-		return globalStats || [];
+		// Cache in globalCache because global_stats is public aggregate data updated once a day.
+		return await globalCache.getOrFetch("global_stats", GLOBAL_STATS_TTL_MS, async () => {
+			const globalStats = await this.base.verifyQuery(
+				this.supabase
+					.from("global_stats")
+					.select("*")
+					.order("run_at", { ascending: false })
+					.limit(1)
+			);
+			return globalStats || [];
+		});
 	}
 }

@@ -1,4 +1,7 @@
+import { globalCache } from "./ttlCache.js";
+
 export const SEASON = 13;
+const EVENTS_TTL_MS = 5 * 60 * 1000; // 5 minutes: tournament schedule & completion flags rarely change minute-to-minute
 
 export class EventService {
 	constructor(base) {
@@ -8,28 +11,31 @@ export class EventService {
 	}
 
 	async getEvents() {
-		const events = await this.base.verifyQuery(
-			this.supabase.from("events").select("*")
-		);
+		// Shared across all users, so cache the sorted/formatted events list for 5 minutes.
+		return await globalCache.getOrFetch("events", EVENTS_TTL_MS, async () => {
+			const events = await this.base.verifyQuery(
+				this.supabase.from("events").select("*")
+			);
 
-		const formatted = (events || []).map((event) => {
-			const imageName = event.image;
-			const hasValidImage =
-				typeof imageName === "string" && imageName.endsWith(".webp");
+			const formatted = (events || []).map((event) => {
+				const imageName = event.image;
+				const hasValidImage =
+					typeof imageName === "string" && imageName.endsWith(".webp");
 
-			return {
-				...event,
-				image_url: hasValidImage
-					? `/api/images/events/${encodeURIComponent(imageName)}`
-					: "/images/event_placeholder.png",
-			};
+				return {
+					...event,
+					image_url: hasValidImage
+						? `/api/images/events/${encodeURIComponent(imageName)}`
+						: "/images/event_placeholder.png",
+				};
+			});
+
+			formatted.sort(
+				(a, b) => new Date(a.start_weekend).getTime() - new Date(b.start_weekend).getTime()
+			);
+
+			return formatted;
 		});
-
-		formatted.sort(
-			(a, b) => new Date(a.start_weekend).getTime() - new Date(b.start_weekend).getTime()
-		);
-
-		return formatted;
 	}
 
 	async getEventStandings(eventId) {

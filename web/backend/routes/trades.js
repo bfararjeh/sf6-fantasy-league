@@ -11,33 +11,26 @@ router.get("/", async (req, res, next) => {
 		const tradeService = new TradeService(req.baseService);
 		const leaderboardService = new LeaderboardService(req.baseService);
 
-		let standings = [];
-		try {
-			standings = await leaderboardService.getLeaguemateStandings();
-		} catch {
-			standings = [];
-		}
+		// Run independent reads in parallel instead of waiting one-by-one.
+		// BaseService memoizes getMyLeague() so league-dependent calls share one DB lookup,
+		// and leaderboardService.getPlayers() + tradeService.getTradeWindows() hit globalCache!
+		const [standings, windows, history, requests, allPlayers] = await Promise.all([
+			leaderboardService.getLeaguemateStandings().catch(() => []),
+			tradeService.getTradeWindows().catch(() => []),
+			tradeService.getTradeHistory().catch(() => []),
+			tradeService.getOpenRequests(req.baseService.userId).catch(() => []),
+			leaderboardService.getPlayers().catch(() => []),
+		]);
 
-		let windows = [];
-		let history = [];
-		let requests = [];
-		let pool_players = [];
-
-		try {
-			[windows, history, requests, pool_players] = await Promise.all([
-				tradeService.getTradeWindows(),
-				tradeService.getTradeHistory(),
-				tradeService.getOpenRequests(req.baseService.userId),
-				tradeService.getPoolPlayers(),
-			]);
-		} catch {
-			// user may not be in a league yet
-			try {
-				windows = await tradeService.getTradeWindows();
-			} catch {
-				windows = [];
-			}
-		}
+		// Compute free-agent pool directly in JS using active rosters already inside `standings`
+		// so we don't make two extra Supabase round-trips for team_players + players.
+		const claimedNames = new Set(
+			standings.flatMap((team) => (team.players || []).map((p) => p.player_name))
+		);
+		const pool_players =
+			claimedNames.size === 0
+				? []
+				: allPlayers.filter((p) => !claimedNames.has(p.name));
 
 		res.json({
 			standings,
