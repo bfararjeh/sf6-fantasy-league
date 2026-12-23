@@ -198,11 +198,19 @@
 <div
 	bind:this={containerEl}
 	class="relative h-35 w-full cursor-pointer touch-pan-y overflow-hidden select-none"
+	role="listbox"
+	aria-label="Player pool carousel"
+	tabindex="0"
 	onpointerdown={handlePointerDown}
 	onpointermove={handlePointerMove}
 	onpointerup={handlePointerUp}
 	onpointercancel={handlePointerUp}
 	onwheel={handleWheel}
+	onkeydown={(e) => {
+		if (frozen) return;
+		if (e.key === 'ArrowRight') snapTo(targetIndex + 1);
+		else if (e.key === 'ArrowLeft') snapTo(targetIndex - 1);
+	}}
 >
 	{#each visibleCards as card (card.key)}
 		<button

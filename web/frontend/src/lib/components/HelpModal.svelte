@@ -17,6 +17,7 @@
 		class="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
 		role="dialog"
 		aria-modal="true"
+		tabindex="-1"
 		onclick={(e) => {
 			if (e.target === e.currentTarget) {
 				SoundManager.play('button');

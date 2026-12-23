@@ -20,11 +20,11 @@
 	/** @type {{ data: import('./$types').PageData }} */
 	let { data } = $props();
 
-	let league = $state(data.league);
-	let team = $state(data.team);
-	let history = $state(data.history || []);
-	let chat = $state(data.chat || []);
-	let playersPool = $state(data.players || []);
+	let league = $derived(data.league);
+	let team = $derived(data.team);
+	let history = $derived(data.history || []);
+	let chat = $derived(data.chat || []);
+	let playersPool = $derived(data.players || []);
 
 	// inputs & UI state
 	let joinLeagueId = $state('');
@@ -71,14 +71,6 @@
 
 	/** @type {string | null} */
 	let lastPickNotified = null;
-
-	$effect(() => {
-		league = data.league;
-		team = data.team;
-		history = data.history || [];
-		chat = data.chat || [];
-		playersPool = data.players || [];
-	});
 
 	async function refreshLeague() {
 		/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history?: import('$lib/types.js').FeedEntry[], chat?: import('$lib/types.js').FeedEntry[] }} */

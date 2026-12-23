@@ -16,11 +16,11 @@
 	/** @type {{ data: import('./$types').PageData }} */
 	let { data } = $props();
 
-	let standings = $state(data.standings || []);
-	let windows = $state(data.windows || []);
-	let tradeHistory = $state(data.history || []);
-	let tradeRequests = $state(data.requests || []);
-	let poolPlayers = $state(data.pool_players || []);
+	let standings = $derived(data.standings || []);
+	let windows = $derived(data.windows || []);
+	let tradeHistory = $derived(data.history || []);
+	let tradeRequests = $derived(data.requests || []);
+	let poolPlayers = $derived(data.pool_players || []);
 
 	// sub-views: "main" | "utp" | "utu" | "utu_create" | "history"
 	/** @type {'main' | 'utp' | 'utu' | 'utu_create' | 'history'} */
@@ -63,14 +63,6 @@
 		cancelText: 'Cancel',
 		cancelMessage: '',
 		action: null,
-	});
-
-	$effect(() => {
-		standings = data.standings || [];
-		windows = data.windows || [];
-		tradeHistory = data.history || [];
-		tradeRequests = data.requests || [];
-		poolPlayers = data.pool_players || [];
 	});
 
 	async function refreshTrades() {

@@ -33,21 +33,7 @@
 </script>
 
 <!-- markup -->
-<div
-	class="relative inline-flex shrink-0 items-center justify-center select-none"
-	style="width: min({size}px, 100%); max-width: {size}px; aspect-ratio: 1 / 1;"
-	role={onclick ? 'button' : undefined}
-	tabindex={onclick ? 0 : undefined}
-	{onclick}
-	onkeydown={(e) => {
-		if (onclick && (e.key === 'Enter' || e.key === ' ')) {
-			e.preventDefault();
-			onclick(e);
-		}
-	}}
-	onmouseenter={() => (hovered = true)}
-	onmouseleave={() => (hovered = false)}
->
+{#snippet content()}
 	<div
 		class="flex size-full items-center justify-center overflow-hidden"
 		style={borderColor && borderWidth ? `border: ${borderWidth}px solid ${borderColor};` : ''}
@@ -72,5 +58,35 @@
 			{tooltip}
 		</div>
 	{/if}
-</div>
+{/snippet}
+
+{#if onclick}
+	<div
+		class="relative inline-flex shrink-0 items-center justify-center select-none"
+		style="width: min({size}px, 100%); max-width: {size}px; aspect-ratio: 1 / 1;"
+		role="button"
+		tabindex="0"
+		{onclick}
+		onkeydown={(e) => {
+			if (e.key === 'Enter' || e.key === ' ') {
+				e.preventDefault();
+				onclick(e);
+			}
+		}}
+		onmouseenter={() => (hovered = true)}
+		onmouseleave={() => (hovered = false)}
+	>
+		{@render content()}
+	</div>
+{:else}
+	<div
+		class="relative inline-flex shrink-0 items-center justify-center select-none"
+		style="width: min({size}px, 100%); max-width: {size}px; aspect-ratio: 1 / 1;"
+		role="presentation"
+		onmouseenter={() => (hovered = true)}
+		onmouseleave={() => (hovered = false)}
+	>
+		{@render content()}
+	</div>
+{/if}
 <!-- end of markup -->
