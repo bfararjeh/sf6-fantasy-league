@@ -130,7 +130,7 @@ export async function getSystemState(accessToken, refreshToken) {
 /**
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
- * @returns {Promise<{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history: import('$lib/types.js').FeedEntry[], chat: import('$lib/types.js').FeedEntry[] }>}
+ * @returns {Promise<{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history: import('$lib/types.js').FeedEntry[], chat: import('$lib/types.js').FeedEntry[], taken_players: string[] }>}
  */
 export async function getLeagueBundle(accessToken, refreshToken) {
 	return backendJson('/api/league', { accessToken, refreshToken });
@@ -175,7 +175,7 @@ export async function getEvents(accessToken, refreshToken) {
 /**
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
- * @returns {Promise<{ standings: import('$lib/types.js').StandingEntry[], windows: import('$lib/types.js').TradeWindow[], history: import('$lib/types.js').TradeRow[], requests: import('$lib/types.js').TradeRequest[], pool_players: import('$lib/types.js').PlayerRow[] }>}
+ * @returns {Promise<{ in_league: boolean, draft_complete: boolean, standings: import('$lib/types.js').StandingEntry[], windows: import('$lib/types.js').TradeWindow[], history: import('$lib/types.js').TradeRow[], requests: import('$lib/types.js').TradeRequest[], pool_players: import('$lib/types.js').PlayerRow[] }>}
  */
 export async function getTradesBundle(accessToken, refreshToken) {
 	return backendJson('/api/trades', { accessToken, refreshToken });

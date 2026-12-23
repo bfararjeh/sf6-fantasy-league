@@ -27,14 +27,32 @@ export class TradeService {
 	}
 
 	/**
+	 * Fetches pending trade requests involving `userId` scoped to the active trade window.
+	 *
 	 * @param {string | null} userId
+	 * @param {number | null} [activeWindowId]
 	 * @returns {Promise<import('../types.js').TradeRequest[]>}
 	 */
-	async getOpenRequests(userId) {
+	async getOpenRequests(userId, activeWindowId = undefined) {
+		let windowId = activeWindowId;
+		if (windowId === undefined) {
+			const nowMs = Date.now();
+			const windows = await this.getTradeWindows();
+			const current = windows.find(
+				(w) => new Date(w.start_date).getTime() <= nowMs && nowMs <= new Date(w.end_date).getTime(),
+			);
+			windowId = current ? current.id : null;
+		}
+
+		if (windowId === null) {
+			return [];
+		}
+
 		const data = await this.base.verifyQuery(
 			this.supabase
 				.from('trade_requests')
 				.select('*')
+				.eq('trade_window_id', windowId)
 				.or(`initiator_id.eq.${userId},receiver_id.eq.${userId}`),
 		);
 		return data || [];
@@ -92,7 +110,7 @@ export class TradeService {
 	}
 
 	/**
-	 * Creates a pending user-to-user trade request within an active trade window.
+	 * Creates a pending user-to-user trade request within an active trade window via atomic RPC.
 	 *
 	 * @param {string | null} initiatorId
 	 * @param {string} receiverId
@@ -105,112 +123,19 @@ export class TradeService {
 		if (!uuidRegex.test(String(initiatorId)) || !uuidRegex.test(String(receiverId))) {
 			throw new Error('Invalid user ID.');
 		}
-
-		const now = new Date().toISOString();
-
-		const windows = await this.base.verifyQuery(
-			this.supabase
-				.from('trade_windows')
-				.select('*')
-				.lte('start_date', now)
-				.gte('end_date', now)
-				.limit(1),
-		);
-
-		if (!windows || windows.length === 0) {
-			throw new Error('You are not in an active trade window!');
-		}
-		const windowId = windows[0].id;
-
-		const initiatorLeague = await this.base.getMyLeague();
-		if (!initiatorLeague) {
-			throw new Error('You are not in a league!');
+		if (String(initiatorId) === String(receiverId)) {
+			throw new Error('You cannot trade with yourself.');
 		}
 
-		/** @type {{ league_id: string | null } | null} */
-		const receiverData = await this.base.verifyQuery(
-			this.supabase.from('managers').select('league_id').eq('user_id', receiverId).single(),
-		);
+		const { error } = await this.supabase.rpc('create_player_request', {
+			p_receiver_id: receiverId,
+			p_initiator_player: initiatorPlayer,
+			p_receiver_player: receiverPlayer,
+		});
 
-		if (!receiverData) {
-			throw new Error('Receiver not found.');
+		if (error) {
+			throw new Error(error.message);
 		}
-		if (receiverData.league_id !== initiatorLeague) {
-			throw new Error('You are not in the same league as the receiver!');
-		}
-
-		const initiatorTeam = await this.base.getMyTeam();
-		if (!initiatorTeam) {
-			throw new Error('You do not have a team!');
-		}
-
-		const initRoster = await this.base.verifyQuery(
-			this.supabase
-				.from('team_players')
-				.select('roster_id')
-				.eq('team_id', initiatorTeam)
-				.eq('player_name', initiatorPlayer)
-				.is('left_at', null),
-		);
-
-		if (!initRoster || initRoster.length === 0) {
-			throw new Error(`You do not own ${initiatorPlayer}!`);
-		}
-
-		/** @type {{ team_id: string } | null} */
-		const receiverTeam = await this.base.verifyQuery(
-			this.supabase
-				.from('teams')
-				.select('team_id')
-				.eq('league_id', initiatorLeague)
-				.eq('team_owner', receiverId)
-				.single(),
-		);
-
-		if (!receiverTeam) {
-			throw new Error('Receiver does not have a team!');
-		}
-
-		const recRoster = await this.base.verifyQuery(
-			this.supabase
-				.from('team_players')
-				.select('roster_id')
-				.eq('team_id', receiverTeam.team_id)
-				.eq('player_name', receiverPlayer)
-				.is('left_at', null),
-		);
-
-		if (!recRoster || recRoster.length === 0) {
-			throw new Error(`Receiver does not own ${receiverPlayer}!`);
-		}
-
-		for (const [uid, label] of [
-			[initiatorId, 'You have'],
-			[receiverId, 'Receiver has'],
-		]) {
-			const count = await this.base.verifyQuery(
-				this.supabase
-					.from('trades')
-					.select('trade_id')
-					.eq('league_id', initiatorLeague)
-					.eq('trade_window_id', windowId)
-					.or(`initiator_id.eq.${uid},receiver_id.eq.${uid}`),
-			);
-			if (count && count.length >= 2) {
-				throw new Error(`${label} reached the trade limit for this window.`);
-			}
-		}
-
-		await this.base.verifyQuery(
-			this.supabase.from('trade_requests').insert({
-				initiator_id: initiatorId,
-				receiver_id: receiverId,
-				league_id: initiatorLeague,
-				initiator_player: initiatorPlayer,
-				receiver_player: receiverPlayer,
-				trade_window_id: windowId,
-			}),
-		);
 
 		return true;
 	}

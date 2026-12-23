@@ -79,16 +79,12 @@ export class LeagueService {
 	}
 
 	/**
-	 * Creates a new league and assigns the creator as its owner and first member.
+	 * Creates a new league and assigns the creator as its owner and first member via atomic RPC.
 	 *
 	 * @param {string} leagueName
 	 * @returns {Promise<string | null>}
 	 */
 	async createThenJoinLeague(leagueName) {
-		if (await this.base.getMyLeague()) {
-			throw new Error('User is already in a league.');
-		}
-
 		if (!leagueName || leagueName.length < 4 || leagueName.length > 24) {
 			throw new Error('League name must be inbetween 4 and 24 characters.');
 		}
@@ -96,261 +92,103 @@ export class LeagueService {
 			throw new Error('League name must only include letters, numbers, and underscores.');
 		}
 
-		const inserted = await this.base.verifyQuery(
-			this.supabase
-				.from('leagues')
-				.insert({
-					league_name: leagueName,
-					league_owner: this.userId,
-					locked: false,
-				})
-				.select(),
-		);
+		const { data, error } = await this.supabase.rpc('create_league', {
+			p_league_name: leagueName,
+		});
 
-		await this.base.verifyQuery(
-			this.supabase
-				.from('managers')
-				.update({ league_id: inserted[0].league_id })
-				.eq('user_id', this.userId),
-		);
+		if (error) {
+			throw new Error(error.message);
+		}
 
 		// Reset request memo so getMyLeague() fetches the new league ID instead of returning null.
 		this.base.invalidateRequestCache();
-		return await this.base.getMyLeague();
+		return /** @type {string | null} */ (data ?? null);
 	}
 
 	/**
-	 * Joins an unlocked league that has fewer than 5 members.
+	 * Joins an unlocked league that has fewer than 5 members via atomic RPC.
 	 *
 	 * @param {string} leagueId
 	 * @returns {Promise<boolean>}
 	 */
 	async joinLeague(leagueId) {
-		if (await this.base.getMyLeague()) {
-			throw new Error('User is already in a league.');
-		}
-
-		/** @type {{ league_id: string, locked: boolean } | null} */
-		let check;
-		try {
-			check = await this.base.verifyQuery(
-				this.supabase
-					.from('leagues')
-					.select('league_id, locked')
-					.eq('league_id', leagueId)
-					.single(),
-			);
-		} catch {
+		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		if (!uuidRegex.test(String(leagueId || '').trim())) {
 			throw new Error('League not found.');
 		}
 
-		if (!check || check.locked) {
-			throw new Error('League is currently closed for joining.');
+		const { error } = await this.supabase.rpc('join_league', {
+			p_league_id: String(leagueId).trim(),
+		});
+
+		if (error) {
+			throw new Error(error.message);
 		}
-
-		const members = await this.base.verifyQuery(
-			this.supabase.from('managers').select('*').eq('league_id', leagueId),
-		);
-
-		if (members.length >= 5) {
-			throw new Error('League is full.');
-		}
-
-		await this.base.verifyQuery(
-			this.supabase.from('managers').update({ league_id: leagueId }).eq('user_id', this.userId),
-		);
 
 		this.base.invalidateRequestCache();
 		return true;
 	}
 
 	/**
-	 * Removes the user from their current unlocked league (and deletes empty owned leagues).
+	 * Removes the user from their current unlocked league (and deletes empty owned leagues) via atomic RPC.
 	 *
 	 * @returns {Promise<boolean>}
 	 */
 	async leaveLeague() {
-		const myLeague = await this.base.getMyLeague();
-		const myTeam = await this.base.getMyTeam();
+		const { error } = await this.supabase.rpc('leave_league');
 
-		if (!myLeague) {
-			throw new Error('User is not in a league.');
+		if (error) {
+			throw new Error(error.message);
 		}
 
-		/** @type {{ league_owner: string, locked: boolean } | null} */
-		const league = await this.base.verifyQuery(
-			this.supabase.from('leagues').select('*').eq('league_id', myLeague).single(),
-		);
-
-		if (!league || league.locked) {
-			throw new Error('You cannot leave a league once the draft has begun.');
-		}
-
-		const members = await this.base.verifyQuery(
-			this.supabase.from('managers').select('*').eq('league_id', myLeague),
-		);
-
-		if (league.league_owner === this.userId) {
-			if (members.length !== 1) {
-				throw new Error('You cannot leave a league you own that is not empty!');
-			}
-
-			if (myTeam) {
-				await this.base.verifyQuery(this.supabase.from('teams').delete().eq('team_id', myTeam));
-			}
-
-			await this.base.verifyQuery(this.supabase.from('leagues').delete().eq('league_id', myLeague));
-
-			this.base.invalidateRequestCache();
-			return true;
-		} else {
-			if (myTeam) {
-				await this.base.verifyQuery(this.supabase.from('teams').delete().eq('team_id', myTeam));
-			}
-
-			await this.base.verifyQuery(
-				this.supabase.from('managers').update({ league_id: null }).eq('user_id', this.userId),
-			);
-
-			this.base.invalidateRequestCache();
-			return true;
-		}
+		this.base.invalidateRequestCache();
+		return true;
 	}
 
 	/**
-	 * Sets the draft pick order using manager usernames (league owner only).
+	 * Sets the draft pick order using manager usernames (league owner only) via atomic RPC.
 	 *
 	 * @param {string[]} orderedUsernames
 	 * @returns {Promise<boolean>}
 	 */
 	async assignDraftOrder(orderedUsernames) {
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not currently in a league.');
-		}
-
-		/** @type {{ league_owner: string, locked: boolean } | null} */
-		const league = await this.base.verifyQuery(
-			this.supabase
-				.from('leagues')
-				.select('league_owner, locked')
-				.eq('league_id', leagueId)
-				.single(),
-		);
-
-		if (!league || league.league_owner !== this.userId) {
-			throw new Error('Only the league owner can set draft order.');
-		}
-		if (league.locked) {
-			throw new Error('Cannot modify draft order once the draft has begun.');
-		}
-
-		/** @type {import('../types.js').LeagueMember[]} */
-		const managers = await this.base.verifyQuery(
-			this.supabase.from('managers').select('user_id, manager_name').eq('league_id', leagueId),
-		);
-
-		/** @type {Record<string, string>} */
-		const managerMap = Object.fromEntries(managers.map((m) => [m.manager_name, m.user_id]));
-		/** @type {Record<string, string>} */
-		const managerMapLower = Object.fromEntries(
-			Object.keys(managerMap).map((name) => [name.toLowerCase(), name]),
-		);
-
-		if (!Array.isArray(orderedUsernames) || orderedUsernames.length !== managers.length) {
+		if (!Array.isArray(orderedUsernames) || orderedUsernames.length === 0) {
 			throw new Error('Draft order list must consist of all managers in the league.');
 		}
 
-		const seen = new Set();
-		for (const username of orderedUsernames) {
-			const key = String(username).toLowerCase();
-			if (!(key in managerMapLower) || seen.has(key)) {
-				throw new Error(`Invalid username in draft list: ${username}`);
-			}
-			seen.add(key);
+		const { error } = await this.supabase.rpc('assign_draft_order', {
+			p_ordered_usernames: orderedUsernames.map((name) => String(name)),
+		});
+
+		if (error) {
+			throw new Error(error.message);
 		}
-
-		const draftOrder = orderedUsernames.map(
-			(name) => managerMap[managerMapLower[String(name).toLowerCase()]],
-		);
-
-		await this.base.verifyQuery(
-			this.supabase
-				.from('leagues')
-				.update({
-					draft_order: draftOrder,
-					pick_turn: draftOrder[0],
-				})
-				.eq('league_owner', this.userId),
-		);
 
 		return true;
 	}
 
 	/**
-	 * Locks the league and begins the draft once draft order and >= 2 managers are ready.
+	 * Locks the league and begins the draft once draft order and >= 2 managers are ready via atomic RPC.
 	 *
 	 * @returns {Promise<boolean>}
 	 */
 	async beginDraft() {
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not currently in a league.');
-		}
+		const { error } = await this.supabase.rpc('begin_draft');
 
-		/** @type {{ league_owner: string, locked: boolean, draft_order: string[] | null } | null} */
-		const league = await this.base.verifyQuery(
-			this.supabase
-				.from('leagues')
-				.select('league_owner, locked, draft_order')
-				.eq('league_id', leagueId)
-				.single(),
-		);
-
-		if (!league || league.league_owner !== this.userId) {
-			throw new Error('Only the league owner can begin the draft.');
+		if (error) {
+			throw new Error(error.message);
 		}
-		if (league.locked) {
-			throw new Error('The draft has already begun!');
-		}
-		if (league.draft_order === null || league.draft_order === undefined) {
-			throw new Error('Draft order must be set before beginning the draft.');
-		}
-
-		const managers = await this.base.verifyQuery(
-			this.supabase.from('managers').select('user_id').eq('league_id', leagueId),
-		);
-
-		if (managers.length < 2) {
-			throw new Error('A league must have at least 2 managers to begin the draft.');
-		}
-		if (managers.length !== league.draft_order.length) {
-			throw new Error('The draft order must be updated before beginning the draft!');
-		}
-
-		await this.base.verifyQuery(
-			this.supabase
-				.from('leagues')
-				.update({ locked: true })
-				.eq('league_id', leagueId)
-				.eq('league_owner', this.userId),
-		);
 
 		return true;
 	}
 
 	/**
-	 * Updates the league forfeit description (league owner only).
+	 * Updates the league forfeit description (league owner only, unlocked league) via RPC.
 	 *
 	 * @param {string} forfeit
 	 * @returns {Promise<boolean>}
 	 */
 	async setForfeit(forfeit) {
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not currently in a league.');
-		}
-
 		if (!forfeit || forfeit.length < 4 || forfeit.length > 64) {
 			throw new Error('Forfeit must be inbetween 4 and 64 characters.');
 		}
@@ -358,22 +196,13 @@ export class LeagueService {
 			throw new Error('Forfeit must only include letters, numbers, spaces, and underscores.');
 		}
 
-		/** @type {{ league_owner: string, locked: boolean } | null} */
-		const league = await this.base.verifyQuery(
-			this.supabase
-				.from('leagues')
-				.select('league_owner, locked')
-				.eq('league_id', leagueId)
-				.single(),
-		);
+		const { error } = await this.supabase.rpc('set_forfeit', {
+			p_forfeit: forfeit,
+		});
 
-		if (!league || league.league_owner !== this.userId) {
-			throw new Error('Only the league owner can set the forfeit');
+		if (error) {
+			throw new Error(error.message);
 		}
-
-		await this.base.verifyQuery(
-			this.supabase.from('leagues').update({ forfeit }).eq('league_id', leagueId),
-		);
 
 		return true;
 	}

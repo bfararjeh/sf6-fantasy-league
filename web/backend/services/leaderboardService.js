@@ -67,28 +67,24 @@ export class LeaderboardService {
 			]),
 		);
 
-		const rosters = data.flatMap((t) => t.roster || []);
 		/** @type {Record<string, { team_name: string, owner_username: { username: string | null, user_id: string | null } | undefined, user_id: string | null | undefined, players: { player_name: string, points: number | null, active: boolean, joined_at: string, left_at: string | null }[] }>} */
 		const standings = {};
 
-		for (const row of rosters) {
-			const teamId = row.team_id;
-			if (!standings[teamId]) {
-				standings[teamId] = {
-					team_name: teamNameMap[teamId],
-					owner_username: ownerMap[teamId],
-					user_id: ownerMap[teamId]?.user_id,
-					players: [],
-				};
-			}
-
-			standings[teamId].players.push({
-				player_name: row.player_name,
-				points: row.points,
-				active: row.left_at === null,
-				joined_at: row.joined_at,
-				left_at: row.left_at,
-			});
+		// Initialize every team first so 0-pick teams still appear in standings and trade partner lists.
+		for (const team of data) {
+			const teamId = team.team_id;
+			standings[teamId] = {
+				team_name: teamNameMap[teamId],
+				owner_username: ownerMap[teamId],
+				user_id: ownerMap[teamId]?.user_id,
+				players: (team.roster || []).map((row) => ({
+					player_name: row.player_name,
+					points: row.points,
+					active: row.left_at === null,
+					joined_at: row.joined_at,
+					left_at: row.left_at,
+				})),
+			};
 		}
 
 		return Object.values(standings).map((entry) => ({

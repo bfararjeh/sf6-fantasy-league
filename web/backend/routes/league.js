@@ -31,6 +31,8 @@ router.get('/', async (req, res, next) => {
 		let history = [];
 		/** @type {Record<string, unknown>[]} */
 		let chat = [];
+		/** @type {string[]} */
+		let taken_players = [];
 
 		try {
 			league = await leagueService.getFullLeagueInfo();
@@ -45,17 +47,35 @@ router.get('/', async (req, res, next) => {
 				team = null;
 			}
 			try {
-				[history, chat] = await Promise.all([
+				/** @type {Promise<{ player_name: string }[]>} */
+				const takenPromise = league.draft_complete
+					? Promise.resolve([])
+					: base
+							.verifyQuery(
+								base.supabase
+									.from('team_players')
+									.select('player_name')
+									.eq('league_id', league.league_id)
+									.is('left_at', null),
+							)
+							.catch(() => /** @type {{ player_name: string }[]} */ ([]));
+
+				const [h, c, takenRows] = await Promise.all([
 					leagueService.getLeagueHistory(),
 					leagueService.getLeagueChat(),
+					takenPromise,
 				]);
+				history = h;
+				chat = c;
+				taken_players = [...new Set((takenRows || []).map((r) => r.player_name))];
 			} catch {
 				history = [];
 				chat = [];
+				taken_players = [];
 			}
 		}
 
-		res.json({ league, team, history, chat });
+		res.json({ league, team, history, chat, taken_players });
 	} catch (err) {
 		next(err);
 	}

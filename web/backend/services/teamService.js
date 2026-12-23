@@ -63,25 +63,17 @@ export class TeamService {
 			team_id: teamId,
 			players: active.map(formatPlayer),
 			inactive_players: inactive.map(formatPlayer),
-			total_points: active.reduce((sum, r) => sum + (r.points || 0), 0),
+			total_points: rows.reduce((sum, r) => sum + (r.points || 0), 0),
 		};
 	}
 
 	/**
-	 * Creates the user's team in their current league.
+	 * Creates the user's team in their current league via atomic RPC.
 	 *
 	 * @param {string} teamName
 	 * @returns {Promise<string | null>}
 	 */
 	async createTeam(teamName) {
-		const myLeague = await this.base.getMyLeague();
-		if (!myLeague) {
-			throw new Error('You are not in a league!');
-		}
-		if (await this.base.getMyTeam()) {
-			throw new Error('You already have a team!');
-		}
-
 		if (!teamName || teamName.length < 4 || teamName.length > 24) {
 			throw new Error('Team name must be inbetween 4 and 24 characters.');
 		}
@@ -89,121 +81,37 @@ export class TeamService {
 			throw new Error('Team name must only include letters, numbers, and underscores.');
 		}
 
-		await this.base.verifyQuery(
-			this.supabase.from('teams').insert({
-				league_id: myLeague,
-				team_owner: this.userId,
-				team_name: teamName,
-			}),
-		);
+		const { data, error } = await this.supabase.rpc('create_team', {
+			p_team_name: teamName,
+		});
+
+		if (error) {
+			throw new Error(error.message);
+		}
 
 		// Reset request memo so getMyTeam() fetches the newly inserted team ID.
 		this.base.invalidateRequestCache();
-		return await this.base.getMyTeam();
+		return /** @type {string | null} */ (data ?? null);
 	}
 
 	/**
-	 * Drafts a player onto the user's team and advances the snake draft turn.
+	 * Drafts a player onto the user's team and advances the snake draft turn via atomic RPC.
 	 *
 	 * @param {string} playerName
 	 * @returns {Promise<boolean>}
 	 */
 	async pickPlayer(playerName) {
-		const myLeague = await this.base.getMyLeague();
-		const myTeam = await this.base.getMyTeam();
-
-		if (!myLeague) {
-			throw new Error('You are not in a league!');
-		}
-		if (!myTeam) {
-			throw new Error('You do not have a team!');
+		if (!playerName || !String(playerName).trim()) {
+			throw new Error('Player name must be provided.');
 		}
 
-		const leagueRows = await this.base.verifyQuery(
-			this.supabase
-				.from('leagues')
-				.select('draft_order, pick_turn, pick_direction, locked, draft_complete')
-				.eq('league_id', myLeague),
-		);
+		const { error } = await this.supabase.rpc('pick_player', {
+			p_player_name: String(playerName).trim(),
+		});
 
-		const league = leagueRows[0];
-		if (!league.locked) {
-			throw new Error("The draft hasn't begun yet!");
+		if (error) {
+			throw new Error(error.message);
 		}
-		if (league.draft_complete) {
-			throw new Error('The draft is over!');
-		}
-		if (league.pick_turn !== this.userId) {
-			throw new Error("It's not your turn to pick a player!");
-		}
-
-		const playerCheck = await this.base.verifyQuery(
-			this.supabase.from('players').select('name').eq('name', playerName),
-		);
-
-		if (!playerCheck || playerCheck.length === 0) {
-			throw new Error('Entered player is not in the player pool!');
-		}
-
-		/** @type {{ player_name: string, team_id: string, left_at: string | null }[]} */
-		const takenPlayers = await this.base.verifyQuery(
-			this.supabase
-				.from('team_players')
-				.select('player_name, team_id, left_at')
-				.eq('league_id', myLeague),
-		);
-
-		const teamPlayerCount = takenPlayers.filter(
-			(row) => row.team_id === myTeam && row.left_at === null,
-		).length;
-
-		if (teamPlayerCount === 5) {
-			throw new Error('This team is full!');
-		}
-		if (takenPlayers.some((row) => row.player_name === playerName)) {
-			throw new Error('This player has already been picked!');
-		}
-
-		// snake draft logic
-		/** @type {string[]} */
-		const draftOrder = league.draft_order;
-		/** @type {number} */
-		let direction = league.pick_direction;
-		const current = league.pick_turn;
-
-		const idx = draftOrder.indexOf(current);
-		let nextIdx = idx + direction;
-
-		if (nextIdx >= draftOrder.length || nextIdx < 0) {
-			direction *= -1;
-			nextIdx = idx;
-
-			if (direction === -1 && teamPlayerCount === 4) {
-				await this.base.verifyQuery(
-					this.supabase.from('leagues').update({ draft_complete: true }).eq('league_id', myLeague),
-				);
-			}
-		}
-
-		const nextPick = draftOrder[nextIdx];
-
-		await this.base.verifyQuery(
-			this.supabase
-				.from('leagues')
-				.update({
-					pick_turn: nextPick,
-					pick_direction: direction,
-				})
-				.eq('league_id', myLeague),
-		);
-
-		await this.base.verifyQuery(
-			this.supabase.from('team_players').insert({
-				league_id: myLeague,
-				team_id: myTeam,
-				player_name: playerName,
-			}),
-		);
 
 		return true;
 	}

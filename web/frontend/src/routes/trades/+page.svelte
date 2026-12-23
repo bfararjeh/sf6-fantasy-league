@@ -17,6 +17,8 @@
 	let { data } = $props();
 
 	let standings = $derived(data.standings || []);
+	let inLeague = $derived(data.in_league ?? standings.length > 0);
+	let draftComplete = $derived(Boolean(data.draft_complete));
 	let windows = $derived(data.windows || []);
 	let tradeHistory = $derived(data.history || []);
 	let tradeRequests = $derived(data.requests || []);
@@ -66,13 +68,15 @@
 	});
 
 	async function refreshTrades() {
-		/** @type {{ standings?: import('$lib/types.js').StandingEntry[], windows?: import('$lib/types.js').TradeWindow[], history?: import('$lib/types.js').TradeRow[], requests?: import('$lib/types.js').TradeRequest[], pool_players?: import('$lib/types.js').PlayerRow[] }} */
+		/** @type {{ in_league?: boolean, draft_complete?: boolean, standings?: import('$lib/types.js').StandingEntry[], windows?: import('$lib/types.js').TradeWindow[], history?: import('$lib/types.js').TradeRow[], requests?: import('$lib/types.js').TradeRequest[], pool_players?: import('$lib/types.js').PlayerRow[] }} */
 		const res = await apiRequest('/api/trades');
 		standings = res.standings || [];
 		windows = res.windows || [];
 		tradeHistory = res.history || [];
 		tradeRequests = res.requests || [];
 		poolPlayers = res.pool_players || [];
+		inLeague = res.in_league ?? standings.length > 0;
+		draftComplete = Boolean(res.draft_complete);
 	}
 
 	$effect(() => {
@@ -387,10 +391,16 @@
 
 		<!-- main content stack -->
 		<div class="mx-auto flex min-h-0 w-full max-w-275 flex-1 flex-col">
-			{#if standings.length === 0}
+			{#if !inLeague}
 				<div class="flex flex-1 items-center justify-center pb-25">
 					<p class="text-center text-[16px] text-[#AAAAAA]">
 						You can't trade if you're not in a league!
+					</p>
+				</div>
+			{:else if !draftComplete}
+				<div class="flex flex-1 items-center justify-center pb-25">
+					<p class="text-center text-[16px] text-[#AAAAAA]">
+						Complete your league's draft before trading!
 					</p>
 				</div>
 			{:else if subView === 'history'}
@@ -482,7 +492,7 @@
 						{/each}
 					{/if}
 				</div>
-			{:else if !currentWindow || tradesRemaining === 0}
+			{:else if !currentWindow || (tradesRemaining === 0 && subView !== 'utu')}
 				<!-- COUNTDOWN PAGE -->
 				<div class="flex flex-1 flex-col items-center justify-between gap-8 py-4">
 					<div class="flex flex-col items-center gap-2">
@@ -495,15 +505,22 @@
 							{#if currentWindow}
 								You've used all your trades. Window closes {formatUtcTimestamp(
 									currentWindow.end_date,
-									'longMonthDay',
-								)}, 00:00 UTC.
+									'longMonthDayTime',
+								)}.
 							{:else if nextWindow}
-								Trade window opens at {formatUtcTimestamp(nextWindow.start_date, 'longMonthDay')} 00:00
-								UTC.
+								Trade window opens at {formatUtcTimestamp(
+									nextWindow.start_date,
+									'longMonthDayTime',
+								)}.
 							{:else}
 								No upcoming trade windows.
 							{/if}
 						</p>
+						{#if currentWindow && tradesRemaining === 0 && tradeRequests.length > 0}
+							<button type="button" class="btn-a px-4" onclick={goToUtu}>
+								Manage Pending Requests ({tradeRequests.length})
+							</button>
+						{/if}
 					</div>
 
 					<div class="flex w-full max-w-125 flex-col gap-2 pb-4">
@@ -740,6 +757,7 @@
 												<div class="flex flex-col gap-2.5">
 													<button
 														type="button"
+														disabled={busy || tradesRemaining === 0}
 														class="btn-f flex size-8.75 items-center justify-center p-0"
 														onclick={() => acceptRequest(r)}
 													>
@@ -832,7 +850,14 @@
 					</div>
 
 					<div class="flex shrink-0 items-center justify-center gap-5">
-						<button type="button" class="btn-f w-25" onclick={goToUtuCreate}> Request </button>
+						<button
+							type="button"
+							disabled={busy || tradesRemaining === 0}
+							class="btn-f w-25"
+							onclick={goToUtuCreate}
+						>
+							Request
+						</button>
 						<button
 							type="button"
 							class="btn-e w-25"

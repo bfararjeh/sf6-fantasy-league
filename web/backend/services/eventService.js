@@ -61,15 +61,11 @@ export class EventService {
 		}
 
 		/** @type {{ player: string, rank: number, points: number }[]} */
-		let scoreHistory = await this.base.verifyQuery(
+		const scoreHistory = await this.base.verifyQuery(
 			this.supabase.from('score_history').select('player, rank, points').eq('event', eventId),
 		);
 
-		if (scoreHistory.length < 64) {
-			scoreHistory = scoreHistory.filter((e) => e.rank <= 32);
-		}
-
-		return scoreHistory;
+		return scoreHistory || [];
 	}
 
 	/**
@@ -116,7 +112,7 @@ export class EventService {
 		const filteredPlayers = players.filter((p) => {
 			const joinedAt = new Date(p.joined_at).getTime();
 			const leftAt = p.left_at ? new Date(p.left_at).getTime() : null;
-			return joinedAt <= startWeekend && (leftAt === null || leftAt > startWeekend);
+			return joinedAt < startWeekend && (leftAt === null || leftAt >= startWeekend);
 		});
 
 		const playerNames = filteredPlayers.map((p) => p.player_name);
@@ -215,7 +211,7 @@ export class EventService {
 		const activePlayers = allPlayers.filter((p) => {
 			const joinedAt = new Date(p.joined_at).getTime();
 			const leftAt = p.left_at ? new Date(p.left_at).getTime() : null;
-			return joinedAt <= startWeekend && (leftAt === null || leftAt > startWeekend);
+			return joinedAt < startWeekend && (leftAt === null || leftAt >= startWeekend);
 		});
 
 		if (activePlayers.length === 0) {
@@ -290,7 +286,7 @@ export class EventService {
 			.filter((sh) => {
 				if (!sh.events?.start_weekend) return false;
 				const eventMs = new Date(sh.events.start_weekend).getTime();
-				return joinedMs <= eventMs && eventMs <= leftMs;
+				return joinedMs < eventMs && eventMs <= leftMs;
 			})
 			.sort(
 				(a, b) =>

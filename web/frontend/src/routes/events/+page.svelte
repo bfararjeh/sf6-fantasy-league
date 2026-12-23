@@ -7,6 +7,7 @@
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 	import {
+		applyRanks,
 		fallbackImg,
 		formatRankText,
 		formatUtcTimestamp,
@@ -93,7 +94,8 @@
 		const start = new Date(currentEvent.start_weekend).getTime();
 		const end = new Date(currentEvent.end_date).getTime();
 		if (start <= now && now <= end) return { text: 'Live!', color: '#B0131E' };
-		if (currentEventIdx < nextUpIndex) return { text: 'Past Event', color: '#DB5A0F' };
+		if (end < now && !currentEvent.complete) return { text: 'Awaiting Scores', color: '#E87700' };
+		if (currentEventIdx < nextUpIndex || end < now) return { text: 'Past Event', color: '#DB5A0F' };
 		if (currentEventIdx === nextUpIndex) return { text: 'Next Up', color: '#3EA702' };
 		return { text: 'Future Event', color: '#339FF8' };
 	});
@@ -643,29 +645,30 @@
 							No active teams found for this event.
 						</div>
 					{:else}
-						{const sortedMembers = $derived(
-							Object.entries(leagueScoresData).sort(
-								(a, b) =>
-									Object.values(b[1]).reduce((s, x) => s + x.points, 0) -
-									Object.values(a[1]).reduce((s, x) => s + x.points, 0),
+						{const rankedMembers = $derived(
+							applyRanks(
+								Object.entries(leagueScoresData)
+									.map(([memberName, players]) => ({
+										memberName,
+										players,
+										total_points: Object.values(players).reduce((s, x) => s + x.points, 0),
+									}))
+									.sort((a, b) => b.total_points - a.total_points),
 							),
 						)}
 						<div class="flex flex-col gap-5">
-							{#each sortedMembers as [memberName, players], idx (memberName)}
-								{const totalPts = $derived(
-									Object.values(players).reduce((s, x) => s + x.points, 0),
-								)}
+							{#each rankedMembers as entry (entry.memberName)}
 								<div
 									class="flex flex-col gap-2.5 rounded-lg border-2 border-[#444444] bg-card-bg p-3.75"
 								>
 									<div class="flex items-center gap-3">
-										<span class="w-10 text-[20px] font-bold text-[#AAAAAA]">#{idx + 1}</span>
-										<span class="flex-1 text-[20px] font-bold">{memberName}</span>
-										<span class="text-[18px] font-bold text-gain">+{totalPts} pts</span>
+										<span class="w-10 text-[20px] font-bold text-[#AAAAAA]">#{entry.rank}</span>
+										<span class="flex-1 text-[20px] font-bold">{entry.memberName}</span>
+										<span class="text-[18px] font-bold text-gain">+{entry.total_points} pts</span>
 									</div>
 									<div class="h-px bg-[#333333]"></div>
 									<div class="flex flex-wrap items-center justify-around gap-3.75">
-										{#each Object.entries(players) as [playerName, info] (playerName)}
+										{#each Object.entries(entry.players) as [playerName, info] (playerName)}
 											{const inactive = $derived(info.rank === null || info.points === 0)}
 											<div class="flex flex-col items-center gap-1">
 												<HoverImage

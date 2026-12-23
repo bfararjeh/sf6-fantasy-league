@@ -33,7 +33,11 @@
 	let worstGained = $derived(
 		timeline.length ? Math.min(...timeline.map((e) => e.points_gained)) : 0,
 	);
-	let avgGained = $derived(timeline.length ? Math.round((points / timeline.length) * 10) / 10 : 0);
+	let avgGained = $derived.by(() => {
+		if (!timeline.length) return 0;
+		const total = timeline.reduce((s, e) => s + (e.points_gained || 0), 0);
+		return Math.round((total / timeline.length) * 10) / 10;
+	});
 
 	let joinedStr = $derived(joinedAt ? formatUtcTimestamp(joinedAt, 'date') : 'N/A');
 	let leftStr = $derived(leftAt ? formatUtcTimestamp(leftAt, 'date') : 'Present');

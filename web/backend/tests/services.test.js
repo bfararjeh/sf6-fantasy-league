@@ -7,6 +7,9 @@ import { BaseService } from '../services/baseService.js';
 import { TtlCache } from '../services/ttlCache.js';
 import { LeagueService } from '../services/leagueService.js';
 import { TeamService } from '../services/teamService.js';
+import { TradeService } from '../services/tradeService.js';
+import { LeaderboardService } from '../services/leaderboardService.js';
+import { EventService } from '../services/eventService.js';
 import { getSupabaseClient } from '../db/supabaseClient.js';
 import { createApp } from '../server.js';
 
@@ -18,13 +21,15 @@ import { createApp } from '../server.js';
  * @param {string | null} [opts.leagueId]
  * @param {string | null} [opts.teamId]
  * @param {Record<string, Record<string, unknown>[]>} [opts.tables]
- * @returns {BaseService & { _updates: { table: string, payload: unknown }[], _inserts: { table: string, payload: unknown }[], _getUploadedAvatar: () => { fileName: string, buf: Buffer, opts: unknown } | null }}
+ * @returns {BaseService & { _updates: { table: string, payload: unknown }[], _inserts: { table: string, payload: unknown }[], _rpcs: { name: string, params: unknown }[], _getUploadedAvatar: () => { fileName: string, buf: Buffer, opts: unknown } | null }}
  */
 function makeMockBase({ userId = 'u1', leagueId = 'l1', teamId = 't1', tables = {} } = {}) {
 	/** @type {{ table: string, payload: unknown }[]} */
 	const updates = [];
 	/** @type {{ table: string, payload: unknown }[]} */
 	const inserts = [];
+	/** @type {{ name: string, params: unknown }[]} */
+	const rpcs = [];
 
 	/**
 	 * @param {string} tableName
@@ -53,6 +58,14 @@ function makeMockBase({ userId = 'u1', leagueId = 'l1', teamId = 't1', tables = 
 			/** @param {string} col @param {unknown[]} vals */
 			in: (col, vals) => {
 				filters.push((row) => vals.includes(row[col]));
+				return api;
+			},
+			/** @param {string} expr */
+			or: (expr) => {
+				const clauses = expr.split(',').map((c) => c.trim().split('.'));
+				filters.push((row) =>
+					clauses.some(([col, op, val]) => (op === 'eq' ? String(row[col]) === val : false)),
+				);
 				return api;
 			},
 			order: () => api,
@@ -104,6 +117,11 @@ function makeMockBase({ userId = 'u1', leagueId = 'l1', teamId = 't1', tables = 
 	const supabase = {
 		/** @param {string} name */
 		from: (name) => makeBuilder(name),
+		/** @param {string} name @param {unknown} [params] */
+		rpc: async (name, params) => {
+			rpcs.push({ name, params });
+			return { data: null, error: null };
+		},
 		storage: {
 			from: () => ({
 				/** @param {string} fileName @param {Buffer} buf @param {unknown} opts */
@@ -116,7 +134,7 @@ function makeMockBase({ userId = 'u1', leagueId = 'l1', teamId = 't1', tables = 
 	};
 
 	const base =
-		/** @type {BaseService & { _updates: { table: string, payload: unknown }[], _inserts: { table: string, payload: unknown }[], _getUploadedAvatar: () => { fileName: string, buf: Buffer, opts: unknown } | null }} */ (
+		/** @type {BaseService & { _updates: { table: string, payload: unknown }[], _inserts: { table: string, payload: unknown }[], _rpcs: { name: string, params: unknown }[], _getUploadedAvatar: () => { fileName: string, buf: Buffer, opts: unknown } | null }} */ (
 			new BaseService(
 				/** @type {import('../types.js').SupabaseClient} */ (/** @type {unknown} */ (supabase)),
 				userId,
@@ -128,6 +146,7 @@ function makeMockBase({ userId = 'u1', leagueId = 'l1', teamId = 't1', tables = 
 	base.getMyTeam = async () => teamId;
 	base._updates = updates;
 	base._inserts = inserts;
+	base._rpcs = rpcs;
 	base._getUploadedAvatar = () => uploadedAvatar;
 	return base;
 }
@@ -160,73 +179,151 @@ test('LeagueService validation enforces league name, forfeit, and chat rules', a
 	await assert.rejects(() => lsIn.setForfeit('abc'), /between 4 and 64/);
 	await assert.rejects(() => lsIn.setForfeit('bad@forfeit'), /only include/);
 	assert.equal(await lsIn.setForfeit('Buy everyone lunch'), true);
+	assert.deepEqual(baseInLeague._rpcs[0], {
+		name: 'set_forfeit',
+		params: { p_forfeit: 'Buy everyone lunch' },
+	});
 
 	await assert.rejects(() => lsIn.sendChatMessage('hello <script>', 'u1'), /illegal characters/);
 	assert.equal(await lsIn.sendChatMessage('Good luck everyone!', 'Alice'), true);
 	await assert.rejects(() => lsIn.sendChatMessage('Second fast msg', 'Alice'), /Please wait/);
 });
 
-test('TeamService snake draft logic advances turns, bounces, and completes draft', async () => {
-	// 3 managers: u1 -> u2 -> u3 -> u3 -> ...
-	const baseBounce = makeMockBase({
-		userId: 'u3',
-		leagueId: 'l1',
-		teamId: 't3',
-		tables: {
-			leagues: [
-				{
-					league_id: 'l1',
-					draft_order: ['u1', 'u2', 'u3'],
-					pick_turn: 'u3',
-					pick_direction: 1,
-					locked: true,
-					draft_complete: false,
-				},
-			],
-			players: [{ name: 'MenaRD' }],
-			team_players: [],
+test('TeamService delegates draft picks to pick_player RPC and validates empty names', async () => {
+	const base = makeMockBase({ userId: 'u3', leagueId: 'l1', teamId: 't3' });
+	const ts = new TeamService(base);
+
+	await assert.rejects(() => ts.pickPlayer(''), /must be provided/);
+	assert.equal(await ts.pickPlayer('MenaRD'), true);
+	assert.deepEqual(base._rpcs[0], {
+		name: 'pick_player',
+		params: { p_player_name: 'MenaRD' },
+	});
+});
+
+test('TradeService.createPlayerRequest rejects self-trades and delegates to create_player_request RPC', async () => {
+	const uidA = '11111111-1111-1111-1111-111111111111';
+	const uidB = '22222222-2222-2222-2222-222222222222';
+	const base = makeMockBase({ userId: uidA, leagueId: 'l1', teamId: 't1' });
+	const trades = new TradeService(base);
+
+	await assert.rejects(
+		() => trades.createPlayerRequest(uidA, uidA, 'Tokido', 'Punk'),
+		/trade with yourself/,
+	);
+	assert.equal(await trades.createPlayerRequest(uidA, uidB, 'Tokido', 'Punk'), true);
+	assert.deepEqual(base._rpcs[0], {
+		name: 'create_player_request',
+		params: {
+			p_receiver_id: uidB,
+			p_initiator_player: 'Tokido',
+			p_receiver_player: 'Punk',
 		},
 	});
-	const tsBounce = new TeamService(baseBounce);
-	await tsBounce.pickPlayer('MenaRD');
-	assert.deepEqual(baseBounce._updates[0].payload, {
-		pick_turn: 'u3',
-		pick_direction: -1,
+});
+
+test('LeaderboardService.getLeaguemateStandings includes 0-pick teams and sums active + former points', async () => {
+	const base = makeMockBase({
+		leagueId: 'l1',
+		tables: {
+			teams: [
+				{
+					league_id: 'l1',
+					team_id: 't1',
+					team_name: 'Alpha',
+					league: { league_name: 'FGC' },
+					owner: { manager_name: 'Alice', user_id: 'u1' },
+					roster: [
+						{
+							team_id: 't1',
+							player_name: 'Tokido',
+							points: 50,
+							joined_at: '2026-03-01',
+							left_at: null,
+						},
+						{
+							team_id: 't1',
+							player_name: 'Punk',
+							points: 30,
+							joined_at: '2026-03-01',
+							left_at: '2026-04-01',
+						},
+					],
+				},
+				{
+					league_id: 'l1',
+					team_id: 't2',
+					team_name: 'EmptySquad',
+					league: { league_name: 'FGC' },
+					owner: { manager_name: 'Bob', user_id: 'u2' },
+					roster: [],
+				},
+			],
+		},
 	});
 
-	// Final pick of round 5 (teamPlayerCount === 4, direction bounces to -1) marks draft_complete
-	const baseComplete = makeMockBase({
-		userId: 'u3',
+	const lb = new LeaderboardService(base);
+	const standings = await lb.getLeaguemateStandings();
+	assert.equal(standings.length, 2);
+	assert.equal(standings[0].total_points, 80);
+	assert.equal(standings[1].team_name, 'EmptySquad');
+	assert.equal(standings[1].total_points, 0);
+	assert.deepEqual(standings[1].players, []);
+});
+
+test('TeamService.getFullTeamInfo sums both active and former player points', async () => {
+	const base = makeMockBase({
 		leagueId: 'l1',
-		teamId: 't3',
+		teamId: 't1',
 		tables: {
-			leagues: [
+			teams: [
 				{
-					league_id: 'l1',
-					draft_order: ['u1', 'u2', 'u3'],
-					pick_turn: 'u3',
-					pick_direction: 1,
-					locked: true,
-					draft_complete: false,
+					team_id: 't1',
+					team_name: 'Alpha',
+					team_players: [
+						{
+							player_name: 'Tokido',
+							points: 45,
+							players: { region: 'Japan' },
+							joined_at: '2026-03-01',
+							left_at: null,
+						},
+						{
+							player_name: 'Punk',
+							points: 25,
+							players: { region: 'United States' },
+							joined_at: '2026-03-01',
+							left_at: '2026-04-01',
+						},
+					],
 				},
-			],
-			players: [{ name: 'Punk' }],
-			team_players: [
-				{ league_id: 'l1', team_id: 't3', player_name: 'P1', left_at: null },
-				{ league_id: 'l1', team_id: 't3', player_name: 'P2', left_at: null },
-				{ league_id: 'l1', team_id: 't3', player_name: 'P3', left_at: null },
-				{ league_id: 'l1', team_id: 't3', player_name: 'P4', left_at: null },
 			],
 		},
 	});
-	const tsComplete = new TeamService(baseComplete);
-	await tsComplete.pickPlayer('Punk');
-	assert.equal(
-		baseComplete._updates.some(
-			(u) => /** @type {{ draft_complete?: boolean }} */ (u.payload).draft_complete === true,
-		),
-		true,
-	);
+
+	const ts = new TeamService(base);
+	const info = await ts.getFullTeamInfo();
+	assert.equal(info.players.length, 1);
+	assert.equal(info.inactive_players.length, 1);
+	assert.equal(info.total_points, 70);
+});
+
+test('TradeService.getOpenRequests returns empty when no window is active and scopes to activeWindowId', async () => {
+	const base = makeMockBase({
+		tables: {
+			trade_requests: [
+				{ request_id: 'r1', trade_window_id: 1, initiator_id: 'u1', receiver_id: 'u2' },
+				{ request_id: 'r2', trade_window_id: 2, initiator_id: 'u1', receiver_id: 'u2' },
+			],
+		},
+	});
+
+	const trades = new TradeService(base);
+	assert.deepEqual(await trades.getOpenRequests('u1', null), []);
+
+	const scoped = await trades.getOpenRequests('u1', 2);
+	assert.equal(scoped.length, 1);
+	assert.equal(scoped[0].request_id, 'r2');
 });
 
 test('BaseService.assignAvatar rejects non-square images and compresses square images to WebP <= 200KB', async () => {
@@ -334,4 +431,78 @@ test('BaseService.getMyLeague memoizes duplicate lookups per request until inval
 	base.invalidateRequestCache();
 	assert.equal(await base.getMyLeague(), 'league-2');
 	assert.equal(queryCount, 2);
+});
+
+test('EventService.getEventStandings preserves ranks beyond 32 when fewer than 64 rows exist', async () => {
+	const scoreHistory = Array.from({ length: 48 }, (_, i) => ({
+		event: 10,
+		player: `Player${i + 1}`,
+		rank: i + 1,
+		points: Math.max(1, 50 - i),
+	}));
+	const base = makeMockBase({
+		tables: {
+			events: [{ id: 10, complete: true }],
+			score_history: scoreHistory,
+		},
+	});
+
+	const es = new EventService(base);
+	const standings = await es.getEventStandings(10);
+	assert.equal(standings.length, 48);
+	assert.equal(standings[47].rank, 48);
+});
+
+test('EventService.getUserEventScores matches Postgres update_team_points tenure bounds', async () => {
+	const startWeekend = '2026-05-01T12:00:00Z';
+	const base = makeMockBase({
+		leagueId: 'l1',
+		teamId: 't1',
+		tables: {
+			leagues: [{ league_id: 'l1', draft_complete: true }],
+			events: [{ id: 10, complete: true, start_weekend: startWeekend }],
+			team_players: [
+				{
+					team_id: 't1',
+					player_name: 'JoinedBefore',
+					joined_at: '2026-04-01T00:00:00Z',
+					left_at: null,
+				},
+				{
+					team_id: 't1',
+					player_name: 'JoinedExact',
+					joined_at: startWeekend,
+					left_at: null,
+				},
+				{
+					team_id: 't1',
+					player_name: 'LeftExact',
+					joined_at: '2026-04-01T00:00:00Z',
+					left_at: startWeekend,
+				},
+				{
+					team_id: 't1',
+					player_name: 'LeftBefore',
+					joined_at: '2026-04-01T00:00:00Z',
+					left_at: '2026-04-15T00:00:00Z',
+				},
+			],
+			score_history: [
+				{ event: 10, player: 'JoinedBefore', rank: 1, points: 100 },
+				{ event: 10, player: 'JoinedExact', rank: 2, points: 80 },
+				{ event: 10, player: 'LeftExact', rank: 3, points: 60 },
+				{ event: 10, player: 'LeftBefore', rank: 4, points: 40 },
+			],
+		},
+	});
+
+	const es = new EventService(base);
+	const scores = await es.getUserEventScores('t1', 10);
+	assert.ok(scores);
+	assert.deepEqual(
+		scores.map((s) => s.player),
+		['JoinedBefore', 'LeftExact'],
+	);
+	assert.equal(scores[0].points, 100);
+	assert.equal(scores[1].points, 60);
 });

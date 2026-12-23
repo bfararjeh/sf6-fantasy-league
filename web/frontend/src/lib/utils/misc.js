@@ -273,7 +273,7 @@ const MONTHS_LONG = [
  * Formats an ISO timestamp string in UTC according to the view display mode.
  *
  * @param {string | null | undefined} isoStr
- * @param {'feed' | 'date' | 'monthDay' | 'monthDayYear' | 'longMonthDay' | 'trade'} [mode]
+ * @param {'feed' | 'date' | 'monthDay' | 'monthDayYear' | 'longMonthDay' | 'longMonthDayTime' | 'trade'} [mode]
  * @returns {string}
  */
 export function formatUtcTimestamp(isoStr, mode = 'feed') {
@@ -299,6 +299,9 @@ export function formatUtcTimestamp(isoStr, mode = 'feed') {
 	}
 	if (mode === 'longMonthDay') {
 		return `${monLong} ${day}`;
+	}
+	if (mode === 'longMonthDayTime') {
+		return `${monLong} ${day}, ${hr}:${min} UTC`;
 	}
 	if (mode === 'trade') {
 		return `${day} ${mon}, ${hr}:${min}`;

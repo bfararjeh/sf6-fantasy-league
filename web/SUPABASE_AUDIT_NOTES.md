@@ -1,6 +1,19 @@
 # Supabase, Schema & Remaining Production Audit Notes
 
-Use this checklist when auditing your Supabase project (`idnmrntzyljrppeocbpa.supabase.co`), Postgres schema, RLS policies, RPCs, and storage buckets.
+> [!NOTE]
+> **Live Audit Applied (Phase 1 & Phase 2 Complete):** Migrations `phase1a_private_helpers_and_functions`, `phase1b_public_rls_and_indexes`, `phase1c_realtime_and_storage_rls`, and `phase2_atomic_game_rpcs_and_write_lockdown` have been applied to `idnmrntzyljrppeocbpa.supabase.co`.
+>
+> **What was fixed in Postgres + Backend:**
+> - Fixed the `completed_at IS NULL` bug in `accept_trade_request` and `execute_pool_trade` (the 2-trade-per-window limit and pending-request cleanup were previously always counting `0`), added `auth.uid()` verification, active trade-window validation, `draft_complete` enforcement, and deadlock-safe advisory lock ordering.
+> - Created atomic `SECURITY DEFINER` RPCs (`create_league`, `join_league`, `leave_league`, `assign_draft_order`, `begin_draft`, `set_forfeit`, `create_team`, `pick_player`, `create_player_request`) and updated `leagueService.js`, `teamService.js`, and `tradeService.js` to call them.
+> - Locked `EXECUTE` permissions off `PUBLIC`/`anon` (and off `authenticated` for internal/admin functions), pinned `search_path` on all public functions, locked `realtime.messages` and `storage.objects` (`avatars`) to the owning user/league, locked down direct table writes, and added `UNIQUE (league_id, team_owner)` + covering FK indexes.
+>
+> **Remaining 2 Manual Follow-Ups:**
+> 1. **Enable Leaked Password Protection** in **Supabase Dashboard → Authentication → Settings** (cannot be toggled via SQL).
+> 2. **After next season's reset** (once the duplicate `"Suleymon"` row in `public.managers` is cleared), run:
+>    `CREATE UNIQUE INDEX managers_manager_name_lower_uidx ON public.managers (LOWER(manager_name));`
+
+Use this checklist as reference for the project's Supabase schema, RLS policies, RPCs, and storage buckets.
 
 ---
 

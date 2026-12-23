@@ -22,17 +22,38 @@ router.get('/', async (req, res, next) => {
 		const base = getBaseService(req);
 		const tradeService = new TradeService(base);
 		const leaderboardService = new LeaderboardService(base);
+		const myLeagueId = await base.getMyLeague();
 
 		// Run independent reads in parallel instead of waiting one-by-one.
 		// BaseService memoizes getMyLeague() so league-dependent calls share one DB lookup,
 		// and leaderboardService.getPlayers() + tradeService.getTradeWindows() hit globalCache!
-		const [standings, windows, history, requests, allPlayers] = await Promise.all([
+		const [standings, windows, history, allPlayers, leagueRow] = await Promise.all([
 			leaderboardService.getLeaguemateStandings().catch(() => []),
 			tradeService.getTradeWindows().catch(() => []),
 			tradeService.getTradeHistory().catch(() => []),
-			tradeService.getOpenRequests(base.userId).catch(() => []),
 			leaderboardService.getPlayers().catch(() => []),
+			myLeagueId
+				? /** @type {Promise<{ draft_complete?: boolean } | null>} */ (
+						base
+							.verifyQuery(
+								base.supabase
+									.from('leagues')
+									.select('draft_complete')
+									.eq('league_id', myLeagueId)
+									.single(),
+							)
+							.catch(() => null)
+					)
+				: Promise.resolve(null),
 		]);
+
+		const nowMs = Date.now();
+		const activeWindow = windows.find(
+			(w) => new Date(w.start_date).getTime() <= nowMs && nowMs <= new Date(w.end_date).getTime(),
+		);
+		const requests = await tradeService
+			.getOpenRequests(base.userId, activeWindow ? activeWindow.id : null)
+			.catch(() => []);
 
 		// Compute free-agent pool directly in JS using active rosters already inside `standings`
 		// so we don't make two extra Supabase round-trips for team_players + players.
@@ -43,6 +64,8 @@ router.get('/', async (req, res, next) => {
 			claimedNames.size === 0 ? [] : allPlayers.filter((p) => !claimedNames.has(p.name));
 
 		res.json({
+			in_league: Boolean(myLeagueId),
+			draft_complete: Boolean(leagueRow?.draft_complete),
 			standings,
 			windows,
 			history,

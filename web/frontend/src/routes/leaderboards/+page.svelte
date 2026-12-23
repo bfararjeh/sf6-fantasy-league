@@ -39,12 +39,12 @@
 	});
 
 	/**
-	 * @param {string} teamName
+	 * @param {string} teamKey
 	 */
-	function toggleFormer(teamName) {
+	function toggleFormer(teamKey) {
 		expandedFormer = {
 			...expandedFormer,
-			[teamName]: !expandedFormer[teamName],
+			[teamKey]: !expandedFormer[teamKey],
 		};
 		SoundManager.play('button');
 	}
@@ -194,16 +194,13 @@
 
 							<!-- former players collapsible -->
 							{#if former.length > 0}
+								{const formerKey = $derived(team.user_id || team.team_name)}
 								<div class="flex flex-col items-center gap-3">
-									<button
-										type="button"
-										class="btn-a px-4"
-										onclick={() => toggleFormer(team.team_name)}
-									>
+									<button type="button" class="btn-a px-4" onclick={() => toggleFormer(formerKey)}>
 										Former Players ({former.length})
 									</button>
 
-									{#if expandedFormer[team.team_name]}
+									{#if expandedFormer[formerKey]}
 										<div
 											class="grid w-full grid-cols-4 gap-x-2 gap-y-2.5 px-2 py-2.5 text-center sm:gap-x-6 sm:px-20"
 										>

@@ -2,7 +2,7 @@
 
 This document separates all **new / non-1:1 code**, **bug fixes**, and **mobile responsive additions** created for the SvelteKit + Node.js + Tailwind CSS rewrite so you can review them independently from the direct Python-to-JS ports.
 
-For your upcoming database, RLS, and RPC audit, see **[SUPABASE_AUDIT_NOTES.md](./SUPABASE_AUDIT_NOTES.md)**. For system design, draft/trade edge cases, and user-workflow improvements, see **[SYSTEM_DESIGN_NOTES.md](./SYSTEM_DESIGN_NOTES.md)**. For local Windows/macOS setup and Railway + Namecheap hosting, see **[HOSTING_NOTES.md](./HOSTING_NOTES.md)**.
+For your upcoming database, RLS, and RPC audit, see **[SUPABASE_AUDIT_NOTES.md](./SUPABASE_AUDIT_NOTES.md)**. For system design, draft/trade edge cases, and user-workflow improvements, see **[SYSTEM_DESIGN_NOTES.md](./SYSTEM_DESIGN_NOTES.md)**. For local Windows/macOS setup and Railway + Namecheap hosting, see **[HOSTING_NOTES.md](./HOSTING_NOTES.md)**. For the 7-part full-repo walkthrough checklist, see **[REPO_REVIEW_ORDER.md](./REPO_REVIEW_ORDER.md)**.
 
 ---
 

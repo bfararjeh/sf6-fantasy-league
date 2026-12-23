@@ -114,6 +114,13 @@
 				ctx.font = 'bold 16px "Century Gothic", sans-serif';
 				ctx.fillText(`${team.total_points} pts`, 168, y + 114);
 
+				const formerPts = (team.former_players || []).reduce((s, p) => s + (p.points || 0), 0);
+				if (formerPts > 0) {
+					ctx.fillStyle = '#AAAAAA';
+					ctx.font = '13px "Century Gothic", sans-serif';
+					ctx.fillText(`(+${formerPts} former pts)`, 168, y + 134);
+				}
+
 				// 5 players
 				const players = team.players || [];
 				let px = W - 20 - 12 - 5 * (PLAYER_SIZE + 12) + 12;
@@ -200,6 +207,9 @@
 				<div class="flex min-w-205 flex-col gap-3.5">
 					{#each rankedTeams as team (team.user_id || team.team_name)}
 						{const rankColor = $derived(RANK_STYLES[team.rank] || '#FFFFFF')}
+						{const formerPts = $derived(
+							(team.former_players || []).reduce((s, p) => s + (p.points || 0), 0),
+						)}
 						<div
 							class="flex h-40 items-center gap-3 rounded-lg border border-[#2A2F5A] bg-card-bg px-3 py-2"
 						>
@@ -216,6 +226,9 @@
 								</span>
 								<span class="truncate text-[16px] text-[#AAAAAA]">{team.team_name}</span>
 								<span class="text-[16px] font-bold text-gain">{team.total_points} pts</span>
+								{#if formerPts > 0}
+									<span class="text-[13px] text-[#AAAAAA]">(+{formerPts} former pts)</span>
+								{/if}
 							</div>
 
 							<div class="flex shrink-0 items-center gap-3">

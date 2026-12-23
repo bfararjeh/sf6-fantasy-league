@@ -25,6 +25,7 @@
 	let history = $derived(data.history || []);
 	let chat = $derived(data.chat || []);
 	let playersPool = $derived(data.players || []);
+	let takenPlayers = $derived(data.taken_players || []);
 
 	// inputs & UI state
 	let joinLeagueId = $state('');
@@ -73,12 +74,16 @@
 	let lastPickNotified = null;
 
 	async function refreshLeague() {
-		/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history?: import('$lib/types.js').FeedEntry[], chat?: import('$lib/types.js').FeedEntry[] }} */
+		/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history?: import('$lib/types.js').FeedEntry[], chat?: import('$lib/types.js').FeedEntry[], taken_players?: string[] }} */
 		const res = await apiRequest('/api/league');
 		league = res.league;
 		team = res.team;
 		history = res.history || [];
 		chat = res.chat || [];
+		takenPlayers = res.taken_players || [];
+		if (selectedPickName && takenPlayers.includes(selectedPickName)) {
+			selectedPickName = '';
+		}
 	}
 
 	$effect(() => {
@@ -166,8 +171,10 @@
 	});
 
 	let sortedPickNames = $derived.by(() => {
+		const takenSet = new Set(takenPlayers);
 		const names = (playersPool || [])
 			.map((p) => p.name)
+			.filter((n) => !takenSet.has(n))
 			.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
 		const q = pickSearch.trim().toLowerCase();
 		if (!q) return names;
@@ -394,12 +401,21 @@
 
 	/**
 	 * @param {import('$lib/types.js').TeamPlayerSummary} player
+	 * @returns {string}
+	 */
+	function getStatCacheKey(player) {
+		return `${player.id}|${player.joined_at}|${player.left_at || ''}`;
+	}
+
+	/**
+	 * @param {import('$lib/types.js').TeamPlayerSummary} player
 	 */
 	async function openPostDraftStat(player) {
 		postDraftShowFeed = false;
 		selectedStatPlayer = player;
 		const id = player.id;
-		if (id in statTimelineCache) {
+		const cacheKey = getStatCacheKey(player);
+		if (cacheKey in statTimelineCache) {
 			SoundManager.play('button');
 			return;
 		}
@@ -414,7 +430,7 @@
 			const res = await apiRequest(`/api/events/player-timeline/${encodeURIComponent(id)}${qs}`);
 			statTimelineCache = {
 				...statTimelineCache,
-				[id]: res.timeline || [],
+				[cacheKey]: res.timeline || [],
 			};
 			SoundManager.play('button');
 		} catch (err) {
@@ -944,7 +960,7 @@
 									joinedAt={selectedStatPlayer.joined_at}
 									leftAt={selectedStatPlayer.left_at}
 									showTenure={true}
-									timeline={statTimelineCache[selectedStatPlayer.id] || []}
+									timeline={statTimelineCache[getStatCacheKey(selectedStatPlayer)] || []}
 									showEventList={false}
 								/>
 							{/if}

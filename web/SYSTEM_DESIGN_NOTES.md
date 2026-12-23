@@ -213,22 +213,24 @@ File: `web/admin/services/scoreHandler.js`
 
 ## 7. Suggested Priority Order
 
-### P0 — Fix Before Inviting Friends to Play
-1. Validate UUID set equality in `beginDraft()` and clear `draft_order` on join/leave (`leagueService.js`).
-2. Move `pickPlayer()` into an atomic Postgres RPC (`teamService.js` + Supabase).
-3. Enforce `draft_complete === true` before allowing trades (`tradeService.js` + `trades/+page.svelte`).
-4. Align `total_points` between `TeamService` and `LeaderboardService`, include 0-pick teams in `getLeaguemateStandings()`, and key `expandedFormer` by `user_id`.
-5. Filter `trade_requests` by active `trade_window_id`, reject self-trades, and let users cancel/reject requests even when `tradesRemaining === 0`.
-6. Enforce `if (league.locked)` in `LeagueService.setForfeit()`, and fix `SignupService` orphaned `auth.users` risk.
+### P0 & Functional Bugs (Completed)
+- [x] Validate UUID set equality in `beginDraft()` and clear `draft_order` on join/leave (`begin_draft`, `join_league`, `leave_league` RPCs).
+- [x] Move `pickPlayer()` into an atomic Postgres RPC (`pick_player` + `teamService.js`).
+- [x] Enforce `draft_complete === true` before allowing trades (`accept_trade_request`, `execute_pool_trade`, `create_player_request`, `trades/+page.svelte`).
+- [x] Align `total_points` between `TeamService` and `LeaderboardService`, include 0-pick teams in `getLeaguemateStandings()`, and key `expandedFormer` by `user_id`.
+- [x] Filter `trade_requests` by active `trade_window_id`, reject self-trades, and let users cancel/reject requests even when `tradesRemaining === 0` (plus fix `completed_at IS NULL` trade-limit bug in Postgres and `statTimelineCache` tenure key).
+- [x] Enforce `if (league.locked)` in `set_forfeit` RPC and add atomic `on_auth_user_created` signup trigger (`handle_new_auth_user` + `signupService.js`).
+- [x] Hide already-drafted players in the `/league` draft picker (`routes/league.js`, `routes/league/+page.svelte`).
+- [x] Remove silent `< 64` rank-32 truncation in `EventService.getEventStandings()` and align `eventService.js` tenure cutoff bounds (`joined_at < start_weekend` / `left_at >= start_weekend`) with Postgres `update_team_points()`.
+- [x] Apply `applyRanks()` tie-aware ranking on `/events` League tab and show `"Awaiting Scores"` for incomplete past events (`routes/events/+page.svelte`).
+- [x] Display `(+X former pts)` breakdown in `ExportLeagueModal` HTML preview and exported PNG, and fix `PlayerStatCard` `avgGained` to sum displayed `timeline` points.
 
-### P1 — High-Impact UX Wins
-1. Hide/mark already-drafted players in the `/league` draft picker and show `cum_points` + `region`.
-2. Show `cum_points`, region, and league ownership on `/players`, `/trades` (U2P & U2U), and `/events` (visible text under portraits for mobile instead of hover-only tooltips).
-3. Relax `sendChatMessage()` regex so normal punctuation (`-`, `:`, `()`, quotes, `@`, `%`) works.
-4. Auto-center-crop non-square avatars in `BaseService.assignAvatar()` using `sharp`.
-5. Add `"Add Draft Order by Drag/Randomize"` and copyable `/league?join=<id>` invite links.
+### P1 — High-Impact UX & Systems Features Audit (Up Next)
+1. Show `cum_points` + `region` in the `/league` draft picker and on `/players`, `/trades` (U2P & U2U), and `/events` (visible text under portraits for mobile instead of hover-only tooltips).
+2. Relax `sendChatMessage()` regex (backend + Postgres `league_chat` check) so normal punctuation (`-`, `:`, `()`, quotes, `@`, `%`) works cleanly.
+3. Auto-center-crop non-square avatars in `BaseService.assignAvatar()` using `sharp`.
+4. Add `"Add Draft Order by Drag/Randomize"` and copyable `/league?join=<id>` invite links (plus pre-draft team creation if desired).
 
 ### P2 — Polish & Next-Season Maintainability
-1. Add `"Forgot Password"` on `/login`, active tab styling in `FooterNav.svelte`, and former-player points summary inside `ExportLeagueModal`.
-2. Fix `getEventStandings()` `< 64` silent rank-32 truncation, `applyRanks()` on `/events` League tab, `"Awaiting Scores"` status for incomplete past events, and `statTimelineCache` tenure key.
-3. Parameterize `SEASON` / season start date from DB instead of hardcoding `13` / `March 1`.
+1. Add `"Forgot Password"` on `/login`, active tab styling in `FooterNav.svelte`, and Top-10 / user rank on `/globals`.
+2. Parameterize `SEASON` / season start date from DB instead of hardcoding `13` / `March 1`.

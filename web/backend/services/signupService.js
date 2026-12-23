@@ -28,28 +28,19 @@ export class SignupService {
 			throw new Error('Username must only include letters, numbers, underscores, and apostrophes.');
 		}
 
-		// sign up the user
+		// Sign up the user; Postgres trigger `on_auth_user_created` inserts into `managers` atomically.
 		const { data: authData, error: authError } = await this.supabase.auth.signUp({
 			email,
 			password,
+			options: {
+				data: {
+					manager_name: managerName,
+				},
+			},
 		});
 
 		if (authError || !authData?.user) {
 			throw new Error(`Signup failed: ${authError?.message || 'Unknown error'}`);
-		}
-
-		const authId = authData.user.id;
-		const authedClient = authData.session?.access_token
-			? getSupabaseClient(authData.session.access_token)
-			: this.supabase;
-
-		const { error: insertError } = await authedClient.from('managers').insert({
-			user_id: authId,
-			manager_name: managerName,
-		});
-
-		if (insertError) {
-			throw new Error(`Failed to create manager profile: ${insertError.message}`);
 		}
 
 		return true;
