@@ -6,7 +6,7 @@
   "scripts": {
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
-    "dev": "node --input-type=module -e \"import { spawn } from 'node:child_process'; const b = spawn('npm', ['--prefix', 'backend', 'run', 'dev'], { stdio: 'inherit' }); const f = spawn('npm', ['--prefix', 'frontend', 'run', 'dev'], { stdio: 'inherit' }); const kill = () => { b.kill(); f.kill(); process.exit(); }; process.on('SIGINT', kill); process.on('SIGTERM', kill);\"",
+    "dev": "node scripts/dev.js",
     "build": "npm --prefix frontend run build",
     "check": "npm --prefix frontend run check",
     "test:backend": "npm --prefix backend test",

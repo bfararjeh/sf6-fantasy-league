@@ -36,7 +36,7 @@ router.get("/avatars/:userId", async (req, res, next) => {
 router.get("/events/:filename", async (req, res, next) => {
 	try {
 		const filename = decodeURIComponent(req.params.filename);
-		if (!filename || filename.includes("..") || filename.includes("/")) {
+		if (!filename || filename.includes("..") || filename.includes("/") || filename.includes("\\")) {
 			return res.status(400).json({ error: "Invalid filename." });
 		}
 		const result = await ImageCacheService.getImageWithCache(

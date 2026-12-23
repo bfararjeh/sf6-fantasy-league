@@ -27,6 +27,13 @@ function isAllowedApiPath(rawPath) {
 	return ALLOWED_PREFIXES.some((prefix) => rawPath === prefix || rawPath.startsWith(prefix));
 }
 
+function backendUnreachableResponse() {
+	return json(
+		{ error: "Backend server is unreachable. Make sure the backend is running on port 3001." },
+		{ status: 503 }
+	);
+}
+
 async function handleProxy(event) {
 	const rawSubpath = event.params.path || "";
 	if (!isAllowedApiPath(rawSubpath)) {
@@ -52,10 +59,15 @@ async function handleProxy(event) {
 	// login sets httpOnly cookies
 	if (event.params.path === "auth/login" && method === "POST") {
 		const body = await event.request.json().catch(() => ({}));
-		const res = await backendFetch("/api/auth/login", {
-			method: "POST",
-			body,
-		});
+		let res;
+		try {
+			res = await backendFetch("/api/auth/login", {
+				method: "POST",
+				body,
+			});
+		} catch {
+			return backendUnreachableResponse();
+		}
 		const data = await res.json().catch(() => ({}));
 		if (!res.ok) {
 			return json({ error: data.error || "Login failed" }, { status: res.status });
@@ -85,31 +97,36 @@ async function handleProxy(event) {
 		}
 	}
 
-	let res = await backendFetch(path, {
-		method,
-		body,
-		accessToken,
-		refreshToken,
-		isFormData,
-	});
+	let res;
+	try {
+		res = await backendFetch(path, {
+			method,
+			body,
+			accessToken,
+			refreshToken,
+			isFormData,
+		});
 
-	// attempt transparent token refresh once on 401
-	if (res.status === 401 && refreshToken && !event.params.path.startsWith("auth/")) {
-		try {
-			const refreshed = await api.refreshSession(refreshToken);
-			setSessionCookies(event.cookies, refreshed);
-			accessToken = refreshed.access_token;
-			refreshToken = refreshed.refresh_token;
-			res = await backendFetch(path, {
-				method,
-				body,
-				accessToken,
-				refreshToken,
-				isFormData,
-			});
-		} catch {
-			clearSessionCookies(event.cookies);
+		// attempt transparent token refresh once on 401
+		if (res.status === 401 && refreshToken && !event.params.path.startsWith("auth/")) {
+			try {
+				const refreshed = await api.refreshSession(refreshToken);
+				setSessionCookies(event.cookies, refreshed);
+				accessToken = refreshed.access_token;
+				refreshToken = refreshed.refresh_token;
+				res = await backendFetch(path, {
+					method,
+					body,
+					accessToken,
+					refreshToken,
+					isFormData,
+				});
+			} catch {
+				clearSessionCookies(event.cookies);
+			}
 		}
+	} catch {
+		return backendUnreachableResponse();
 	}
 
 	// binary streaming for proxied images

@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",
