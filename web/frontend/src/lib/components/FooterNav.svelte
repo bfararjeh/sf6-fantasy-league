@@ -1,6 +1,5 @@
 <script>
 // @ts-nocheck
-	import { goto } from "$app/navigation";
 	import { sessionStore } from "$lib/controllers/session.svelte.js";
 	import { SoundManager } from "$lib/controllers/soundManager.js";
 
@@ -25,18 +24,22 @@
 				{sessionStore.systemState.prompt_message}
 			</div>
 		{/if}
+		<!--
+			Using real <a href> links instead of <button onclick={goto}> enables SvelteKit's
+			built-in `data-sveltekit-preload-data="hover"` (set in app.html) so pages start loading
+			as soon as your cursor hovers over a tab.
+		-->
 		<nav class="w-full flex">
 			{#each BUTTONS as btn}
-				<button
-					type="button"
-					class="footer-btn flex-1 min-w-0 border-0 px-1 truncate !text-[11px] sm:!text-[14px]"
+				<a
+					href={btn.href}
+					class="footer-btn flex-1 min-w-0 border-0 px-1 truncate !text-[11px] sm:!text-[14px] flex items-center justify-center no-underline"
 					onclick={() => {
 						SoundManager.play("loaded");
-						goto(btn.href);
 					}}
 				>
 					{btn.label}
-				</button>
+				</a>
 			{/each}
 		</nav>
 	{/if}

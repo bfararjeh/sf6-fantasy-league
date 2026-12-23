@@ -77,6 +77,8 @@ export class TeamService {
 				})
 		);
 
+		// Reset request memo so getMyTeam() fetches the newly inserted team ID.
+		this.base.invalidateRequestCache();
 		return await this.base.getMyTeam();
 	}
 

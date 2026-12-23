@@ -4,6 +4,7 @@ import sharp from "sharp";
 
 import { SignupService } from "../services/signupService.js";
 import { BaseService } from "../services/baseService.js";
+import { TtlCache } from "../services/ttlCache.js";
 import { LeagueService } from "../services/leagueService.js";
 import { TeamService } from "../services/teamService.js";
 import { getSupabaseClient } from "../db/supabaseClient.js";
@@ -235,4 +236,53 @@ test("getSupabaseClient exposes Supabase JS v2 .from() query builder", () => {
 	const client = getSupabaseClient();
 	assert.equal(typeof client.from, "function");
 	assert.equal(client.table, undefined);
+});
+
+test("TtlCache caches fresh values, skips duplicate fetches, and expires old entries", async () => {
+	const cache = new TtlCache();
+	let fetchCount = 0;
+
+	const first = await cache.getOrFetch("players", 1000, async () => {
+		fetchCount += 1;
+		return ["Tokido", "MenaRD"];
+	});
+	const second = await cache.getOrFetch("players", 1000, async () => {
+		fetchCount += 1;
+		return ["Different"];
+	});
+
+	assert.deepEqual(first, ["Tokido", "MenaRD"]);
+	assert.deepEqual(second, ["Tokido", "MenaRD"]);
+	assert.equal(fetchCount, 1);
+
+	// Setting TTL to 0ms expires immediately on the next get
+	cache.set("expired", "old", 0);
+	assert.equal(cache.get("expired"), null);
+});
+
+test("BaseService.getMyLeague memoizes duplicate lookups per request until invalidated", async () => {
+	let queryCount = 0;
+	let currentLeague = "league-1";
+
+	const mockSupabase = {
+		from: () => ({
+			select: () => ({
+				eq: async () => {
+					queryCount += 1;
+					return { data: [{ league_id: currentLeague }], error: null };
+				},
+			}),
+		}),
+	};
+
+	const base = new BaseService(mockSupabase, "user-1", "tok");
+	assert.equal(await base.getMyLeague(), "league-1");
+	assert.equal(await base.getMyLeague(), "league-1");
+	assert.equal(queryCount, 1);
+
+	// After invalidating request cache, a new DB lookup runs
+	currentLeague = "league-2";
+	base.invalidateRequestCache();
+	assert.equal(await base.getMyLeague(), "league-2");
+	assert.equal(queryCount, 2);
 });

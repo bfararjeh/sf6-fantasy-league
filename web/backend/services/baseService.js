@@ -1,7 +1,9 @@
 import sharp from "sharp";
+import { globalCache } from "./ttlCache.js";
 
 const MAX_AVATAR_BYTES = 200 * 1024;
 const AVATAR_BUCKET = "avatars";
+const SYSTEM_STATE_TTL_MS = 60 * 1000; // 1 minute: keeps banner/maintenance updates responsive without hitting DB on every click
 
 /**
  * Base service class for all authenticated Supabase-backed services.
@@ -12,6 +14,20 @@ export class BaseService {
 		this.userId = userId;
 		this.accessToken = accessToken;
 		this.refreshToken = refreshToken;
+
+		// Per-request memoization slots: a new BaseService is created for each HTTP request,
+		// so storing these promises prevents asking Supabase for league_id/team_id 3-4 times in one endpoint.
+		this._leaguePromise = null;
+		this._teamPromise = null;
+	}
+
+	/**
+	 * Clear per-request cached league/team promises after a mutation (join, leave, create team)
+	 * so later calls in the same HTTP request see the updated ID from Supabase.
+	 */
+	invalidateRequestCache() {
+		this._leaguePromise = null;
+		this._teamPromise = null;
 	}
 
 	async initSession() {
@@ -159,39 +175,53 @@ export class BaseService {
 	}
 
 	async getMyLeague() {
-		const data = await this.verifyQuery(
-			this.supabase
-				.from("managers")
-				.select("league_id")
-				.eq("user_id", this.userId)
-		);
-		if (!data || data.length === 0) {
-			return null;
+		// Reuse the in-flight or resolved promise for the lifetime of this single request.
+		if (!this._leaguePromise) {
+			this._leaguePromise = this.verifyQuery(
+				this.supabase
+					.from("managers")
+					.select("league_id")
+					.eq("user_id", this.userId)
+			)
+				.then((data) => (data && data.length > 0 ? data[0].league_id : null))
+				.catch((err) => {
+					// Don't leave a failed promise stuck in cache.
+					this._leaguePromise = null;
+					throw err;
+				});
 		}
-		return data[0].league_id;
+		return await this._leaguePromise;
 	}
 
 	async getMyTeam() {
-		const data = await this.verifyQuery(
-			this.supabase
-				.from("teams")
-				.select("team_id")
-				.eq("team_owner", this.userId)
-		);
-		if (!data || data.length === 0) {
-			return null;
+		// Reuse the in-flight or resolved promise for the lifetime of this single request.
+		if (!this._teamPromise) {
+			this._teamPromise = this.verifyQuery(
+				this.supabase
+					.from("teams")
+					.select("team_id")
+					.eq("team_owner", this.userId)
+			)
+				.then((data) => (data && data.length > 0 ? data[0].team_id : null))
+				.catch((err) => {
+					this._teamPromise = null;
+					throw err;
+				});
 		}
-		return data[0].team_id;
+		return await this._teamPromise;
 	}
 
 	async getSystemState() {
-		const data = await this.verifyQuery(
-			this.supabase
-				.from("system_state")
-				.select("blocking, warning_message, banner_message, version, min_version, updated_at")
-				.order("updated_at", { ascending: false })
-				.limit(1)
-		);
-		return data && data.length > 0 ? data[0] : null;
+		// Global banner/maintenance status is shared by everyone — cache for 60s.
+		return await globalCache.getOrFetch("system_state", SYSTEM_STATE_TTL_MS, async () => {
+			const data = await this.verifyQuery(
+				this.supabase
+					.from("system_state")
+					.select("blocking, warning_message, banner_message, version, min_version, updated_at")
+					.order("updated_at", { ascending: false })
+					.limit(1)
+			);
+			return data && data.length > 0 ? data[0] : null;
+		});
 	}
 }

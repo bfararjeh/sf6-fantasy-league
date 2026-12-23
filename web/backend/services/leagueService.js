@@ -92,6 +92,8 @@ export class LeagueService {
 				.eq("user_id", this.userId)
 		);
 
+		// Reset request memo so getMyLeague() fetches the new league ID instead of returning null.
+		this.base.invalidateRequestCache();
 		return await this.base.getMyLeague();
 	}
 
@@ -135,6 +137,7 @@ export class LeagueService {
 				.eq("user_id", this.userId)
 		);
 
+		this.base.invalidateRequestCache();
 		return true;
 	}
 
@@ -180,6 +183,7 @@ export class LeagueService {
 				this.supabase.from("leagues").delete().eq("league_id", myLeague)
 			);
 
+			this.base.invalidateRequestCache();
 			return true;
 		} else {
 			if (myTeam) {
@@ -195,6 +199,7 @@ export class LeagueService {
 					.eq("user_id", this.userId)
 			);
 
+			this.base.invalidateRequestCache();
 			return true;
 		}
 	}

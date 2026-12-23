@@ -32,11 +32,35 @@ export function clearSessionCookies(cookies) {
 	cookies.delete("sf6_username", { path: "/" });
 }
 
+/**
+ * Checks locally if a JWT access token still has time left before expiring.
+ * This lets us avoid calling `/api/auth/me` on every single page click —
+ * cookies are `httpOnly`, and backend endpoints still verify the real JWT against Supabase.
+ */
+function isTokenFresh(accessToken, bufferSeconds = 30) {
+	try {
+		const parts = String(accessToken).split(".");
+		if (parts.length !== 3) return false;
+		const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+		if (typeof payload.exp !== "number") return false;
+		const nowSeconds = Math.floor(Date.now() / 1000);
+		return payload.exp - bufferSeconds > nowSeconds;
+	} catch {
+		return false;
+	}
+}
+
 export async function resolveServerSession(cookies) {
 	const raw = readSessionCookies(cookies);
 	if (!raw) return null;
 
-	if (raw.access_token) {
+	if (raw.access_token && isTokenFresh(raw.access_token)) {
+		// Fast path: all session cookies are present and the access token hasn't expired (0ms).
+		if (raw.user_id && raw.username) {
+			return raw;
+		}
+
+		// Fallback if identity cookies were somehow missing: look them up once via /api/auth/me.
 		try {
 			const me = await api.getMe(raw.access_token, raw.refresh_token);
 			return {
