@@ -29,7 +29,8 @@ Everything genuinely still open before/during the UI overhaul and production lau
 
 ## 2. Pre-Launch Hardening & Dashboard Configs
 
-- [ ] **Configure `update-global-stats` Cron Secrets (`SEC-05`)**: Add `GLOBAL_STATS_CRON_SECRET` in Supabase Edge Function Secrets, and add `SUPABASE_ANON_KEY` + `GLOBAL_STATS_CRON_SECRET` in GitHub Repo Actions Secrets (see [supabase/README.md](supabase/README.md)).
+- [ ] **Configure `update-global-stats` Cron Secrets (`SEC-05`)**: Generate one random secret string for `GLOBAL_STATS_CRON_SECRET` and save that same value in **both** Supabase Edge Function Secrets and GitHub Repo Actions Secrets (alongside `SUPABASE_ANON_KEY`) so GitHub Actions can authenticate to the Edge Function (see [supabase/README.md](supabase/README.md)).
+- [ ] **Lift Supabase Auth 2-Email/Hour Limit (Custom SMTP)**: In **Supabase Dashboard → Authentication → SMTP Settings**, plug in a free custom SMTP provider (e.g. Resend SMTP once your domain is verified) so signups and password reset emails aren't capped at 2 emails/hour.
 - [ ] **Configure Trade Email Secret (Optional)**: Add `RESEND_API_KEY` (and optional `TRADE_EMAIL_FROM`) in **Supabase Dashboard → Edge Functions → Secrets** to activate live transactional emails in `send-trade-email` (safely skips sending if unset).
 - [ ] **Configure Supabase Recovery Redirect URL**: In **Supabase Dashboard → Authentication → URL Configuration**, add `<your-domain>/reset-password` (and `http://localhost:5173/reset-password` for local testing) to Allowed Redirect URLs so password recovery links land cleanly on `/reset-password`.
 - [ ] **Set `BODY_SIZE_LIMIT=5M` on Railway (`XLR-01`)**: Add `BODY_SIZE_LIMIT=5M` to the Railway Frontend Service environment variables when deploying so avatars > 512 KB upload cleanly.
