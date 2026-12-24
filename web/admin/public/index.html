@@ -625,6 +625,33 @@
 						</button>
 					</div>
 				</div>
+
+				<div class="card" style="border-color: rgba(255, 102, 102, 0.5)">
+					<h2 style="color: #fecaca">Start New Season (Season Rollover)</h2>
+					<p class="muted" style="margin-top: 0">
+						Archives the #1 global team into <code>hall_of_fame</code>, deletes all active leagues,
+						teams, trades, chat, and <code>score_history</code>, resets player points/qualifications
+						and event completion flags, and bumps the active season number.
+					</p>
+					<div class="grid-2" style="margin-top: 10px">
+						<div>
+							<label for="new-season-confirm-input">
+								Type <code>NEW SEASON</code> to confirm rollover
+							</label>
+							<input
+								id="new-season-confirm-input"
+								type="text"
+								placeholder="Type NEW SEASON to confirm"
+								autocomplete="off"
+							/>
+						</div>
+					</div>
+					<div class="actions">
+						<button type="button" id="start-new-season-btn" class="btn danger" disabled>
+							Archive Champion &amp; Start New Season
+						</button>
+					</div>
+				</div>
 			</section>
 		</div>
 
@@ -679,6 +706,8 @@
 			const systemSeasonInput = document.getElementById('system-season-input');
 			const runMasterUpdateBtn = document.getElementById('run-master-update-btn');
 			const runGlobalStatsBtn = document.getElementById('run-global-stats-btn');
+			const newSeasonConfirmInput = document.getElementById('new-season-confirm-input');
+			const startNewSeasonBtn = document.getElementById('start-new-season-btn');
 
 			function showBanner(type, message) {
 				if (!message) {
@@ -1343,6 +1372,42 @@
 					showBanner('success', 'compute_global_stats() completed.');
 				} catch (err) {
 					showBanner('error', err.message);
+				}
+			});
+
+			newSeasonConfirmInput.addEventListener('input', () => {
+				startNewSeasonBtn.disabled = newSeasonConfirmInput.value.trim() !== 'NEW SEASON';
+			});
+
+			startNewSeasonBtn.addEventListener('click', async () => {
+				if (newSeasonConfirmInput.value.trim() !== 'NEW SEASON') return;
+				if (
+					!window.confirm(
+						'This permanently clears all current leagues, teams, trades, and score_history while archiving the #1 champion to Hall of Fame. Proceed?',
+					)
+				) {
+					return;
+				}
+				startNewSeasonBtn.disabled = true;
+				showBanner('', '');
+				try {
+					const { summary } = await api('/api/maintenance/new-season', {
+						method: 'POST',
+						body: JSON.stringify({ confirmation: newSeasonConfirmInput.value.trim() }),
+					});
+					newSeasonConfirmInput.value = '';
+					const champ = summary?.champion;
+					const champMsg = champ
+						? `Champion: #1 ${champ.username} (${champ.teamname}, ${champ.total_points} pts). `
+						: 'No teams to archive. ';
+					showBanner(
+						'success',
+						`Season ${summary.archived_season} archived! ${champMsg}Welcome to Season ${summary.new_season}.`,
+					);
+					await loadAllData({ preserveBanner: true });
+				} catch (err) {
+					showBanner('error', err.message);
+					startNewSeasonBtn.disabled = newSeasonConfirmInput.value.trim() !== 'NEW SEASON';
 				}
 			});
 

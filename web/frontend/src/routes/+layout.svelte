@@ -14,10 +14,15 @@
 	/** @type {{ data: import('./$types').LayoutData, children: import('svelte').Snippet }} */
 	let { data, children } = $props();
 
-	let isAuthPage = $derived(page.url.pathname === '/login' || page.url.pathname === '/signup');
+	let isAuthPage = $derived(
+		page.url.pathname === '/login' ||
+			page.url.pathname === '/signup' ||
+			page.url.pathname === '/reset-password',
+	);
 
 	$effect(() => {
 		sessionStore.setSession(data.session, data.systemState);
+		sessionStore.setLeagues(data.leagues || [], data.activeLeagueId ?? null);
 	});
 
 	onMount(() => {

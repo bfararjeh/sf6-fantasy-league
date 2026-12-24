@@ -4,8 +4,10 @@
 ALTER TABLE public.distributions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.global_stats ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hall_of_fame ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.league_chat ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.league_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.league_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.leagues ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.managers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.players ENABLE ROW LEVEL SECURITY;
@@ -43,40 +45,54 @@ CREATE POLICY "Authenticated users can read global_stats"
 	TO authenticated
 	USING (true);
 
+CREATE POLICY "Authenticated users can read hall_of_fame"
+	ON public.hall_of_fame
+	AS PERMISSIVE
+	FOR SELECT
+	TO authenticated
+	USING (true);
+
 CREATE POLICY "League members can read their league chat"
 	ON public.league_chat
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
-	USING ((league_id = ( SELECT private.my_league_id() AS my_league_id)));
+	USING ((SELECT private.is_league_member(league_id)));
 
 CREATE POLICY "League members can post chat as themselves"
 	ON public.league_chat
 	AS PERMISSIVE
 	FOR INSERT
 	TO authenticated
-	WITH CHECK (((league_id IS NOT NULL) AND (league_id = ( SELECT private.my_league_id() AS my_league_id)) AND (sender = ( SELECT private.my_manager_name() AS my_manager_name)) AND (message IS NOT NULL) AND ((char_length(message) >= 1) AND (char_length(message) <= 128))));
+	WITH CHECK (((league_id IS NOT NULL) AND (SELECT private.is_league_member(league_id)) AND (sender = (SELECT private.my_manager_name())) AND (message IS NOT NULL) AND ((char_length(message) >= 1) AND (char_length(message) <= 128))));
 
 CREATE POLICY "League members can read their league history"
 	ON public.league_history
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
-	USING ((league_id = ( SELECT private.my_league_id() AS my_league_id)));
+	USING ((SELECT private.is_league_member(league_id)));
+
+CREATE POLICY "League members can view their league memberships"
+	ON public.league_members
+	AS PERMISSIVE
+	FOR SELECT
+	TO authenticated
+	USING ((SELECT private.is_league_member(league_id)));
 
 CREATE POLICY "League members can view their own league"
 	ON public.leagues
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
-	USING ((league_id = ( SELECT private.my_league_id() AS my_league_id)));
+	USING ((SELECT private.is_league_member(league_id)));
 
 CREATE POLICY "Users can view themselves or leaguemates"
 	ON public.managers
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
-	USING (((( SELECT auth.uid() AS uid) = user_id) OR ((league_id IS NOT NULL) AND (league_id = ( SELECT private.my_league_id() AS my_league_id)))));
+	USING ((((SELECT auth.uid()) = user_id) OR (SELECT private.shares_league_with(user_id))));
 
 CREATE POLICY "Enable read access for all users"
 	ON public.players
@@ -111,14 +127,14 @@ CREATE POLICY "League members can read team rosters in their league"
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
-	USING ((league_id = ( SELECT private.my_league_id() AS my_league_id)));
+	USING ((SELECT private.is_league_member(league_id)));
 
 CREATE POLICY "League members can read teams in their league"
 	ON public.teams
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
-	USING ((league_id = ( SELECT private.my_league_id() AS my_league_id)));
+	USING ((SELECT private.is_league_member(league_id)));
 
 CREATE POLICY "Users can read their own trade requests"
 	ON public.trade_requests
@@ -146,7 +162,7 @@ CREATE POLICY "League members can read their league trades"
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
-	USING ((league_id = ( SELECT private.my_league_id() AS my_league_id)));
+	USING ((SELECT private.is_league_member(league_id)));
 
 -- ---------------------------------------------------------------------------
 -- realtime.messages policies
@@ -157,7 +173,7 @@ CREATE POLICY "League members can listen to their league broadcast topics"
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
-	USING (((extension = 'broadcast'::text) AND (( SELECT private.my_league_id() AS my_league_id) IS NOT NULL) AND (( SELECT realtime.topic() AS topic) = ANY (ARRAY[(('league:'::text || (( SELECT private.my_league_id() AS my_league_id))::text) || ':chat'::text), (('league:'::text || (( SELECT private.my_league_id() AS my_league_id))::text) || ':history'::text)]))));
+	USING (((extension = 'broadcast'::text) AND ((SELECT realtime.topic()) ~ '^league:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:(chat|history)$'::text) AND (SELECT private.is_league_member((substring((SELECT realtime.topic()) FROM '^league:([0-9a-f-]{36}):'::text))::uuid))));
 
 -- ---------------------------------------------------------------------------
 -- storage.objects policies

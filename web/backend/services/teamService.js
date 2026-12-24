@@ -68,23 +68,20 @@ export class TeamService {
 	}
 
 	/**
-	 * Creates the user's team in their current league via atomic RPC.
+	 * Creates the user's team in their active league via atomic RPC.
 	 *
 	 * @param {string} teamName
 	 * @returns {Promise<string | null>}
 	 */
 	async createTeam(teamName) {
-		const trimmed = String(teamName ?? '').trim();
-		if (!trimmed || trimmed.length < 4 || trimmed.length > 24) {
-			throw new Error('Team name must be between 4 and 24 characters.');
-		}
-		if (!/^[\w' -]+$/.test(trimmed)) {
-			throw new Error(
-				'Team name must only include letters, numbers, spaces, hyphens, underscores, and apostrophes.',
-			);
+		const trimmed = validateTeamName(teamName);
+		const leagueId = await this.base.getMyLeague();
+		if (!leagueId) {
+			throw new Error('You are not in a league!');
 		}
 
 		const { data, error } = await this.supabase.rpc('create_team', {
+			p_league_id: leagueId,
 			p_team_name: trimmed,
 		});
 
@@ -98,6 +95,31 @@ export class TeamService {
 	}
 
 	/**
+	 * Renames the user's team anytime before the league draft completes.
+	 *
+	 * @param {string} teamName
+	 * @returns {Promise<boolean>}
+	 */
+	async renameTeam(teamName) {
+		const trimmed = validateTeamName(teamName);
+		const leagueId = await this.base.getMyLeague();
+		if (!leagueId) {
+			throw new Error('You are not in a league!');
+		}
+
+		const { error } = await this.supabase.rpc('rename_team', {
+			p_league_id: leagueId,
+			p_team_name: trimmed,
+		});
+
+		if (error) {
+			throw new Error(error.message);
+		}
+
+		return true;
+	}
+
+	/**
 	 * Drafts a player onto the user's team and advances the snake draft turn via atomic RPC.
 	 *
 	 * @param {string} playerName
@@ -107,8 +129,13 @@ export class TeamService {
 		if (!playerName || !String(playerName).trim()) {
 			throw new Error('Player name must be provided.');
 		}
+		const leagueId = await this.base.getMyLeague();
+		if (!leagueId) {
+			throw new Error('You are not in a league!');
+		}
 
 		const { error } = await this.supabase.rpc('pick_player', {
+			p_league_id: leagueId,
 			p_player_name: String(playerName).trim(),
 		});
 
@@ -118,4 +145,23 @@ export class TeamService {
 
 		return true;
 	}
+}
+
+/**
+ * Validates and trims a team name against league rules.
+ *
+ * @param {string} teamName
+ * @returns {string}
+ */
+function validateTeamName(teamName) {
+	const trimmed = String(teamName ?? '').trim();
+	if (!trimmed || trimmed.length < 4 || trimmed.length > 24) {
+		throw new Error('Team name must be between 4 and 24 characters.');
+	}
+	if (!/^[\w' -]+$/.test(trimmed)) {
+		throw new Error(
+			'Team name must only include letters, numbers, spaces, hyphens, underscores, and apostrophes.',
+		);
+	}
+	return trimmed;
 }

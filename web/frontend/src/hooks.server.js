@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { resolveServerSession } from '$lib/server/session.js';
 
-const PUBLIC_PATHS = new Set(['/login', '/signup']);
+const PUBLIC_PATHS = new Set(['/login', '/signup', '/reset-password']);
 
 /** @type {import('@sveltejs/kit').Handle} */
 export async function handle({ event, resolve }) {
@@ -18,7 +18,7 @@ export async function handle({ event, resolve }) {
 		throw redirect(302, '/login');
 	}
 
-	if (session && PUBLIC_PATHS.has(pathname)) {
+	if (session && (pathname === '/login' || pathname === '/signup')) {
 		throw redirect(302, '/home');
 	}
 

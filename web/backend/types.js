@@ -23,6 +23,24 @@
  */
 
 /**
+ * @typedef {Object} LeagueSummary
+ * @property {string} league_id
+ * @property {string} league_name
+ * @property {string} league_owner
+ * @property {boolean} locked
+ * @property {boolean} draft_complete
+ * @property {string} joined_at
+ */
+
+/**
+ * @typedef {Object} DraftBoardEntry
+ * @property {string} user_id
+ * @property {string} manager_name
+ * @property {string | null} team_name
+ * @property {{ player_name: string, joined_at: string }[]} picks
+ */
+
+/**
  * @typedef {Object} LeagueInfo
  * @property {string} league_id
  * @property {string} league_name
@@ -111,6 +129,59 @@
  * @property {string} receiver_player
  * @property {number} trade_window_id
  * @property {string} created_at
+ * @property {string | null} [note]
+ */
+
+/**
+ * @typedef {Object} HallOfFameEntry
+ * @property {string} id
+ * @property {number} season
+ * @property {string | null} user_id
+ * @property {string} username
+ * @property {string} teamname
+ * @property {string | null} league_name
+ * @property {number} total_points
+ * @property {{ player_name: string, points: number, active: boolean }[]} roster_snapshot
+ * @property {string} archived_at
+ */
+
+/**
+ * @typedef {Object} GlobalLeaderboardTeam
+ * @property {number} rank
+ * @property {string} team_id
+ * @property {string} league_id
+ * @property {string | null} league_name
+ * @property {string} user_id
+ * @property {string} username
+ * @property {string} teamname
+ * @property {number} total_points
+ */
+
+/**
+ * @typedef {Object} MyGlobalRankEntry
+ * @property {number} rank
+ * @property {number} total_teams
+ * @property {string} team_id
+ * @property {string} league_id
+ * @property {string | null} league_name
+ * @property {string} teamname
+ * @property {number} total_points
+ */
+
+/**
+ * @typedef {Object} GlobalLeaderboardPayload
+ * @property {number} total_teams
+ * @property {GlobalLeaderboardTeam[]} top_teams
+ * @property {MyGlobalRankEntry[]} my_ranks
+ */
+
+/**
+ * @typedef {Object} LeagueAnalyticsPayload
+ * @property {string} league_id
+ * @property {{ events: { id: string, name: string, start_weekend: string, tier: number }[], teams: { user_id: string, manager_name: string, team_name: string, series: number[] }[] }} league_race
+ * @property {{ event_id: string, event_name: string, start_weekend: string, tier: number, mvp_user_id: string | null, mvp_manager_name: string | null, points: number }[]} event_mvps
+ * @property {{ user_id: string, manager_name: string, team_name: string, mvp_player: string | null, mvp_points: number, total_points: number }[]} team_mvps
+ * @property {{ trade_id: string, completed_at: string, initiator_id: string, initiator_name: string, initiator_player: string, receiver_id: string | null, receiver_name: string, receiver_player: string | null, note: string | null }[]} trade_value
  */
 
 /**

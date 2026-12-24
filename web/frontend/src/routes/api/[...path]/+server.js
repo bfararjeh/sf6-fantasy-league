@@ -1,9 +1,19 @@
 import { json } from '@sveltejs/kit';
 import { backendFetch } from '$lib/server/api.js';
-import { readSessionCookies, setSessionCookies, clearSessionCookies } from '$lib/server/session.js';
+import {
+	clearActiveLeagueCookie,
+	clearSessionCookies,
+	readActiveLeagueCookie,
+	readSessionCookies,
+	setActiveLeagueCookie,
+	setSessionCookies,
+} from '$lib/server/session.js';
 import * as api from '$lib/server/api.js';
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const ALLOWED_PREFIXES = [
+	'active-league',
 	'auth/',
 	'system/',
 	'league',
@@ -21,6 +31,7 @@ const NO_REFRESH_PATHS = new Set([
 	'auth/refresh',
 	'auth/logout',
 	'auth/forgot-password',
+	'auth/reset-password',
 ]);
 
 /**
@@ -77,11 +88,27 @@ async function handleProxy(event) {
 	}
 
 	const method = event.request.method;
-	if (method === 'POST' || method === 'DELETE') {
+	if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {
 		const origin = event.request.headers.get('origin');
 		if (origin && origin !== event.url.origin) {
 			return json({ error: 'Invalid origin' }, { status: 403 });
 		}
+	}
+
+	if (normalizedSubpath === 'active-league' && method === 'POST') {
+		const payload = /** @type {{ league_id?: string | null }} */ (
+			await event.request.json().catch(() => ({}))
+		);
+		const lid = payload?.league_id ? String(payload.league_id).trim() : null;
+		if (lid && !UUID_REGEX.test(lid)) {
+			return json({ error: 'Invalid league_id' }, { status: 400 });
+		}
+		if (lid) {
+			setActiveLeagueCookie(event.cookies, lid);
+		} else {
+			clearActiveLeagueCookie(event.cookies);
+		}
+		return json({ active_league_id: lid });
 	}
 
 	const path = `/api/${rawSubpath}${event.url.search}`;
@@ -137,6 +164,7 @@ async function handleProxy(event) {
 	const session = readSessionCookies(event.cookies);
 	let accessToken = session?.access_token || null;
 	let refreshToken = session?.refresh_token || null;
+	const activeLeagueId = readActiveLeagueCookie(event.cookies);
 
 	const contentType = event.request.headers.get('content-type') || '';
 	const isFormData = contentType.includes('multipart/form-data');
@@ -169,6 +197,7 @@ async function handleProxy(event) {
 			accessToken,
 			refreshToken,
 			clientIp,
+			leagueId: activeLeagueId,
 			isFormData,
 		});
 
@@ -186,6 +215,7 @@ async function handleProxy(event) {
 					accessToken,
 					refreshToken,
 					clientIp,
+					leagueId: activeLeagueId,
 					isFormData,
 				});
 			} catch (refreshErr) {
@@ -231,6 +261,21 @@ async function handleProxy(event) {
 	if (data && typeof data === 'object' && 'refresh_token' in data) {
 		delete data.refresh_token;
 	}
+	if (res.ok && method === 'POST') {
+		if (normalizedSubpath === 'league/create' && typeof data?.league_id === 'string') {
+			setActiveLeagueCookie(event.cookies, data.league_id);
+		} else if (
+			normalizedSubpath === 'league/join' &&
+			body &&
+			typeof body === 'object' &&
+			'league_id' in body &&
+			typeof body.league_id === 'string'
+		) {
+			setActiveLeagueCookie(event.cookies, body.league_id);
+		} else if (normalizedSubpath === 'league/leave') {
+			clearActiveLeagueCookie(event.cookies);
+		}
+	}
 	return json(data, {
 		status: res.status,
 		headers: refreshedAccessToken
@@ -241,4 +286,5 @@ async function handleProxy(event) {
 
 export const GET = handleProxy;
 export const POST = handleProxy;
+export const PATCH = handleProxy;
 export const DELETE = handleProxy;

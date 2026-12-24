@@ -233,3 +233,23 @@ export async function runComputeGlobalStats(client) {
 	const { error } = await client.rpc('compute_global_stats');
 	if (error) throw new Error(`compute_global_stats failed: ${error.message}`);
 }
+
+/**
+ * Archives the #1 global champion into `hall_of_fame`, clears completed season leagues/scores,
+ * resets events and player points, and increments `system_state.season`.
+ *
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @param {{ confirmation?: string }} [params]
+ * @returns {Promise<{ archived_season: number, new_season: number, champion: Record<string, unknown> | null }>}
+ */
+export async function startNewSeason(client, { confirmation } = {}) {
+	if (String(confirmation ?? '').trim() !== 'NEW SEASON') {
+		throw new Error('Confirmation text must match "NEW SEASON" exactly.');
+	}
+
+	const { data, error } = await client.rpc('start_new_season');
+	if (error) throw new Error(`start_new_season failed: ${error.message}`);
+	return /** @type {{ archived_season: number, new_season: number, champion: Record<string, unknown> | null }} */ (
+		data
+	);
+}

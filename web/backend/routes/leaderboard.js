@@ -36,8 +36,27 @@ router.get('/players', async (req, res, next) => {
 router.get('/global', async (req, res, next) => {
 	try {
 		const service = new LeaderboardService(getBaseService(req));
-		const global_stats = await service.getGlobalStats();
-		res.json({ global_stats });
+		const [global_stats, leaderboard, hall_of_fame] = await Promise.all([
+			service.getGlobalStats(),
+			service.getGlobalLeaderboard(50),
+			service.getHallOfFame(),
+		]);
+		res.json({ global_stats, leaderboard, hall_of_fame });
+	} catch (err) {
+		next(err);
+	}
+});
+
+router.get('/stats', async (req, res, next) => {
+	try {
+		const base = getBaseService(req);
+		const myLeagueId = await base.getMyLeague();
+		if (!myLeagueId) {
+			return res.json({ analytics: null });
+		}
+		const service = new LeaderboardService(base);
+		const analytics = await service.getLeagueAnalytics();
+		res.json({ analytics });
 	} catch (err) {
 		next(err);
 	}

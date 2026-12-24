@@ -110,6 +110,55 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res, next) => 
 	}
 });
 
+router.post('/reset-password', async (req, res, next) => {
+	try {
+		const { access_token, token_hash, new_password } = req.body || {};
+		await AuthService.completePasswordReset({
+			accessToken: access_token ?? null,
+			tokenHash: token_hash ?? null,
+			newPassword: new_password,
+		});
+		res.json({ success: true });
+	} catch (err) {
+		next(toClientError(err, 400));
+	}
+});
+
+router.post('/update-password', requireAuth, async (req, res, next) => {
+	try {
+		const base = getBaseService(req);
+		const { new_password } = req.body || {};
+		await AuthService.updatePasswordWithToken(base.accessToken || '', new_password);
+		res.json({ success: true });
+	} catch (err) {
+		next(toClientError(err, 400));
+	}
+});
+
+router.get('/preferences', requireAuth, async (req, res, next) => {
+	try {
+		const base = getBaseService(req);
+		const prefs = await base.getPreferences();
+		res.json(prefs);
+	} catch (err) {
+		next(toClientError(err, 400));
+	}
+});
+
+router.patch('/preferences', requireAuth, async (req, res, next) => {
+	try {
+		const base = getBaseService(req);
+		const { trade_email_opt_in } = req.body || {};
+		if (typeof trade_email_opt_in !== 'boolean') {
+			throw new Error('trade_email_opt_in must be a boolean.');
+		}
+		const updated = await base.setTradeEmailOptIn(trade_email_opt_in);
+		res.json({ trade_email_opt_in: updated });
+	} catch (err) {
+		next(toClientError(err, 400));
+	}
+});
+
 router.post('/logout', async (req, res) => {
 	const authHeader = req.headers.authorization || '';
 	const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -134,16 +183,20 @@ router.post('/logout', async (req, res) => {
 router.get('/me', requireAuth, async (req, res, next) => {
 	try {
 		const base = getBaseService(req);
-		const [username, league_id, team_id] = await Promise.all([
+		const [username, leagues, league_id, team_id, prefs] = await Promise.all([
 			base.getMyUsername(),
+			base.getMyLeagues(),
 			base.getMyLeague(),
 			base.getMyTeam(),
+			base.getPreferences(),
 		]);
 		res.json({
 			user_id: base.userId,
 			username,
+			leagues,
 			league_id,
 			team_id,
+			trade_email_opt_in: prefs.trade_email_opt_in,
 		});
 	} catch (err) {
 		next(err);

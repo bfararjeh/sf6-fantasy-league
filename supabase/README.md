@@ -4,11 +4,12 @@ Live snapshot of the Supabase database, RLS policies, triggers, storage buckets,
 
 ## Files
 
-- [schema.sql](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/schema.sql) — `private` schema, all 16 `public` tables, primary/foreign/unique constraints, secondary indexes, and `storage.buckets` configuration.
+- [schema.sql](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/schema.sql) — `private` schema, all 18 `public` tables, primary/foreign/unique constraints, secondary indexes, and `storage.buckets` configuration.
 - [functions.sql](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/functions.sql) — `private.*` RLS helper functions and all `public.*` RPCs, scoring jobs, and trigger functions.
 - [triggers.sql](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/triggers.sql) — Triggers on `auth.users` and `public.*` tables.
 - [rls.sql](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/rls.sql) — Row-Level Security enablement and all policies across `public`, `storage.objects`, and `realtime.messages`.
 - [functions/update-global-stats/index.ts](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/functions/update-global-stats/index.ts) — Edge Function that runs `compute_global_stats()` when called with a valid `x-cron-secret`.
+- [functions/send-trade-email/index.ts](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/functions/send-trade-email/index.ts) — Edge Function sending trade request/accept/reject notifications via Resend when opted in.
 
 ## Applied Migrations (`supabase_migrations`)
 
@@ -20,12 +21,15 @@ Live snapshot of the Supabase database, RLS policies, triggers, storage buckets,
 - `20261223144507` — `phase4a_scoring_constraints_and_stats`
 - `20261223144707` — `phase4b_validation_relaxation_and_draft_reset`
 - `20261223145313` — `phase4c_drop_duplicate_team_players_index`
+- `phase5a_multi_league_schema_and_rls` — `league_members` join table, RLS helpers, trade `note` & `trade_email_opt_in`
+- `phase5b_multi_league_and_gameplay_rpcs` — Multi-league RPCs, `kick_member`, `rename_team`, `set_trade_email_opt_in`
+- `phase5c_global_leaderboard_hof_new_season` — `hall_of_fame`, `get_global_leaderboard`, `top_teams`, `start_new_season()`
+- `phase5d_revoke_trigger_fn_execute` — Lock down trigger function execution
 
 ## Edge Function Secret Setup
 
-`update-global-stats` verifies both Supabase's gateway JWT (`verify_jwt: true`) and an `x-cron-secret` header matching `GLOBAL_STATS_CRON_SECRET`:
-
-1. In **Supabase Dashboard → Edge Functions → Secrets**, add `GLOBAL_STATS_CRON_SECRET`.
-2. In **GitHub Repository → Settings → Secrets and variables → Actions**, add:
-   - `SUPABASE_ANON_KEY`
-   - `GLOBAL_STATS_CRON_SECRET` (same secret value)
+1. **`update-global-stats`**: Verifies both Supabase's gateway JWT (`verify_jwt: true`) and an `x-cron-secret` header matching `GLOBAL_STATS_CRON_SECRET`:
+   - In **Supabase Dashboard → Edge Functions → Secrets**, add `GLOBAL_STATS_CRON_SECRET`.
+   - In **GitHub Repository → Settings → Secrets and variables → Actions**, add `SUPABASE_ANON_KEY` and `GLOBAL_STATS_CRON_SECRET`.
+2. **`send-trade-email`**: Optional Resend transactional trade alerts:
+   - In **Supabase Dashboard → Edge Functions → Secrets**, add `RESEND_API_KEY` (and optional `TRADE_EMAIL_FROM`). Without `RESEND_API_KEY`, it safely skips sending with `{ sent: false, skipped: "unconfigured" }`.

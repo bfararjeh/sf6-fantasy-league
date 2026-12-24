@@ -15,6 +15,7 @@ import {
 	runComputeGlobalStats,
 	runMasterUpdate,
 	setPlayerQualified,
+	startNewSeason,
 } from './services/adminToolsHandler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -252,6 +253,17 @@ export function createAdminApp(clientProvider = getAdminClient) {
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
 			return res.status(500).json({ error: message });
+		}
+	});
+
+	app.post('/api/maintenance/new-season', async (req, res) => {
+		try {
+			const summary = await startNewSeason(clientProvider(), req.body ?? {});
+			return res.json({ success: true, summary });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			const status = message.includes('Confirmation') ? 400 : 500;
+			return res.status(status).json({ error: message });
 		}
 	});
 

@@ -181,4 +181,224 @@ export class LeaderboardService {
 			return globalStats || [];
 		});
 	}
+
+	/**
+	 * Fetches the live global top-N team rankings and the signed-in user's rank across all teams.
+	 *
+	 * @param {number} [limit]
+	 * @returns {Promise<import('../types.js').GlobalLeaderboardPayload>}
+	 */
+	async getGlobalLeaderboard(limit = 50) {
+		const { data, error } = await this.supabase.rpc('get_global_leaderboard', {
+			p_limit: limit,
+		});
+		if (error) {
+			throw new Error(error.message);
+		}
+		return /** @type {import('../types.js').GlobalLeaderboardPayload} */ (
+			data || { total_teams: 0, top_teams: [], my_ranks: [] }
+		);
+	}
+
+	/**
+	 * Fetches archived `#1` global champions from previous seasons.
+	 *
+	 * @returns {Promise<import('../types.js').HallOfFameEntry[]>}
+	 */
+	async getHallOfFame() {
+		return await globalCache.getOrFetch('hall_of_fame', GLOBAL_STATS_TTL_MS, async () => {
+			const rows = await this.base.verifyQuery(
+				this.supabase.from('hall_of_fame').select('*').order('season', { ascending: false }),
+			);
+			return /** @type {import('../types.js').HallOfFameEntry[]} */ (rows || []);
+		});
+	}
+
+	/**
+	 * Computes detailed league race, tournament MVPs, team MVPs, and trade history metrics
+	 * for the active league using completed season events and tenure windows.
+	 *
+	 * @returns {Promise<import('../types.js').LeagueAnalyticsPayload>}
+	 */
+	async getLeagueAnalytics() {
+		const leagueId = await this.base.getMyLeague();
+		if (!leagueId) {
+			throw new Error("You're not in a league!");
+		}
+
+		/** @typedef {{ id: string, name: string, start_weekend: string, tier: number, complete: boolean }} AnalyticsEventRow */
+		/** @typedef {{ team_id: string, team_name: string, owner?: { user_id?: string, manager_name?: string } | null, roster?: { player_name: string, points: number | null, joined_at: string, left_at: string | null }[] }} AnalyticsTeamRow */
+		/** @typedef {{ event: string, player: string, points: number }} AnalyticsScoreRow */
+		/** @typedef {{ trade_id: string, completed_at: string, initiator_id: string, receiver_id: string | null, initiator_player: string, receiver_player: string | null, note?: string | null }} AnalyticsTradeRow */
+
+		const [eventsRaw, teamsRaw, tradesRaw] = await Promise.all([
+			this.base.verifyQuery(
+				this.supabase
+					.from('events')
+					.select('id, name, start_weekend, tier, complete')
+					.eq('complete', true)
+					.order('start_weekend', { ascending: true }),
+			),
+			this.base.verifyQuery(
+				this.supabase
+					.from('teams')
+					.select(
+						`
+						team_id,
+						team_name,
+						owner:managers!teams_team_owner_fkey(user_id, manager_name),
+						roster:team_players(player_name, points, joined_at, left_at)
+					`,
+					)
+					.eq('league_id', leagueId),
+			),
+			this.base.verifyQuery(
+				this.supabase
+					.from('trades')
+					.select(
+						'trade_id, completed_at, initiator_id, receiver_id, initiator_player, receiver_player, note',
+					)
+					.eq('league_id', leagueId)
+					.order('completed_at', { ascending: false }),
+			),
+		]);
+
+		const events = /** @type {AnalyticsEventRow[]} */ (eventsRaw || []);
+		const teams = /** @type {AnalyticsTeamRow[]} */ (/** @type {unknown} */ (teamsRaw || []));
+		const trades = /** @type {AnalyticsTradeRow[]} */ (tradesRaw || []);
+
+		const eventIds = events.map((e) => e.id);
+		/** @type {AnalyticsScoreRow[]} */
+		let scoreRows = [];
+		if (eventIds.length > 0) {
+			scoreRows =
+				/** @type {AnalyticsScoreRow[]} */ (
+					await this.base.verifyQuery(
+						this.supabase
+							.from('score_history')
+							.select('event, player, points')
+							.in('event', eventIds),
+					)
+				) || [];
+		}
+
+		/** @type {Map<string, Map<string, number>>} */
+		const eventPlayerPoints = new Map();
+		for (const row of scoreRows) {
+			let playerMap = eventPlayerPoints.get(row.event);
+			if (!playerMap) {
+				playerMap = new Map();
+				eventPlayerPoints.set(row.event, playerMap);
+			}
+			playerMap.set(row.player, Number(row.points || 0));
+		}
+
+		/** @type {Map<string, string>} */
+		const nameByUserId = new Map();
+		for (const team of teams) {
+			if (team.owner?.user_id) {
+				nameByUserId.set(team.owner.user_id, team.owner.manager_name || 'Unknown');
+			}
+		}
+
+		/** @type {Map<string, number>} */
+		const runningByTeam = new Map(teams.map((t) => [t.team_id, 0]));
+		/** @type {Map<string, number[]>} */
+		const seriesByTeam = new Map(teams.map((t) => [t.team_id, []]));
+		/** @type {import('../types.js').LeagueAnalyticsPayload['event_mvps']} */
+		const eventMvps = [];
+
+		for (const ev of events) {
+			const evMs = new Date(ev.start_weekend).getTime();
+			const scoresMap = eventPlayerPoints.get(ev.id) || new Map();
+			let bestUserId = /** @type {string | null} */ (null);
+			let bestName = /** @type {string | null} */ (null);
+			let bestPts = -1;
+
+			for (const team of teams) {
+				let teamEventPts = 0;
+				for (const r of team.roster || []) {
+					const joinedMs = new Date(r.joined_at).getTime();
+					const leftMs = r.left_at ? new Date(r.left_at).getTime() : null;
+					if (joinedMs < evMs && (leftMs === null || evMs <= leftMs)) {
+						teamEventPts += scoresMap.get(r.player_name) || 0;
+					}
+				}
+				const nextTotal = (runningByTeam.get(team.team_id) || 0) + teamEventPts;
+				runningByTeam.set(team.team_id, nextTotal);
+				seriesByTeam.get(team.team_id)?.push(nextTotal);
+
+				if (teamEventPts > bestPts && team.owner?.user_id) {
+					bestPts = teamEventPts;
+					bestUserId = team.owner.user_id;
+					bestName = team.owner.manager_name || 'Unknown';
+				}
+			}
+
+			eventMvps.push({
+				event_id: ev.id,
+				event_name: ev.name,
+				start_weekend: ev.start_weekend,
+				tier: ev.tier,
+				mvp_user_id: bestPts > 0 ? bestUserId : null,
+				mvp_manager_name: bestPts > 0 ? bestName : null,
+				points: Math.max(0, bestPts),
+			});
+		}
+
+		const teamMvps = teams.map((team) => {
+			let topPlayer = /** @type {string | null} */ (null);
+			let topPts = -1;
+			let totalPts = 0;
+			for (const r of team.roster || []) {
+				const pts = Number(r.points || 0);
+				totalPts += pts;
+				if (pts > topPts) {
+					topPts = pts;
+					topPlayer = r.player_name;
+				}
+			}
+			return {
+				user_id: team.owner?.user_id || '',
+				manager_name: team.owner?.manager_name || 'Unknown',
+				team_name: team.team_name,
+				mvp_player: topPts >= 0 ? topPlayer : null,
+				mvp_points: Math.max(0, topPts),
+				total_points: totalPts,
+			};
+		});
+
+		const tradeValue = trades.map((t) => ({
+			trade_id: t.trade_id,
+			completed_at: t.completed_at,
+			initiator_id: t.initiator_id,
+			initiator_name: nameByUserId.get(t.initiator_id) || 'Unknown',
+			initiator_player: t.initiator_player,
+			receiver_id: t.receiver_id,
+			receiver_name: t.receiver_id ? nameByUserId.get(t.receiver_id) || 'Unknown' : 'Pool',
+			receiver_player: t.receiver_player,
+			note: t.note ?? null,
+		}));
+
+		return {
+			league_id: leagueId,
+			league_race: {
+				events: events.map((e) => ({
+					id: e.id,
+					name: e.name,
+					start_weekend: e.start_weekend,
+					tier: e.tier,
+				})),
+				teams: teams.map((t) => ({
+					user_id: t.owner?.user_id || '',
+					manager_name: t.owner?.manager_name || 'Unknown',
+					team_name: t.team_name,
+					series: seriesByTeam.get(t.team_id) || [],
+				})),
+			},
+			event_mvps: eventMvps,
+			team_mvps: teamMvps,
+			trade_value: tradeValue,
+		};
+	}
 }

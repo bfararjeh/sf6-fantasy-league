@@ -39,6 +39,41 @@ export function setSessionCookies(cookies, session) {
 	cookies.set('sf6_username', session.username, COOKIE_OPTS);
 }
 
+const ACTIVE_LEAGUE_COOKIE = 'sf6_active_league';
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Reads the persisted active league UUID cookie, if valid.
+ *
+ * @param {import('@sveltejs/kit').Cookies} cookies
+ * @returns {string | null}
+ */
+export function readActiveLeagueCookie(cookies) {
+	const val = cookies.get(ACTIVE_LEAGUE_COOKIE) || '';
+	return UUID_REGEX.test(val) ? val : null;
+}
+
+/**
+ * Persists the user's selected active league UUID in a cookie.
+ *
+ * @param {import('@sveltejs/kit').Cookies} cookies
+ * @param {string} leagueId
+ */
+export function setActiveLeagueCookie(cookies, leagueId) {
+	if (UUID_REGEX.test(String(leagueId || ''))) {
+		cookies.set(ACTIVE_LEAGUE_COOKIE, String(leagueId), COOKIE_OPTS);
+	}
+}
+
+/**
+ * Clears the persisted active league cookie.
+ *
+ * @param {import('@sveltejs/kit').Cookies} cookies
+ */
+export function clearActiveLeagueCookie(cookies) {
+	cookies.delete(ACTIVE_LEAGUE_COOKIE, { path: '/' });
+}
+
 /**
  * Clears all auth cookies on logout or invalid refresh.
  *
@@ -49,6 +84,7 @@ export function clearSessionCookies(cookies) {
 	cookies.delete('sf6_refresh_token', { path: '/' });
 	cookies.delete('sf6_user_id', { path: '/' });
 	cookies.delete('sf6_username', { path: '/' });
+	clearActiveLeagueCookie(cookies);
 }
 
 /**

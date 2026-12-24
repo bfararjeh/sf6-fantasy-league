@@ -51,6 +51,36 @@
 			pending = false;
 		}
 	}
+
+	async function forgotPassword() {
+		if (pending) return;
+		const trimmed = email.trim();
+		if (!trimmed) {
+			SoundManager.play('error');
+			statusText = 'Enter your email above first, then click Forgot password?';
+			statusColor = '#FFD700';
+			return;
+		}
+		pending = true;
+		statusText = 'Sending password reset email...';
+		statusColor = '#555555';
+		try {
+			await apiRequest('/api/auth/forgot-password', {
+				method: 'POST',
+				body: { email: trimmed },
+			});
+			SoundManager.play('success');
+			statusText = 'Password reset link sent! Check your email.';
+			statusColor = '#4ade00';
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			SoundManager.play('error');
+			statusText = `Reset request failed: ${msg}`;
+			statusColor = '#FFD700';
+		} finally {
+			pending = false;
+		}
+	}
 </script>
 
 <!-- markup -->
@@ -79,8 +109,7 @@
 				class="sf-input h-7.5 w-full"
 			/>
 
-			<!-- Password reset link returns once `/reset-password` is implemented (Section 2 #6). -->
-			<div class="flex w-full items-center justify-center">
+			<div class="flex w-full items-center justify-between">
 				<button
 					type="button"
 					onclick={() => {
@@ -90,6 +119,14 @@
 					class="cursor-pointer border-0 bg-transparent text-[12px] text-[#007acc] hover:underline"
 				>
 					New user?
+				</button>
+				<button
+					type="button"
+					disabled={pending}
+					onclick={forgotPassword}
+					class="cursor-pointer border-0 bg-transparent text-[12px] text-[#007acc] hover:underline"
+				>
+					Forgot password?
 				</button>
 			</div>
 

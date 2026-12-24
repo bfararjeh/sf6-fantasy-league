@@ -44,7 +44,8 @@ export async function apiRequest(
 			res.status === 401 &&
 			typeof window !== 'undefined' &&
 			window.location.pathname !== '/login' &&
-			window.location.pathname !== '/signup'
+			window.location.pathname !== '/signup' &&
+			window.location.pathname !== '/reset-password'
 		) {
 			sessionStore.clear();
 			goto('/login');

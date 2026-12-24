@@ -102,6 +102,20 @@
 		}
 	});
 
+	let lastEventLeagueId = $state(/** @type {string | null | undefined} */ (undefined));
+	$effect(() => {
+		const lid = sessionStore.activeLeagueId;
+		if (lastEventLeagueId !== undefined && lastEventLeagueId !== lid) {
+			detailCache = {};
+			if (detailEvent && (activeTab === 'me' || activeTab === 'league')) {
+				const curTab = activeTab;
+				activeTab = null;
+				selectScoreTab(curTab);
+			}
+		}
+		lastEventLeagueId = lid;
+	});
+
 	let currentEvent = $derived(events[currentEventIdx] || null);
 
 	let statusBadge = $derived.by(() => {

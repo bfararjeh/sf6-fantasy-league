@@ -51,6 +51,7 @@
 	let utuCreateMyPlayer = $state(null);
 	/** @type {import('$lib/types.js').StandingPlayer | null} */
 	let utuCreateTheirPlayer = $state(null);
+	let utuNote = $state('');
 
 	/**
 	 * @type {{
@@ -218,6 +219,7 @@
 		utuSelectedMate = null;
 		utuCreateMyPlayer = null;
 		utuCreateTheirPlayer = null;
+		utuNote = '';
 		subView = 'utu_create';
 		SoundManager.play('loaded');
 	}
@@ -368,8 +370,10 @@
 							receiver_id: mate.user_id,
 							initiator_player: myName,
 							receiver_player: theirName,
+							note: utuNote.trim() || null,
 						},
 					});
+					utuNote = '';
 					await refreshTrades();
 					subView = 'main';
 					sessionStore.setStatus('Request sent successfully!', 1);
@@ -531,7 +535,12 @@
 														{/if}
 													</td>
 													<td class="px-3 py-2 text-[#666666]">
-														{formatUtcTimestamp(trade.completed_at, 'trade')}
+														<div>{formatUtcTimestamp(trade.completed_at, 'trade')}</div>
+														{#if trade.note}
+															<div class="mt-1 max-w-45 text-[11px] text-[#AAAAAA] italic">
+																"{trade.note}"
+															</div>
+														{/if}
 													</td>
 												</tr>
 											{/each}
@@ -829,6 +838,13 @@
 													</button>
 												</div>
 											</div>
+											{#if r.note}
+												<p
+													class="rounded-sm border border-[#2a2f5a] bg-[#0d122d] px-2.5 py-1.5 text-center text-[12px] text-[#CCCCCC] italic"
+												>
+													"{r.note}"
+												</p>
+											{/if}
 										</div>
 									{/each}
 								{/if}
@@ -900,6 +916,13 @@
 													X
 												</button>
 											</div>
+											{#if r.note}
+												<p
+													class="rounded-sm border border-[#2a2f5a] bg-[#0d122d] px-2.5 py-1.5 text-center text-[12px] text-[#CCCCCC] italic"
+												>
+													"{r.note}"
+												</p>
+											{/if}
 										</div>
 									{/each}
 								{/if}
@@ -1007,6 +1030,16 @@
 										</button>
 									{/each}
 								</div>
+							</div>
+							<div class="mt-2 flex w-full max-w-105 flex-col gap-1">
+								<input
+									type="text"
+									maxlength={120}
+									placeholder="Optional trade note (max 120 chars)..."
+									bind:value={utuNote}
+									disabled={busy}
+									class="sf-input h-8 w-full"
+								/>
 							</div>
 						</div>
 					{/if}

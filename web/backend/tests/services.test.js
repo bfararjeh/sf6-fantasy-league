@@ -209,13 +209,21 @@ test('LeagueService validation allows spaces/punctuation, rejects invalid chars,
 	assert.equal(await lsIn.setForfeit('Loser buys $20 lunch!'), true);
 	assert.deepEqual(baseInLeague._rpcs[0], {
 		name: 'set_forfeit',
-		params: { p_forfeit: 'Loser buys $20 lunch!' },
+		params: { p_league_id: 'l1', p_forfeit: 'Loser buys $20 lunch!' },
 	});
 
 	assert.equal(await lsIn.resetDraft(), true);
 	assert.deepEqual(baseInLeague._rpcs[1], {
 		name: 'reset_draft',
-		params: undefined,
+		params: { p_league_id: 'l1' },
+	});
+
+	await assert.rejects(() => lsIn.kickMember('bad-id'), /Invalid target/);
+	const targetUid = '33333333-3333-3333-3333-333333333333';
+	assert.equal(await lsIn.kickMember(targetUid), true);
+	assert.deepEqual(baseInLeague._rpcs[2], {
+		name: 'kick_member',
+		params: { p_league_id: 'l1', p_target_user_id: targetUid },
 	});
 
 	await assert.rejects(() => lsIn.sendChatMessage('   ', 'u1'), /between 1 and 128/);
@@ -233,14 +241,21 @@ test('TeamService delegates createTeam and draft picks to RPCs and validates inp
 	await ts.createTeam('Team Tokido');
 	assert.deepEqual(base._rpcs[0], {
 		name: 'create_team',
-		params: { p_team_name: 'Team Tokido' },
+		params: { p_league_id: 'l1', p_team_name: 'Team Tokido' },
+	});
+
+	await assert.rejects(() => ts.renameTeam('ab'), /between 4 and 24/);
+	assert.equal(await ts.renameTeam('Team Punk'), true);
+	assert.deepEqual(base._rpcs[1], {
+		name: 'rename_team',
+		params: { p_league_id: 'l1', p_team_name: 'Team Punk' },
 	});
 
 	await assert.rejects(() => ts.pickPlayer(''), /must be provided/);
 	assert.equal(await ts.pickPlayer('MenaRD'), true);
-	assert.deepEqual(base._rpcs[1], {
+	assert.deepEqual(base._rpcs[2], {
 		name: 'pick_player',
-		params: { p_player_name: 'MenaRD' },
+		params: { p_league_id: 'l1', p_player_name: 'MenaRD' },
 	});
 });
 
@@ -254,13 +269,19 @@ test('TradeService.createPlayerRequest rejects self-trades and delegates to crea
 		() => trades.createPlayerRequest(uidA, uidA, 'Tokido', 'Punk'),
 		/trade with yourself/,
 	);
-	assert.equal(await trades.createPlayerRequest(uidA, uidB, 'Tokido', 'Punk'), true);
+	await assert.rejects(
+		() => trades.createPlayerRequest(uidA, uidB, 'Tokido', 'Punk', 'a'.repeat(121)),
+		/120 characters/,
+	);
+	assert.equal(await trades.createPlayerRequest(uidA, uidB, 'Tokido', 'Punk', 'Fair swap?'), true);
 	assert.deepEqual(base._rpcs[0], {
 		name: 'create_player_request',
 		params: {
+			p_league_id: 'l1',
 			p_receiver_id: uidB,
 			p_initiator_player: 'Tokido',
 			p_receiver_player: 'Punk',
+			p_note: 'Fair swap?',
 		},
 	});
 });
@@ -351,12 +372,32 @@ test('TeamService.getFullTeamInfo sums both active and former player points', as
 	assert.equal(info.total_points, 70);
 });
 
-test('TradeService.getOpenRequests returns empty when no window is active and scopes to activeWindowId', async () => {
+test('TradeService.getOpenRequests returns empty when no window is active and scopes to activeWindowId and leagueId', async () => {
 	const base = makeMockBase({
+		leagueId: 'l1',
 		tables: {
 			trade_requests: [
-				{ request_id: 'r1', trade_window_id: 1, initiator_id: 'u1', receiver_id: 'u2' },
-				{ request_id: 'r2', trade_window_id: 2, initiator_id: 'u1', receiver_id: 'u2' },
+				{
+					request_id: 'r1',
+					league_id: 'l1',
+					trade_window_id: 1,
+					initiator_id: 'u1',
+					receiver_id: 'u2',
+				},
+				{
+					request_id: 'r2',
+					league_id: 'l1',
+					trade_window_id: 2,
+					initiator_id: 'u1',
+					receiver_id: 'u2',
+				},
+				{
+					request_id: 'r3',
+					league_id: 'l2',
+					trade_window_id: 2,
+					initiator_id: 'u1',
+					receiver_id: 'u2',
+				},
 			],
 		},
 	});
@@ -463,10 +504,27 @@ test('BaseService.getMyLeague memoizes duplicate lookups per request until inval
 	const mockSupabase = {
 		from: () => ({
 			select: () => ({
-				eq: async () => {
-					queryCount += 1;
-					return { data: [{ league_id: currentLeague }], error: null };
-				},
+				eq: () => ({
+					order: async () => {
+						queryCount += 1;
+						return {
+							data: [
+								{
+									league_id: currentLeague,
+									joined_at: '2026-03-01T00:00:00Z',
+									league: {
+										league_id: currentLeague,
+										league_name: 'FGC',
+										league_owner: 'user-1',
+										locked: false,
+										draft_complete: false,
+									},
+								},
+							],
+							error: null,
+						};
+					},
+				}),
 			}),
 		}),
 	};
@@ -671,19 +729,114 @@ test('TradeService rejectRequest and deleteRequest fail cleanly when the request
 	await assert.rejects(() => trades.deleteRequest('req-1'), /no longer exists/);
 });
 
-test('BaseService.getMyTeam scopes team lookup by active league_id', async () => {
+test('BaseService.getMyTeam scopes team lookup by active league_id and supports multi-league switching', async () => {
 	const base = makeMockBase({
 		userId: 'u1',
 		leagueId: 'league-new',
 		tables: {
-			managers: [{ user_id: 'u1', league_id: 'league-new' }],
+			league_members: [
+				{
+					user_id: 'u1',
+					league_id: 'league-new',
+					joined_at: '2026-03-02T00:00:00Z',
+					league: {
+						league_id: 'league-new',
+						league_name: 'New League',
+						league_owner: 'u1',
+						locked: false,
+						draft_complete: false,
+					},
+				},
+				{
+					user_id: 'u1',
+					league_id: 'league-old',
+					joined_at: '2026-03-01T00:00:00Z',
+					league: {
+						league_id: 'league-old',
+						league_name: 'Old League',
+						league_owner: 'u1',
+						locked: false,
+						draft_complete: false,
+					},
+				},
+			],
 			teams: [
 				{ team_id: 'team-old', team_owner: 'u1', league_id: 'league-old' },
 				{ team_id: 'team-new', team_owner: 'u1', league_id: 'league-new' },
 			],
 		},
 	});
-	// Restore real getMyTeam behavior instead of stubbed teamId
-	const realBase = new BaseService(base.supabase, 'u1', 'tok');
-	assert.equal(await realBase.getMyTeam(), 'team-new');
+	// Restore real getMyLeague/getMyTeam behavior with requestedLeagueId override
+	const realBase = new BaseService(base.supabase, 'u1', 'tok', null, 'league-old');
+	assert.equal(await realBase.getMyLeague(), 'league-old');
+	assert.equal(await realBase.getMyTeam(), 'team-old');
+
+	// Non-member UUID falls back to first joined league
+	const fallbackBase = new BaseService(base.supabase, 'u1', 'tok', null, 'league-not-mine');
+	assert.equal(await fallbackBase.getMyLeague(), 'league-new');
+	assert.equal(await fallbackBase.getMyTeam(), 'team-new');
+});
+
+test('LeaderboardService.getLeagueAnalytics computes league race, event MVPs, and team MVPs', async () => {
+	const base = makeMockBase({
+		leagueId: 'l1',
+		tables: {
+			events: [
+				{ id: 'e1', name: 'EVO', start_weekend: '2026-05-01T00:00:00Z', tier: 1, complete: true },
+				{ id: 'e2', name: 'CEO', start_weekend: '2026-06-01T00:00:00Z', tier: 2, complete: true },
+			],
+			teams: [
+				{
+					league_id: 'l1',
+					team_id: 't1',
+					team_name: 'Alpha',
+					owner: { user_id: 'u1', manager_name: 'Alice' },
+					roster: [
+						{
+							player_name: 'Tokido',
+							points: 150,
+							joined_at: '2026-03-01T00:00:00Z',
+							left_at: null,
+						},
+					],
+				},
+				{
+					league_id: 'l1',
+					team_id: 't2',
+					team_name: 'Beta',
+					owner: { user_id: 'u2', manager_name: 'Bob' },
+					roster: [
+						{ player_name: 'Punk', points: 90, joined_at: '2026-03-01T00:00:00Z', left_at: null },
+					],
+				},
+			],
+			trades: [
+				{
+					trade_id: 'tr1',
+					league_id: 'l1',
+					completed_at: '2026-05-15T00:00:00Z',
+					initiator_id: 'u1',
+					receiver_id: null,
+					initiator_player: 'Mago',
+					receiver_player: 'Tokido',
+					note: null,
+				},
+			],
+			score_history: [
+				{ event: 'e1', player: 'Tokido', points: 100 },
+				{ event: 'e1', player: 'Punk', points: 40 },
+				{ event: 'e2', player: 'Tokido', points: 50 },
+				{ event: 'e2', player: 'Punk', points: 50 },
+			],
+		},
+	});
+
+	const lb = new LeaderboardService(base);
+	const analytics = await lb.getLeagueAnalytics();
+	assert.equal(analytics.league_id, 'l1');
+	assert.equal(analytics.league_race.events.length, 2);
+	assert.deepEqual(analytics.league_race.teams.find((t) => t.user_id === 'u1')?.series, [100, 150]);
+	assert.equal(analytics.event_mvps[0].mvp_manager_name, 'Alice');
+	assert.equal(analytics.team_mvps.find((t) => t.user_id === 'u1')?.mvp_player, 'Tokido');
+	assert.equal(analytics.trade_value[0].receiver_name, 'Pool');
 });

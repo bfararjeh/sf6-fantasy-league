@@ -1,16 +1,96 @@
 <script>
+	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 
 	let bgmVol = $state(Math.round(SoundManager.getBgmVolume() * 100));
 	let sfxVol = $state(Math.round(SoundManager.getEffectsVolume() * 100));
 
+	let tradeEmailOptIn = $state(true);
+	let prefsSaving = $state(false);
+	let passwordFormOpen = $state(false);
+	let newPassword = $state('');
+	let confirmPassword = $state('');
+	let passwordPending = $state(false);
+	let settingsFeedback = $state('');
+	let settingsError = $state(false);
+
 	$effect(() => {
 		if (sessionStore.settingsOpen) {
 			bgmVol = Math.round(SoundManager.getBgmVolume() * 100);
 			sfxVol = Math.round(SoundManager.getEffectsVolume() * 100);
+			settingsFeedback = '';
+			settingsError = false;
+			if (sessionStore.userId) {
+				apiRequest('/api/auth/preferences')
+					.then((res) => {
+						tradeEmailOptIn = res.trade_email_opt_in !== false;
+					})
+					.catch(() => {});
+			}
+		} else {
+			passwordFormOpen = false;
+			newPassword = '';
+			confirmPassword = '';
 		}
 	});
+
+	async function toggleTradeEmails() {
+		if (prefsSaving) return;
+		const nextVal = !tradeEmailOptIn;
+		prefsSaving = true;
+		settingsFeedback = '';
+		settingsError = false;
+		try {
+			const res = await apiRequest('/api/auth/preferences', {
+				method: 'PATCH',
+				body: { trade_email_opt_in: nextVal },
+			});
+			tradeEmailOptIn = Boolean(res.trade_email_opt_in);
+			SoundManager.play('button');
+		} catch (err) {
+			settingsError = true;
+			settingsFeedback = err instanceof Error ? err.message : 'Failed to save preference.';
+		} finally {
+			prefsSaving = false;
+		}
+	}
+
+	/** @param {SubmitEvent} e */
+	async function submitPasswordChange(e) {
+		e.preventDefault();
+		if (passwordPending) return;
+		settingsFeedback = '';
+		settingsError = false;
+		if (newPassword.length < 8) {
+			settingsError = true;
+			settingsFeedback = 'Password must be at least 8 characters.';
+			return;
+		}
+		if (newPassword !== confirmPassword) {
+			settingsError = true;
+			settingsFeedback = 'Passwords do not match.';
+			return;
+		}
+		passwordPending = true;
+		try {
+			await apiRequest('/api/auth/update-password', {
+				method: 'POST',
+				body: { new_password: newPassword },
+			});
+			newPassword = '';
+			confirmPassword = '';
+			passwordFormOpen = false;
+			settingsFeedback = 'Password updated successfully!';
+			SoundManager.play('success');
+		} catch (err) {
+			settingsError = true;
+			settingsFeedback = err instanceof Error ? err.message : 'Failed to update password.';
+			SoundManager.play('error');
+		} finally {
+			passwordPending = false;
+		}
+	}
 </script>
 
 <!-- markup -->
@@ -34,7 +114,7 @@
 		}}
 	>
 		<div
-			class="flex w-70 flex-col gap-5 rounded-lg border border-[#353f8f] bg-primary-bg p-5 text-white shadow-2xl"
+			class="flex w-80 max-w-[92vw] flex-col gap-4 rounded-lg border border-[#353f8f] bg-primary-bg p-5 text-white shadow-2xl"
 		>
 			<div class="flex items-center justify-between">
 				<span class="text-[14px] font-bold">Settings</span>
@@ -79,6 +159,61 @@
 					class="flex-1 cursor-pointer accent-btn-primary"
 				/>
 			</div>
+
+			{#if sessionStore.userId}
+				<div class="h-px bg-[#2A2F5A]"></div>
+
+				<label class="flex cursor-pointer items-center justify-between gap-2 text-[13px]">
+					<span>Trade Email Alerts</span>
+					<input
+						type="checkbox"
+						checked={tradeEmailOptIn}
+						disabled={prefsSaving}
+						onchange={toggleTradeEmails}
+						class="size-4 cursor-pointer accent-btn-primary"
+					/>
+				</label>
+
+				<button
+					type="button"
+					class="btn-a w-full text-[13px]"
+					onclick={() => {
+						passwordFormOpen = !passwordFormOpen;
+						settingsFeedback = '';
+						SoundManager.play('button');
+					}}
+				>
+					{passwordFormOpen ? 'Cancel Password Change' : 'Change Password'}
+				</button>
+
+				{#if passwordFormOpen}
+					<form onsubmit={submitPasswordChange} class="flex flex-col gap-2">
+						<input
+							type="password"
+							placeholder="New password (min 8 chars)"
+							bind:value={newPassword}
+							disabled={passwordPending}
+							class="sf-input h-8 w-full"
+						/>
+						<input
+							type="password"
+							placeholder="Confirm new password"
+							bind:value={confirmPassword}
+							disabled={passwordPending}
+							class="sf-input h-8 w-full"
+						/>
+						<button type="submit" disabled={passwordPending} class="btn-f w-full text-[13px]">
+							{passwordPending ? 'Updating...' : 'Save Password'}
+						</button>
+					</form>
+				{/if}
+
+				{#if settingsFeedback}
+					<p class="text-center text-[12px] {settingsError ? 'text-[#FFD700]' : 'text-[#4ade00]'}">
+						{settingsFeedback}
+					</p>
+				{/if}
+			{/if}
 
 			<div class="flex items-center justify-around pt-1">
 				<a

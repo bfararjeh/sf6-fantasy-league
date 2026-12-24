@@ -4,16 +4,33 @@
 -- Private RLS Helper Functions
 -- ---------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION private.my_league_id()
- RETURNS uuid
+CREATE OR REPLACE FUNCTION private.is_league_member(p_league_id uuid)
+ RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  SELECT m.league_id
-  FROM public.managers m
-  WHERE m.user_id = (SELECT auth.uid())
-  LIMIT 1;
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.league_members lm
+    WHERE lm.league_id = p_league_id
+      AND lm.user_id = (SELECT auth.uid())
+  );
+$function$;
+
+CREATE OR REPLACE FUNCTION private.shares_league_with(p_other_user_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.league_members lm1
+    JOIN public.league_members lm2 ON lm1.league_id = lm2.league_id
+    WHERE lm1.user_id = (SELECT auth.uid())
+      AND lm2.user_id = p_other_user_id
+  );
 $function$;
 
 CREATE OR REPLACE FUNCTION private.my_manager_name()
@@ -184,12 +201,12 @@ BEGIN
   INSERT INTO public.trades (
     league_id, initiator_id, receiver_id,
     initiator_player, receiver_player,
-    trade_window_id, completed_at
+    trade_window_id, completed_at, note
   )
   VALUES (
     v_request.league_id, v_request.initiator_id, v_request.receiver_id,
     v_request.initiator_player, v_request.receiver_player,
-    v_request.trade_window_id, NOW()
+    v_request.trade_window_id, NOW(), v_request.note
   );
 
   DELETE FROM public.trade_requests
@@ -227,38 +244,36 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.assign_draft_order(p_ordered_usernames text[])
+CREATE OR REPLACE FUNCTION public.assign_draft_order(p_league_id uuid, p_ordered_usernames text[])
  RETURNS boolean
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid           uuid := (SELECT auth.uid());
-  v_league_id     uuid;
-  v_owner         uuid;
-  v_locked        boolean;
-  v_member_count  int;
-  v_draft_order   uuid[] := ARRAY[]::uuid[];
-  v_name          text;
-  v_matched_uid   uuid;
+  v_uid          uuid := (SELECT auth.uid());
+  v_owner        uuid;
+  v_locked       boolean;
+  v_member_count int;
+  v_draft_order  uuid[] := ARRAY[]::uuid[];
+  v_name         text;
+  v_matched_uid  uuid;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  SELECT m.league_id INTO v_league_id
-  FROM public.managers m
-  WHERE m.user_id = v_uid;
-
-  IF v_league_id IS NULL THEN
-    RAISE EXCEPTION 'You are not currently in a league.';
+  IF p_league_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are not currently in this league.';
   END IF;
 
   SELECT l.league_owner, l.locked
   INTO v_owner, v_locked
   FROM public.leagues l
-  WHERE l.league_id = v_league_id
+  WHERE l.league_id = p_league_id
   FOR UPDATE;
 
   IF v_owner IS DISTINCT FROM v_uid THEN
@@ -270,8 +285,8 @@ BEGIN
   END IF;
 
   SELECT COUNT(*) INTO v_member_count
-  FROM public.managers m
-  WHERE m.league_id = v_league_id;
+  FROM public.league_members lm
+  WHERE lm.league_id = p_league_id;
 
   IF p_ordered_usernames IS NULL OR COALESCE(array_length(p_ordered_usernames, 1), 0) <> v_member_count THEN
     RAISE EXCEPTION 'Draft order list must consist of all managers in the league.';
@@ -279,12 +294,13 @@ BEGIN
 
   FOREACH v_name IN ARRAY p_ordered_usernames
   LOOP
-    SELECT m.user_id INTO v_matched_uid
-    FROM public.managers m
-    WHERE m.league_id = v_league_id
+    SELECT lm.user_id INTO v_matched_uid
+    FROM public.league_members lm
+    JOIN public.managers m ON m.user_id = lm.user_id
+    WHERE lm.league_id = p_league_id
       AND lower(m.manager_name) = lower(trim(v_name))
-      AND NOT (m.user_id = ANY(v_draft_order))
-    ORDER BY m.user_id
+      AND NOT (lm.user_id = ANY(v_draft_order))
+    ORDER BY lm.user_id
     LIMIT 1;
 
     IF v_matched_uid IS NULL THEN
@@ -297,45 +313,43 @@ BEGIN
   UPDATE public.leagues
   SET draft_order = to_jsonb(v_draft_order),
       pick_turn = v_draft_order[1]
-  WHERE league_id = v_league_id
+  WHERE league_id = p_league_id
     AND league_owner = v_uid;
 
   RETURN true;
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.begin_draft()
+CREATE OR REPLACE FUNCTION public.begin_draft(p_league_id uuid)
  RETURNS boolean
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid           uuid := (SELECT auth.uid());
-  v_league_id     uuid;
-  v_owner         uuid;
-  v_locked        boolean;
-  v_draft_order   jsonb;
-  v_member_count  int;
-  v_distinct_ord  int;
-  v_has_mismatch  boolean;
+  v_uid          uuid := (SELECT auth.uid());
+  v_owner        uuid;
+  v_locked       boolean;
+  v_draft_order  jsonb;
+  v_member_count int;
+  v_distinct_ord int;
+  v_has_mismatch boolean;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  SELECT m.league_id INTO v_league_id
-  FROM public.managers m
-  WHERE m.user_id = v_uid;
-
-  IF v_league_id IS NULL THEN
-    RAISE EXCEPTION 'You are not currently in a league.';
+  IF p_league_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are not currently in this league.';
   END IF;
 
   SELECT l.league_owner, l.locked, l.draft_order
   INTO v_owner, v_locked, v_draft_order
   FROM public.leagues l
-  WHERE l.league_id = v_league_id
+  WHERE l.league_id = p_league_id
   FOR UPDATE;
 
   IF v_owner IS DISTINCT FROM v_uid THEN
@@ -351,8 +365,8 @@ BEGIN
   END IF;
 
   SELECT COUNT(*) INTO v_member_count
-  FROM public.managers m
-  WHERE m.league_id = v_league_id;
+  FROM public.league_members lm
+  WHERE lm.league_id = p_league_id;
 
   IF v_member_count < 2 THEN
     RAISE EXCEPTION 'A league must have at least 2 managers to begin the draft.';
@@ -363,12 +377,12 @@ BEGIN
 
   SELECT EXISTS (
     SELECT 1
-    FROM public.managers m
-    WHERE m.league_id = v_league_id
+    FROM public.league_members lm
+    WHERE lm.league_id = p_league_id
       AND NOT EXISTS (
         SELECT 1
         FROM jsonb_array_elements_text(v_draft_order) AS e
-        WHERE e::uuid = m.user_id
+        WHERE e::uuid = lm.user_id
       )
   ) INTO v_has_mismatch;
 
@@ -380,7 +394,7 @@ BEGIN
 
   UPDATE public.leagues
   SET locked = true
-  WHERE league_id = v_league_id
+  WHERE league_id = p_league_id
     AND league_owner = v_uid;
 
   RETURN true;
@@ -394,17 +408,18 @@ CREATE OR REPLACE FUNCTION public.compute_global_stats()
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_run_at timestamptz := date_trunc('hour', now());
-  v_managers_count int;
-  v_leagues_count int;
+  v_run_at                timestamptz := date_trunc('hour', now());
+  v_managers_count        int;
+  v_leagues_count         int;
   v_unique_players_picked int;
-  v_trades_count int;
-  v_best_scoring_team jsonb;
-  v_players_by_region jsonb;
-  v_most_picked jsonb;
-  v_least_picked jsonb;
-  v_tier_whore jsonb;
-  v_metadata jsonb;
+  v_trades_count          int;
+  v_best_scoring_team     jsonb;
+  v_top_teams             jsonb;
+  v_players_by_region     jsonb;
+  v_most_picked           jsonb;
+  v_least_picked          jsonb;
+  v_tier_whore            jsonb;
+  v_metadata              jsonb;
 BEGIN
   SELECT COUNT(*) INTO v_managers_count FROM public.managers;
   SELECT COUNT(*) INTO v_leagues_count FROM public.leagues;
@@ -413,20 +428,61 @@ BEGIN
   WHERE left_at IS NULL;
   SELECT COUNT(*) INTO v_trades_count FROM public.trades;
 
-  SELECT to_jsonb(trow) INTO v_best_scoring_team
-  FROM (
+  SELECT COALESCE((
+    SELECT to_jsonb(trow)
+    FROM (
+      SELECT
+        m.user_id AS user_id,
+        m.manager_name AS username,
+        t.team_name AS teamname,
+        l.league_name AS league_name,
+        COALESCE(SUM(tp.points), 0) AS total_points
+      FROM public.teams t
+      LEFT JOIN public.leagues l ON l.league_id = t.league_id
+      LEFT JOIN public.team_players tp ON tp.team_id = t.team_id
+      LEFT JOIN public.managers m ON m.user_id = t.team_owner
+      GROUP BY m.user_id, m.manager_name, t.team_name, l.league_name, t.team_id, t.team_owner, t.created_at
+      ORDER BY total_points DESC, t.created_at ASC
+      LIMIT 1
+    ) trow
+  ), '{}'::jsonb) INTO v_best_scoring_team;
+
+  WITH ranked AS (
     SELECT
-      m.user_id AS user_id,
+      RANK() OVER (ORDER BY COALESCE(SUM(tp.points), 0) DESC) AS rank,
+      t.team_id,
+      t.league_id,
+      l.league_name,
+      m.user_id,
       m.manager_name AS username,
       t.team_name AS teamname,
-      COALESCE(SUM(tp.points), 0) AS total_points
+      COALESCE(SUM(tp.points), 0) AS total_points,
+      t.created_at
     FROM public.teams t
+    LEFT JOIN public.leagues l ON l.league_id = t.league_id
     LEFT JOIN public.team_players tp ON tp.team_id = t.team_id
     LEFT JOIN public.managers m ON m.user_id = t.team_owner
-    GROUP BY m.user_id, m.manager_name, t.team_name, t.team_id, t.team_owner
-    ORDER BY total_points DESC
-    LIMIT 1
-  ) trow;
+    GROUP BY t.team_id, t.league_id, l.league_name, m.user_id, m.manager_name, t.team_name, t.created_at
+    ORDER BY total_points DESC, t.created_at ASC, t.team_name ASC
+    LIMIT 50
+  )
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'rank', rank,
+        'team_id', team_id,
+        'league_id', league_id,
+        'league_name', league_name,
+        'user_id', user_id,
+        'username', username,
+        'teamname', teamname,
+        'total_points', total_points
+      )
+      ORDER BY rank ASC, created_at ASC, teamname ASC
+    ),
+    '[]'::jsonb
+  ) INTO v_top_teams
+  FROM ranked;
 
   SELECT COALESCE(jsonb_agg(row_to_json(pb) ORDER BY pb.player_count DESC), '[]'::jsonb)
     INTO v_players_by_region
@@ -502,13 +558,13 @@ BEGIN
   INSERT INTO public.global_stats (
     run_at,
     managers_count, leagues_count, unique_players_picked, trades_count,
-    best_scoring_team, players_by_region, most_picked_players, least_picked_players,
+    best_scoring_team, top_teams, players_by_region, most_picked_players, least_picked_players,
     tier_whore, metadata
   )
   VALUES (
     v_run_at,
     v_managers_count, v_leagues_count, v_unique_players_picked, v_trades_count,
-    v_best_scoring_team, v_players_by_region, v_most_picked, v_least_picked,
+    v_best_scoring_team, v_top_teams, v_players_by_region, v_most_picked, v_least_picked,
     v_tier_whore, v_metadata
   )
   ON CONFLICT (run_at) DO UPDATE
@@ -518,6 +574,7 @@ BEGIN
     unique_players_picked = EXCLUDED.unique_players_picked,
     trades_count = EXCLUDED.trades_count,
     best_scoring_team = EXCLUDED.best_scoring_team,
+    top_teams = EXCLUDED.top_teams,
     players_by_region = EXCLUDED.players_by_region,
     most_picked_players = EXCLUDED.most_picked_players,
     least_picked_players = EXCLUDED.least_picked_players,
@@ -533,26 +590,16 @@ CREATE OR REPLACE FUNCTION public.create_league(p_league_name text)
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid             uuid := (SELECT auth.uid());
-  v_existing_league uuid;
-  v_league_id       uuid;
-  v_name            text := trim(COALESCE(p_league_name, ''));
+  v_uid       uuid := (SELECT auth.uid());
+  v_league_id uuid;
+  v_name      text := trim(COALESCE(p_league_name, ''));
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  SELECT m.league_id INTO v_existing_league
-  FROM public.managers m
-  WHERE m.user_id = v_uid
-  FOR UPDATE;
-
-  IF NOT FOUND THEN
+  IF NOT EXISTS (SELECT 1 FROM public.managers m WHERE m.user_id = v_uid) THEN
     RAISE EXCEPTION 'Manager profile not found.';
-  END IF;
-
-  IF v_existing_league IS NOT NULL THEN
-    RAISE EXCEPTION 'User is already in a league.';
   END IF;
 
   IF char_length(v_name) < 4 OR char_length(v_name) > 24 THEN
@@ -567,42 +614,50 @@ BEGIN
   VALUES (v_name, v_uid, false)
   RETURNING league_id INTO v_league_id;
 
-  UPDATE public.managers
-  SET league_id = v_league_id
-  WHERE user_id = v_uid;
+  PERFORM set_config('app.skip_join_history', 'true', true);
+  INSERT INTO public.league_members (league_id, user_id)
+  VALUES (v_league_id, v_uid);
 
   RETURN v_league_id;
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.create_player_request(p_receiver_id uuid, p_initiator_player text, p_receiver_player text)
+CREATE OR REPLACE FUNCTION public.create_player_request(p_league_id uuid, p_receiver_id uuid, p_initiator_player text, p_receiver_player text, p_note text DEFAULT NULL::text)
  RETURNS boolean
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid               uuid := (SELECT auth.uid());
-  v_window_id         int;
-  v_league_id         uuid;
-  v_draft_complete    boolean;
-  v_receiver_league   uuid;
-  v_initiator_team    uuid;
-  v_receiver_team     uuid;
-  v_init_trades       int;
-  v_rec_trades        int;
-  v_open_outgoing     int;
+  v_uid            uuid := (SELECT auth.uid());
+  v_window_id      int;
+  v_draft_complete boolean;
+  v_initiator_team uuid;
+  v_receiver_team  uuid;
+  v_init_trades    int;
+  v_rec_trades     int;
+  v_open_outgoing  int;
+  v_note           text := NULLIF(trim(COALESCE(p_note, '')), '');
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  IF p_receiver_id IS NULL THEN
-    RAISE EXCEPTION 'Invalid user ID.';
+  IF p_league_id IS NULL OR p_receiver_id IS NULL THEN
+    RAISE EXCEPTION 'Invalid league or user ID.';
   END IF;
 
   IF p_receiver_id = v_uid THEN
     RAISE EXCEPTION 'You cannot trade with yourself.';
+  END IF;
+
+  IF v_note IS NOT NULL THEN
+    IF char_length(v_note) > 120 THEN
+      RAISE EXCEPTION 'Trade note must be 120 characters or less.';
+    END IF;
+    IF v_note ~ '[<>]' THEN
+      RAISE EXCEPTION 'Trade note contains unsupported characters.';
+    END IF;
   END IF;
 
   SELECT tw.id INTO v_window_id
@@ -616,37 +671,31 @@ BEGIN
     RAISE EXCEPTION 'You are not in an active trade window!';
   END IF;
 
-  SELECT m.league_id INTO v_league_id
-  FROM public.managers m
-  WHERE m.user_id = v_uid;
-
-  IF v_league_id IS NULL THEN
-    RAISE EXCEPTION 'You are not in a league!';
+  IF NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are not a member of this league.';
   END IF;
 
   SELECT l.draft_complete INTO v_draft_complete
   FROM public.leagues l
-  WHERE l.league_id = v_league_id;
+  WHERE l.league_id = p_league_id;
 
   IF COALESCE(v_draft_complete, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'Cannot trade until your league draft is complete.';
   END IF;
 
-  SELECT m.league_id INTO v_receiver_league
-  FROM public.managers m
-  WHERE m.user_id = p_receiver_id;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Receiver not found.';
-  END IF;
-
-  IF v_receiver_league IS DISTINCT FROM v_league_id THEN
-    RAISE EXCEPTION 'You are not in the same league as the receiver!';
+  IF NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = p_receiver_id
+  ) THEN
+    RAISE EXCEPTION 'Receiver is not in this league!';
   END IF;
 
   SELECT t.team_id INTO v_initiator_team
   FROM public.teams t
-  WHERE t.league_id = v_league_id AND t.team_owner = v_uid;
+  WHERE t.league_id = p_league_id AND t.team_owner = v_uid;
 
   IF v_initiator_team IS NULL THEN
     RAISE EXCEPTION 'You do not have a team!';
@@ -663,7 +712,7 @@ BEGIN
 
   SELECT t.team_id INTO v_receiver_team
   FROM public.teams t
-  WHERE t.league_id = v_league_id AND t.team_owner = p_receiver_id;
+  WHERE t.league_id = p_league_id AND t.team_owner = p_receiver_id;
 
   IF v_receiver_team IS NULL THEN
     RAISE EXCEPTION 'Receiver does not have a team!';
@@ -680,7 +729,7 @@ BEGIN
 
   SELECT COUNT(*) INTO v_init_trades
   FROM public.trades tr
-  WHERE tr.league_id = v_league_id
+  WHERE tr.league_id = p_league_id
     AND tr.trade_window_id = v_window_id
     AND (tr.initiator_id = v_uid OR tr.receiver_id = v_uid);
 
@@ -690,7 +739,7 @@ BEGIN
 
   SELECT COUNT(*) INTO v_rec_trades
   FROM public.trades tr
-  WHERE tr.league_id = v_league_id
+  WHERE tr.league_id = p_league_id
     AND tr.trade_window_id = v_window_id
     AND (tr.initiator_id = p_receiver_id OR tr.receiver_id = p_receiver_id);
 
@@ -700,7 +749,7 @@ BEGIN
 
   SELECT COUNT(*) INTO v_open_outgoing
   FROM public.trade_requests r
-  WHERE r.league_id = v_league_id
+  WHERE r.league_id = p_league_id
     AND r.trade_window_id = v_window_id
     AND r.initiator_id = v_uid;
 
@@ -710,7 +759,7 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM public.trade_requests r
-    WHERE r.league_id = v_league_id
+    WHERE r.league_id = p_league_id
       AND r.trade_window_id = v_window_id
       AND r.initiator_id = v_uid
       AND r.receiver_id = p_receiver_id
@@ -722,45 +771,52 @@ BEGIN
 
   INSERT INTO public.trade_requests (
     initiator_id, receiver_id, league_id,
-    initiator_player, receiver_player, trade_window_id
+    initiator_player, receiver_player, trade_window_id, note
   )
   VALUES (
-    v_uid, p_receiver_id, v_league_id,
-    p_initiator_player, p_receiver_player, v_window_id
+    v_uid, p_receiver_id, p_league_id,
+    p_initiator_player, p_receiver_player, v_window_id, v_note
   );
 
   RETURN true;
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.create_team(p_team_name text)
+CREATE OR REPLACE FUNCTION public.create_team(p_league_id uuid, p_team_name text)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid        uuid := (SELECT auth.uid());
-  v_league_id  uuid;
-  v_team_id    uuid;
-  v_name       text := trim(COALESCE(p_team_name, ''));
+  v_uid            uuid := (SELECT auth.uid());
+  v_draft_complete boolean;
+  v_team_id        uuid;
+  v_name           text := trim(COALESCE(p_team_name, ''));
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  SELECT m.league_id INTO v_league_id
-  FROM public.managers m
-  WHERE m.user_id = v_uid
+  IF p_league_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are not in this league!';
+  END IF;
+
+  SELECT l.draft_complete INTO v_draft_complete
+  FROM public.leagues l
+  WHERE l.league_id = p_league_id
   FOR UPDATE;
 
-  IF v_league_id IS NULL THEN
-    RAISE EXCEPTION 'You are not in a league!';
+  IF COALESCE(v_draft_complete, false) IS TRUE THEN
+    RAISE EXCEPTION 'Cannot create a team after the draft is complete.';
   END IF;
 
   IF EXISTS (
     SELECT 1 FROM public.teams t
-    WHERE t.league_id = v_league_id AND t.team_owner = v_uid
+    WHERE t.league_id = p_league_id AND t.team_owner = v_uid
   ) THEN
     RAISE EXCEPTION 'You already have a team!';
   END IF;
@@ -774,7 +830,7 @@ BEGIN
   END IF;
 
   INSERT INTO public.teams (league_id, team_owner, team_name)
-  VALUES (v_league_id, v_uid, v_name)
+  VALUES (p_league_id, v_uid, v_name)
   RETURNING team_id INTO v_team_id;
 
   RETURN v_team_id;
@@ -871,9 +927,8 @@ CREATE OR REPLACE FUNCTION public.execute_pool_trade(p_initiator_id uuid, p_leag
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid             uuid := (SELECT auth.uid());
-  v_caller_league   uuid;
-  v_draft_complete  boolean;
+  v_uid            uuid := (SELECT auth.uid());
+  v_draft_complete boolean;
   v_window_active   boolean;
   v_trade_count     int;
   v_team_id         uuid;
@@ -891,11 +946,10 @@ BEGIN
     RAISE EXCEPTION 'Cannot execute a pool trade on behalf of another user.';
   END IF;
 
-  SELECT m.league_id INTO v_caller_league
-  FROM public.managers m
-  WHERE m.user_id = v_uid;
-
-  IF v_caller_league IS DISTINCT FROM p_league_id THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
     RAISE EXCEPTION 'You are not a member of this league.';
   END IF;
 
@@ -1054,8 +1108,8 @@ BEGIN
     RAISE EXCEPTION 'Username must only include letters, numbers, hyphens, underscores, and apostrophes.';
   END IF;
 
-  INSERT INTO public.managers (user_id, manager_name, league_id)
-  VALUES (NEW.id, v_name, NULL)
+  INSERT INTO public.managers (user_id, manager_name)
+  VALUES (NEW.id, v_name)
   ON CONFLICT (user_id) DO NOTHING;
 
   RETURN NEW;
@@ -1069,11 +1123,10 @@ CREATE OR REPLACE FUNCTION public.join_league(p_league_id uuid)
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid             uuid := (SELECT auth.uid());
-  v_existing_league uuid;
-  v_locked          boolean;
-  v_draft_order     jsonb;
-  v_member_count    int;
+  v_uid          uuid := (SELECT auth.uid());
+  v_locked       boolean;
+  v_draft_order  jsonb;
+  v_member_count int;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
@@ -1083,17 +1136,8 @@ BEGIN
     RAISE EXCEPTION 'League not found.';
   END IF;
 
-  SELECT m.league_id INTO v_existing_league
-  FROM public.managers m
-  WHERE m.user_id = v_uid
-  FOR UPDATE;
-
-  IF NOT FOUND THEN
+  IF NOT EXISTS (SELECT 1 FROM public.managers m WHERE m.user_id = v_uid) THEN
     RAISE EXCEPTION 'Manager profile not found.';
-  END IF;
-
-  IF v_existing_league IS NOT NULL THEN
-    RAISE EXCEPTION 'User is already in a league.';
   END IF;
 
   SELECT l.locked, l.draft_order INTO v_locked, v_draft_order
@@ -1109,23 +1153,105 @@ BEGIN
     RAISE EXCEPTION 'League is currently closed for joining.';
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are already in this league.';
+  END IF;
+
   SELECT COUNT(*) INTO v_member_count
-  FROM public.managers m
-  WHERE m.league_id = p_league_id;
+  FROM public.league_members lm
+  WHERE lm.league_id = p_league_id;
 
   IF v_member_count >= 5 THEN
     RAISE EXCEPTION 'League is full.';
   END IF;
 
-  UPDATE public.managers
-  SET league_id = p_league_id
-  WHERE user_id = v_uid;
+  INSERT INTO public.league_members (league_id, user_id)
+  VALUES (p_league_id, v_uid);
 
   IF v_draft_order IS NOT NULL THEN
     UPDATE public.leagues
     SET draft_order = NULL, pick_turn = NULL
     WHERE league_id = p_league_id;
   END IF;
+
+  RETURN true;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.kick_member(p_league_id uuid, p_target_user_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_uid         uuid := (SELECT auth.uid());
+  v_owner       uuid;
+  v_locked      boolean;
+  v_draft_order jsonb;
+  v_owner_name  text;
+  v_target_name text;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
+  IF p_league_id IS NULL OR p_target_user_id IS NULL THEN
+    RAISE EXCEPTION 'League and target member are required.';
+  END IF;
+
+  SELECT l.league_owner, l.locked, l.draft_order
+  INTO v_owner, v_locked, v_draft_order
+  FROM public.leagues l
+  WHERE l.league_id = p_league_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'League not found.';
+  END IF;
+
+  IF v_owner IS DISTINCT FROM v_uid THEN
+    RAISE EXCEPTION 'Only the league owner can kick members.';
+  END IF;
+
+  IF v_locked THEN
+    RAISE EXCEPTION 'Cannot kick members once the draft has begun.';
+  END IF;
+
+  IF p_target_user_id = v_uid THEN
+    RAISE EXCEPTION 'You cannot kick yourself from the league.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = p_target_user_id
+  ) THEN
+    RAISE EXCEPTION 'Member is not in this league.';
+  END IF;
+
+  SELECT m.manager_name INTO v_owner_name FROM public.managers m WHERE m.user_id = v_uid;
+  SELECT m.manager_name INTO v_target_name FROM public.managers m WHERE m.user_id = p_target_user_id;
+
+  DELETE FROM public.teams
+  WHERE league_id = p_league_id AND team_owner = p_target_user_id;
+
+  PERFORM set_config('app.skip_leave_history', 'true', true);
+  DELETE FROM public.league_members
+  WHERE league_id = p_league_id AND user_id = p_target_user_id;
+
+  IF v_draft_order IS NOT NULL THEN
+    UPDATE public.leagues
+    SET draft_order = NULL, pick_turn = NULL
+    WHERE league_id = p_league_id;
+  END IF;
+
+  PERFORM public.append_league_history(
+    p_league_id,
+    '|1' || COALESCE(v_owner_name, 'Owner') || ' has kicked |1' || COALESCE(v_target_name, 'a manager') || ' from the league.'
+  );
 
   RETURN true;
 END;
@@ -1255,37 +1381,34 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.leave_league()
+CREATE OR REPLACE FUNCTION public.leave_league(p_league_id uuid)
  RETURNS boolean
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid           uuid := (SELECT auth.uid());
-  v_league_id     uuid;
-  v_owner         uuid;
-  v_locked        boolean;
-  v_draft_order   jsonb;
-  v_member_count  int;
+  v_uid          uuid := (SELECT auth.uid());
+  v_owner        uuid;
+  v_locked       boolean;
+  v_draft_order  jsonb;
+  v_member_count int;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  SELECT m.league_id INTO v_league_id
-  FROM public.managers m
-  WHERE m.user_id = v_uid
-  FOR UPDATE;
-
-  IF v_league_id IS NULL THEN
-    RAISE EXCEPTION 'User is not in a league.';
+  IF p_league_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'User is not in this league.';
   END IF;
 
   SELECT l.league_owner, l.locked, l.draft_order
   INTO v_owner, v_locked, v_draft_order
   FROM public.leagues l
-  WHERE l.league_id = v_league_id
+  WHERE l.league_id = p_league_id
   FOR UPDATE;
 
   IF NOT FOUND OR v_locked THEN
@@ -1293,31 +1416,31 @@ BEGIN
   END IF;
 
   SELECT COUNT(*) INTO v_member_count
-  FROM public.managers m
-  WHERE m.league_id = v_league_id;
+  FROM public.league_members lm
+  WHERE lm.league_id = p_league_id;
 
   IF v_owner = v_uid THEN
     IF v_member_count <> 1 THEN
       RAISE EXCEPTION 'You cannot leave a league you own that is not empty!';
     END IF;
 
+    PERFORM set_config('app.skip_leave_history', 'true', true);
     DELETE FROM public.teams
-    WHERE league_id = v_league_id AND team_owner = v_uid;
+    WHERE league_id = p_league_id AND team_owner = v_uid;
 
     DELETE FROM public.leagues
-    WHERE league_id = v_league_id;
+    WHERE league_id = p_league_id;
   ELSE
     DELETE FROM public.teams
-    WHERE league_id = v_league_id AND team_owner = v_uid;
+    WHERE league_id = p_league_id AND team_owner = v_uid;
 
-    UPDATE public.managers
-    SET league_id = NULL
-    WHERE user_id = v_uid;
+    DELETE FROM public.league_members
+    WHERE league_id = p_league_id AND user_id = v_uid;
 
     IF v_draft_order IS NOT NULL THEN
       UPDATE public.leagues
       SET draft_order = NULL, pick_turn = NULL
-      WHERE league_id = v_league_id;
+      WHERE league_id = p_league_id;
     END IF;
   END IF;
 
@@ -1325,7 +1448,7 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.managers_to_league_history()
+CREATE OR REPLACE FUNCTION public.league_members_to_league_history()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -1335,40 +1458,50 @@ DECLARE
   _manager_name text;
   _league_name text;
 BEGIN
-  IF TG_TABLE_SCHEMA = 'public' AND TG_TABLE_NAME = 'managers' THEN
-    IF TG_OP = 'UPDATE' THEN
-      _manager_name := NEW.manager_name;
-
-      -- Joined
-      IF OLD.league_id IS NULL AND NEW.league_id IS NOT NULL THEN
-        SELECT l.league_name INTO _league_name
-        FROM public.leagues l
-        WHERE l.league_id = NEW.league_id;
-
-        IF _league_name IS NOT NULL THEN
-          PERFORM public.append_league_history(
-            NEW.league_id,
-            '|1' || COALESCE(_manager_name, '(unknown manager)') || ' has joined |4' || _league_name || '!'
-          );
-        END IF;
-
-      -- Left
-      ELSIF OLD.league_id IS NOT NULL AND NEW.league_id IS NULL THEN
-        SELECT l.league_name INTO _league_name
-        FROM public.leagues l
-        WHERE l.league_id = OLD.league_id;
-
-        IF _league_name IS NOT NULL THEN
-          PERFORM public.append_league_history(
-            OLD.league_id,
-            '|1' || COALESCE(_manager_name, '(unknown manager)') || ' has left |4' || _league_name || '.'
-          );
-        END IF;
-      END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF current_setting('app.skip_join_history', true) = 'true' THEN
+      RETURN NEW;
     END IF;
+
+    SELECT m.manager_name INTO _manager_name
+    FROM public.managers m
+    WHERE m.user_id = NEW.user_id;
+
+    SELECT l.league_name INTO _league_name
+    FROM public.leagues l
+    WHERE l.league_id = NEW.league_id;
+
+    IF _league_name IS NOT NULL THEN
+      PERFORM public.append_league_history(
+        NEW.league_id,
+        '|1' || COALESCE(_manager_name, '(unknown manager)') || ' has joined |4' || _league_name || '!'
+      );
+    END IF;
+    RETURN NEW;
+
+  ELSIF TG_OP = 'DELETE' THEN
+    IF current_setting('app.skip_leave_history', true) = 'true' THEN
+      RETURN OLD;
+    END IF;
+
+    SELECT m.manager_name INTO _manager_name
+    FROM public.managers m
+    WHERE m.user_id = OLD.user_id;
+
+    SELECT l.league_name INTO _league_name
+    FROM public.leagues l
+    WHERE l.league_id = OLD.league_id;
+
+    IF _league_name IS NOT NULL THEN
+      PERFORM public.append_league_history(
+        OLD.league_id,
+        '|1' || COALESCE(_manager_name, '(unknown manager)') || ' has left |4' || _league_name || '.'
+      );
+    END IF;
+    RETURN OLD;
   END IF;
 
-  RETURN NEW;
+  RETURN NULL;
 END;
 $function$;
 
@@ -1392,43 +1525,41 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.pick_player(p_player_name text)
+CREATE OR REPLACE FUNCTION public.pick_player(p_league_id uuid, p_player_name text)
  RETURNS boolean
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid             uuid := (SELECT auth.uid());
-  v_league_id       uuid;
-  v_team_id         uuid;
-  v_locked          boolean;
-  v_draft_complete  boolean;
-  v_pick_turn       uuid;
-  v_direction       int;
-  v_draft_order     uuid[];
-  v_team_count      int;
-  v_idx             int;
-  v_next_idx        int;
-  v_next_pick       uuid;
-  v_complete        boolean := false;
-  v_draft_json      jsonb;
+  v_uid            uuid := (SELECT auth.uid());
+  v_team_id        uuid;
+  v_locked         boolean;
+  v_draft_complete boolean;
+  v_pick_turn      uuid;
+  v_direction      int;
+  v_draft_order    uuid[];
+  v_team_count     int;
+  v_idx            int;
+  v_next_idx       int;
+  v_next_pick      uuid;
+  v_complete       boolean := false;
+  v_draft_json     jsonb;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  SELECT m.league_id INTO v_league_id
-  FROM public.managers m
-  WHERE m.user_id = v_uid;
-
-  IF v_league_id IS NULL THEN
-    RAISE EXCEPTION 'You are not in a league!';
+  IF p_league_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are not in this league!';
   END IF;
 
   SELECT t.team_id INTO v_team_id
   FROM public.teams t
-  WHERE t.league_id = v_league_id AND t.team_owner = v_uid;
+  WHERE t.league_id = p_league_id AND t.team_owner = v_uid;
 
   IF v_team_id IS NULL THEN
     RAISE EXCEPTION 'You do not have a team!';
@@ -1437,7 +1568,7 @@ BEGIN
   SELECT l.locked, l.draft_complete, l.pick_turn, l.pick_direction, l.draft_order
   INTO v_locked, v_draft_complete, v_pick_turn, v_direction, v_draft_json
   FROM public.leagues l
-  WHERE l.league_id = v_league_id
+  WHERE l.league_id = p_league_id
   FOR UPDATE;
 
   IF NOT v_locked THEN
@@ -1467,7 +1598,7 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM public.team_players tp
-    WHERE tp.league_id = v_league_id
+    WHERE tp.league_id = p_league_id
       AND tp.player_name = p_player_name
   ) THEN
     RAISE EXCEPTION 'This player has already been picked!';
@@ -1496,50 +1627,109 @@ BEGIN
 
   v_next_pick := v_draft_order[v_next_idx];
 
-  -- Insert player first so draft_event_to_history trigger fires before draft_complete flips true
   INSERT INTO public.team_players (league_id, team_id, player_name)
-  VALUES (v_league_id, v_team_id, p_player_name);
+  VALUES (p_league_id, v_team_id, p_player_name);
 
   UPDATE public.leagues
   SET pick_turn = v_next_pick,
       pick_direction = v_direction,
       draft_complete = CASE WHEN v_complete THEN true ELSE draft_complete END
-  WHERE league_id = v_league_id;
+  WHERE league_id = p_league_id;
 
   RETURN true;
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.reset_draft()
+CREATE OR REPLACE FUNCTION public.rename_team(p_league_id uuid, p_team_name text)
  RETURNS boolean
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid             uuid := (SELECT auth.uid());
-  v_league_id       uuid;
-  v_owner           uuid;
-  v_owner_name      text;
-  v_locked          boolean;
-  v_draft_complete  boolean;
+  v_uid            uuid := (SELECT auth.uid());
+  v_draft_complete boolean;
+  v_owner_name     text;
+  v_name           text := trim(COALESCE(p_team_name, ''));
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  SELECT m.league_id, m.manager_name INTO v_league_id, v_owner_name
+  IF p_league_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are not in this league!';
+  END IF;
+
+  SELECT l.draft_complete INTO v_draft_complete
+  FROM public.leagues l
+  WHERE l.league_id = p_league_id
+  FOR UPDATE;
+
+  IF COALESCE(v_draft_complete, false) IS TRUE THEN
+    RAISE EXCEPTION 'Cannot rename your team after the draft is complete.';
+  END IF;
+
+  IF char_length(v_name) < 4 OR char_length(v_name) > 24 THEN
+    RAISE EXCEPTION 'Team name must be between 4 and 24 characters.';
+  END IF;
+
+  IF v_name !~ '^[A-Za-z0-9_'' -]+$' THEN
+    RAISE EXCEPTION 'Team name must only include letters, numbers, spaces, hyphens, underscores, and apostrophes.';
+  END IF;
+
+  UPDATE public.teams
+  SET team_name = v_name
+  WHERE league_id = p_league_id AND team_owner = v_uid;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'You do not have a team in this league yet.';
+  END IF;
+
+  SELECT m.manager_name INTO v_owner_name FROM public.managers m WHERE m.user_id = v_uid;
+  PERFORM public.append_league_history(
+    p_league_id,
+    '|1' || COALESCE(v_owner_name, 'Manager') || ' has renamed their team to |4' || v_name || '!'
+  );
+
+  RETURN true;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.reset_draft(p_league_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_uid            uuid := (SELECT auth.uid());
+  v_owner          uuid;
+  v_owner_name     text;
+  v_locked         boolean;
+  v_draft_complete boolean;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
+  IF p_league_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are not currently in this league.';
+  END IF;
+
+  SELECT m.manager_name INTO v_owner_name
   FROM public.managers m
   WHERE m.user_id = v_uid;
-
-  IF v_league_id IS NULL THEN
-    RAISE EXCEPTION 'You are not currently in a league.';
-  END IF;
 
   SELECT l.league_owner, l.locked, l.draft_complete
   INTO v_owner, v_locked, v_draft_complete
   FROM public.leagues l
-  WHERE l.league_id = v_league_id
+  WHERE l.league_id = p_league_id
   FOR UPDATE;
 
   IF v_owner IS DISTINCT FROM v_uid THEN
@@ -1555,7 +1745,7 @@ BEGIN
   END IF;
 
   DELETE FROM public.team_players
-  WHERE league_id = v_league_id;
+  WHERE league_id = p_league_id;
 
   UPDATE public.leagues
   SET locked = false,
@@ -1563,11 +1753,11 @@ BEGIN
       pick_turn = NULL,
       pick_direction = 1,
       draft_complete = false
-  WHERE league_id = v_league_id
+  WHERE league_id = p_league_id
     AND league_owner = v_uid;
 
   PERFORM public.append_league_history(
-    v_league_id,
+    p_league_id,
     '|1' || COALESCE(v_owner_name, 'Owner') || ' has reset the unfinished draft.'
   );
 
@@ -1575,18 +1765,17 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.set_forfeit(p_forfeit text)
+CREATE OR REPLACE FUNCTION public.set_forfeit(p_league_id uuid, p_forfeit text)
  RETURNS boolean
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_uid        uuid := (SELECT auth.uid());
-  v_league_id  uuid;
-  v_owner      uuid;
-  v_locked     boolean;
-  v_forfeit    text := trim(COALESCE(p_forfeit, ''));
+  v_uid     uuid := (SELECT auth.uid());
+  v_owner   uuid;
+  v_locked  boolean;
+  v_forfeit text := trim(COALESCE(p_forfeit, ''));
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
@@ -1600,18 +1789,17 @@ BEGIN
     RAISE EXCEPTION 'Forfeit contains unsupported characters.';
   END IF;
 
-  SELECT m.league_id INTO v_league_id
-  FROM public.managers m
-  WHERE m.user_id = v_uid;
-
-  IF v_league_id IS NULL THEN
-    RAISE EXCEPTION 'You are not currently in a league.';
+  IF p_league_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are not currently in this league.';
   END IF;
 
   SELECT l.league_owner, l.locked
   INTO v_owner, v_locked
   FROM public.leagues l
-  WHERE l.league_id = v_league_id
+  WHERE l.league_id = p_league_id
   FOR UPDATE;
 
   IF v_owner IS DISTINCT FROM v_uid THEN
@@ -1624,9 +1812,241 @@ BEGIN
 
   UPDATE public.leagues
   SET forfeit = v_forfeit
-  WHERE league_id = v_league_id;
+  WHERE league_id = p_league_id;
 
   RETURN true;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.set_trade_email_opt_in(p_opt_in boolean)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_uid uuid := (SELECT auth.uid());
+  v_val boolean := COALESCE(p_opt_in, true);
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
+  UPDATE public.managers
+  SET trade_email_opt_in = v_val
+  WHERE user_id = v_uid;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Manager profile not found.';
+  END IF;
+
+  RETURN v_val;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_global_leaderboard(p_limit integer DEFAULT 50)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_uid         uuid := (SELECT auth.uid());
+  v_limit       integer := LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100);
+  v_total_teams integer;
+  v_top_teams   jsonb;
+  v_my_ranks    jsonb;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
+  WITH team_totals AS (
+    SELECT
+      t.team_id,
+      t.league_id,
+      l.league_name,
+      t.team_owner AS user_id,
+      m.manager_name AS username,
+      t.team_name AS teamname,
+      COALESCE(SUM(tp.points), 0) AS total_points,
+      t.created_at
+    FROM public.teams t
+    LEFT JOIN public.leagues l ON l.league_id = t.league_id
+    LEFT JOIN public.managers m ON m.user_id = t.team_owner
+    LEFT JOIN public.team_players tp ON tp.team_id = t.team_id
+    GROUP BY t.team_id, t.league_id, l.league_name, t.team_owner, m.manager_name, t.team_name, t.created_at
+  ),
+  ranked AS (
+    SELECT
+      RANK() OVER (ORDER BY total_points DESC)::integer AS rank,
+      COUNT(*) OVER ()::integer AS total_teams,
+      team_id,
+      league_id,
+      league_name,
+      user_id,
+      username,
+      teamname,
+      total_points,
+      created_at
+    FROM team_totals
+  )
+  SELECT
+    COALESCE(MAX(total_teams), 0),
+    COALESCE((
+      SELECT jsonb_agg(
+        jsonb_build_object(
+          'rank', r.rank,
+          'team_id', r.team_id,
+          'league_id', r.league_id,
+          'league_name', r.league_name,
+          'user_id', r.user_id,
+          'username', r.username,
+          'teamname', r.teamname,
+          'total_points', r.total_points
+        )
+        ORDER BY r.rank ASC, r.created_at ASC, r.teamname ASC
+      )
+      FROM (SELECT * FROM ranked ORDER BY rank ASC, created_at ASC, teamname ASC LIMIT v_limit) r
+    ), '[]'::jsonb),
+    COALESCE((
+      SELECT jsonb_agg(
+        jsonb_build_object(
+          'rank', r.rank,
+          'total_teams', r.total_teams,
+          'team_id', r.team_id,
+          'league_id', r.league_id,
+          'league_name', r.league_name,
+          'teamname', r.teamname,
+          'total_points', r.total_points
+        )
+        ORDER BY r.rank ASC, r.created_at ASC
+      )
+      FROM ranked r
+      WHERE r.user_id = v_uid
+    ), '[]'::jsonb)
+  INTO v_total_teams, v_top_teams, v_my_ranks
+  FROM ranked;
+
+  RETURN jsonb_build_object(
+    'total_teams', COALESCE(v_total_teams, 0),
+    'top_teams', COALESCE(v_top_teams, '[]'::jsonb),
+    'my_ranks', COALESCE(v_my_ranks, '[]'::jsonb)
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.start_new_season()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_current_season integer;
+  v_new_season     integer;
+  v_champion       jsonb := NULL;
+  v_winner         record;
+BEGIN
+  PERFORM pg_advisory_xact_lock(2);
+
+  SELECT COALESCE(ss.season, 13)::integer INTO v_current_season
+  FROM public.system_state ss
+  ORDER BY ss.updated_at DESC
+  LIMIT 1;
+
+  v_current_season := COALESCE(v_current_season, 13);
+  v_new_season := v_current_season + 1;
+
+  SELECT
+    t.team_id,
+    t.team_owner AS user_id,
+    COALESCE(m.manager_name, 'Unknown') AS username,
+    t.team_name AS teamname,
+    l.league_name,
+    COALESCE(SUM(tp.points), 0)::bigint AS total_points,
+    COALESCE((
+      SELECT jsonb_agg(
+        jsonb_build_object(
+          'player_name', tp2.player_name,
+          'points', tp2.points,
+          'active', (tp2.left_at IS NULL)
+        )
+        ORDER BY (tp2.left_at IS NOT NULL) ASC, tp2.points DESC, tp2.player_name ASC
+      )
+      FROM public.team_players tp2
+      WHERE tp2.team_id = t.team_id
+    ), '[]'::jsonb) AS roster_snapshot
+  INTO v_winner
+  FROM public.teams t
+  LEFT JOIN public.leagues l ON l.league_id = t.league_id
+  LEFT JOIN public.managers m ON m.user_id = t.team_owner
+  LEFT JOIN public.team_players tp ON tp.team_id = t.team_id
+  GROUP BY t.team_id, t.team_owner, m.manager_name, t.team_name, l.league_name, t.created_at
+  ORDER BY total_points DESC, t.created_at ASC
+  LIMIT 1;
+
+  IF FOUND THEN
+    INSERT INTO public.hall_of_fame (
+      season, user_id, username, teamname, league_name, total_points, roster_snapshot
+    )
+    VALUES (
+      v_current_season,
+      v_winner.user_id,
+      v_winner.username,
+      v_winner.teamname,
+      v_winner.league_name,
+      v_winner.total_points,
+      v_winner.roster_snapshot
+    )
+    ON CONFLICT (season) DO UPDATE
+    SET
+      user_id = EXCLUDED.user_id,
+      username = EXCLUDED.username,
+      teamname = EXCLUDED.teamname,
+      league_name = EXCLUDED.league_name,
+      total_points = EXCLUDED.total_points,
+      roster_snapshot = EXCLUDED.roster_snapshot,
+      archived_at = now();
+
+    v_champion := jsonb_build_object(
+      'season', v_current_season,
+      'user_id', v_winner.user_id,
+      'username', v_winner.username,
+      'teamname', v_winner.teamname,
+      'league_name', v_winner.league_name,
+      'total_points', v_winner.total_points
+    );
+  END IF;
+
+  DELETE FROM public.trade_requests WHERE true;
+  DELETE FROM public.trades WHERE true;
+  DELETE FROM public.league_chat WHERE true;
+  DELETE FROM public.league_history WHERE true;
+  DELETE FROM public.team_players WHERE true;
+  DELETE FROM public.teams WHERE true;
+  DELETE FROM public.league_members WHERE true;
+  DELETE FROM public.leagues WHERE true;
+  DELETE FROM public.score_history WHERE true;
+
+  UPDATE public.events SET complete = false WHERE true;
+  UPDATE public.players SET cum_points = 0, qualified = false WHERE true;
+
+  INSERT INTO public.system_state (banner_message, season, version, min_version)
+  VALUES (
+    format('Welcome to Season %s!', v_new_season),
+    v_new_season,
+    '2.0.0',
+    '2.0.0'
+  );
+
+  PERFORM public.compute_global_stats();
+
+  RETURN jsonb_build_object(
+    'archived_season', v_current_season,
+    'new_season', v_new_season,
+    'champion', v_champion
+  );
 END;
 $function$;
 

@@ -1,5 +1,6 @@
 <script>
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
 	import HoverImage from '$lib/components/HoverImage.svelte';
 	import PlayerStatCard from '$lib/components/PlayerStatCard.svelte';
@@ -27,6 +28,7 @@
 	let chat = $derived(data.chat || []);
 	let playersPool = $derived(data.players || []);
 	let takenPlayers = $derived(data.taken_players || []);
+	let draftBoard = $derived(data.draft_board || []);
 	let loadError = $derived(data.loadError || null);
 
 	// inputs & UI state
@@ -35,6 +37,8 @@
 	let draftOrderInput = $state('');
 	let forfeitInput = $state('');
 	let teamNameInput = $state('');
+	let renameInput = $state('');
+	let renameOpen = $state(false);
 	let chatInput = $state('');
 	let pickSearch = $state('');
 	let selectedPickName = $state('');
@@ -42,7 +46,9 @@
 	let busy = $state(false);
 	let ownerPanelOpen = $state(false);
 	let pickerShowHistory = $state(false);
+	let showDraftBoard = $state(false);
 	let mobileInfoOpen = $state(false);
+	let createJoinMode = $state(false);
 	let postDraftShowFeed = $state(true);
 	let formerExpanded = $state(false);
 	/** @type {import('$lib/types.js').TeamPlayerSummary | null} */
@@ -76,7 +82,7 @@
 	let lastPickTurnKey = null;
 
 	async function refreshLeague() {
-		/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history?: import('$lib/types.js').FeedEntry[], chat?: import('$lib/types.js').FeedEntry[], taken_players?: string[] }} */
+		/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history?: import('$lib/types.js').FeedEntry[], chat?: import('$lib/types.js').FeedEntry[], taken_players?: string[], draft_board?: import('$lib/types.js').DraftBoardEntry[], leagues?: import('$lib/types.js').LeagueSummary[] }} */
 		const res = await apiRequest('/api/league');
 		loadError = null;
 		league = res.league;
@@ -84,10 +90,17 @@
 		history = res.history || [];
 		chat = res.chat || [];
 		takenPlayers = res.taken_players || [];
+		draftBoard = res.draft_board || [];
+		if (res.leagues) {
+			sessionStore.setLeagues(res.leagues, res.league?.league_id ?? null);
+		}
 		if (selectedPickName && takenPlayers.includes(selectedPickName)) {
 			selectedPickName = '';
 		}
 	}
+
+	let wantsNewLeague = $derived(page.url.searchParams.get('new') === '1');
+	let showingLeagueCreation = $derived(!league || wantsNewLeague || createJoinMode);
 
 	$effect(() => {
 		sessionStore.activeHelpKey = 'league';
@@ -158,6 +171,33 @@
 		if (!isOwner || isLocked) {
 			ownerPanelOpen = false;
 		}
+		if (!isLocked || isDraftComplete) {
+			showDraftBoard = false;
+		}
+		if (isDraftComplete) {
+			renameOpen = false;
+		}
+	});
+
+	let draftBoardOrdered = $derived.by(() => {
+		const orderNames = league?.draft_order || [];
+		if (!orderNames.length) return draftBoard;
+		const byName = new Map(draftBoard.map((entry) => [entry.manager_name, entry]));
+		const ordered = orderNames
+			.map((name) => {
+				if (!name) return null;
+				const found = byName.get(name);
+				if (found) return found;
+				const mate = leaguemates.find((m) => m.manager_name === name);
+				return mate
+					? { user_id: mate.user_id, manager_name: mate.manager_name, team_name: null, picks: [] }
+					: null;
+			})
+			.filter(
+				/** @param {import('$lib/types.js').DraftBoardEntry | null} e @returns {e is import('$lib/types.js').DraftBoardEntry} */
+				(e) => Boolean(e),
+			);
+		return ordered.length ? ordered : draftBoard;
 	});
 
 	let nextPickUserId = $derived.by(() => {
@@ -213,7 +253,12 @@
 		sessionStore.setStatus('Creating League...', 0);
 		try {
 			await apiRequest('/api/league/create', { method: 'POST', body: { league_name: name } });
-			await refreshLeague();
+			createJoinMode = false;
+			if (wantsNewLeague) {
+				await goto('/league', { invalidateAll: true });
+			} else {
+				await invalidateAll();
+			}
 			sessionStore.setStatus('League created successfully!', 1);
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : String(err);
@@ -236,7 +281,12 @@
 		sessionStore.setStatus('Joining League...', 0);
 		try {
 			await apiRequest('/api/league/join', { method: 'POST', body: { league_id: lid } });
-			await refreshLeague();
+			createJoinMode = false;
+			if (wantsNewLeague) {
+				await goto('/league', { invalidateAll: true });
+			} else {
+				await invalidateAll();
+			}
 			sessionStore.setStatus('League joined successfully!', 1);
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : String(err);
@@ -260,11 +310,43 @@
 				sessionStore.setStatus('Leaving League...', 0);
 				try {
 					await apiRequest('/api/league/leave', { method: 'POST' });
-					await refreshLeague();
+					await invalidateAll();
 					sessionStore.setStatus('League left successfully!', 1);
 				} catch (err) {
 					const msg = err instanceof Error ? err.message : String(err);
 					sessionStore.setStatus(`Failed to leave league: ${msg}`, 2);
+				} finally {
+					busy = false;
+				}
+			},
+		};
+	}
+
+	/**
+	 * @param {import('$lib/types.js').LeagueMember} member
+	 */
+	function requestKickMember(member) {
+		SoundManager.play('prompt');
+		confirmModal = {
+			open: true,
+			title: 'Kick Member',
+			message: `Remove ${member.manager_name} from ${league?.league_name || 'this league'}?`,
+			confirmText: 'Kick',
+			cancelText: 'Cancel',
+			cancelMessage: '',
+			action: async () => {
+				busy = true;
+				sessionStore.setStatus(`Removing ${member.manager_name}...`, 0);
+				try {
+					await apiRequest('/api/league/kick', {
+						method: 'POST',
+						body: { target_user_id: member.user_id },
+					});
+					await refreshLeague();
+					sessionStore.setStatus(`${member.manager_name} has been removed from the league.`, 1);
+				} catch (err) {
+					const msg = err instanceof Error ? err.message : String(err);
+					sessionStore.setStatus(`Failed to kick member: ${msg}`, 2);
 				} finally {
 					busy = false;
 				}
@@ -398,6 +480,30 @@
 		}
 	}
 
+	/** @param {SubmitEvent} [e] */
+	async function renameTeam(e) {
+		e?.preventDefault();
+		const team_name = renameInput.trim();
+		if (!team_name) {
+			sessionStore.setStatus('Please enter a new team name.', 2);
+			return;
+		}
+		busy = true;
+		sessionStore.setStatus('Renaming team...', 0);
+		try {
+			await apiRequest('/api/team/rename', { method: 'POST', body: { team_name } });
+			renameOpen = false;
+			renameInput = '';
+			await refreshLeague();
+			sessionStore.setStatus('Team renamed successfully!', 1);
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			sessionStore.setStatus(`Failed to rename team: ${msg}`, 2);
+		} finally {
+			busy = false;
+		}
+	}
+
 	/**
 	 * @param {string} chosen
 	 */
@@ -523,11 +629,28 @@
 				Retry
 			</button>
 		</div>
-	{:else if !league}
-		<!-- NO LEAGUE STATE -->
+	{:else if !league || showingLeagueCreation}
+		<!-- CREATE / JOIN LEAGUE STATE -->
 		<div class="flex flex-1 items-center justify-center overflow-y-auto px-4 py-6 sm:px-12.5">
 			<div class="flex w-full max-w-150 flex-col gap-8 sm:gap-12.5">
-				<h1 class="text-center text-[24px] font-bold sm:text-[32px]">Create or Join a League!</h1>
+				<div class="flex flex-col items-center gap-2">
+					<h1 class="text-center text-[24px] font-bold sm:text-[32px]">Create or Join a League!</h1>
+					{#if league}
+						<button
+							type="button"
+							class="btn-a px-4 text-[13px]"
+							onclick={async () => {
+								SoundManager.play('button');
+								createJoinMode = false;
+								if (wantsNewLeague) {
+									await goto('/league');
+								}
+							}}
+						>
+							Back to {league.league_name}
+						</button>
+					{/if}
+				</div>
 
 				<div class="flex flex-col gap-6.25">
 					<form
@@ -602,9 +725,38 @@
 			<!-- roster bar -->
 			{#if hasTeam}
 				<div class="flex shrink-0 flex-col items-center gap-1 px-2 py-1.5">
-					<div class="text-center text-[18px] font-bold text-white sm:text-[24px]">
-						{team?.team_name}
+					<div class="flex flex-wrap items-center justify-center gap-2">
+						<div class="text-center text-[18px] font-bold text-white sm:text-[24px]">
+							{team?.team_name}
+						</div>
+						{#if !isDraftComplete}
+							<button
+								type="button"
+								class="btn-a px-2.5 py-0.5 text-[12px]"
+								onclick={() => {
+									renameInput = team?.team_name || '';
+									renameOpen = !renameOpen;
+									SoundManager.play('button');
+								}}
+							>
+								{renameOpen ? 'Cancel' : 'Rename'}
+							</button>
+						{/if}
 					</div>
+					{#if renameOpen && !isDraftComplete}
+						<form onsubmit={renameTeam} class="flex w-full max-w-85 items-center gap-2 py-1">
+							<input
+								type="text"
+								placeholder="New team name..."
+								bind:value={renameInput}
+								disabled={busy}
+								class="sf-input h-7.5 min-w-0 flex-1"
+							/>
+							<button type="submit" disabled={busy} class="btn-f shrink-0 px-3 text-[12px]">
+								Save
+							</button>
+						</form>
+					{/if}
 					<div class="flex items-center justify-center gap-1.5 sm:gap-3">
 						{#each Array(5) as _, i (i)}
 							{const p = $derived(team?.players?.[i])}
@@ -631,6 +783,22 @@
 				<div class="px-4 sm:px-7.5">
 					<div class="h-0.5 bg-[#444444]"></div>
 				</div>
+			{:else if !isMyPick}
+				<!-- Pre-draft / waiting team creator so managers can name their team anytime before draft completes -->
+				<form
+					onsubmit={createTeam}
+					class="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-[#444444] px-4 py-2"
+				>
+					<span class="text-[13px] font-bold text-[#CCCCCC]">Name your team early:</span>
+					<input
+						type="text"
+						placeholder="My Team..."
+						bind:value={teamNameInput}
+						disabled={busy}
+						class="sf-input h-7.5 w-48"
+					/>
+					<button type="submit" disabled={busy} class="btn-a px-3 text-[12px]">Create Team</button>
+				</form>
 			{/if}
 
 			<!-- body: history/controls + sidebar -->
@@ -671,12 +839,26 @@
 								Reset Draft
 							</button>
 						{/if}
+						{#if isLocked && !isDraftComplete}
+							<button
+								type="button"
+								class="btn-a w-27.5"
+								onclick={() => {
+									mobileInfoOpen = false;
+									showDraftBoard = !showDraftBoard;
+									SoundManager.play('button');
+								}}
+							>
+								{showDraftBoard ? 'Back' : 'Draft Board'}
+							</button>
+						{/if}
 						{#if isMyPick && hasTeam}
 							<button
 								type="button"
 								class="btn-a w-27.5"
 								onclick={() => {
 									mobileInfoOpen = false;
+									showDraftBoard = false;
 									pickerShowHistory = !pickerShowHistory;
 									SoundManager.play('button');
 								}}
@@ -692,7 +874,62 @@
 							? 'hidden md:flex'
 							: ''}"
 					>
-						{#if ownerPanelOpen && isOwner && !isLocked}
+						{#if showDraftBoard && isLocked && !isDraftComplete}
+							<!-- live draft board -->
+							<div class="flex flex-1 flex-col gap-3 p-2 sm:p-4">
+								<h2 class="text-center text-[20px] font-bold text-white sm:text-[24px]">
+									Live Draft Board
+								</h2>
+								<div class="flex flex-col gap-3">
+									{#each draftBoardOrdered as entry (entry.user_id)}
+										{const isTurn = $derived(entry.user_id === nextPickUserId)}
+										<div
+											class="flex flex-col gap-2 rounded-md border p-3 {isTurn
+												? 'border-[#88ff87] bg-[#13261d]'
+												: 'border-[#333355] bg-card-bg'}"
+										>
+											<div class="flex items-center justify-between gap-2">
+												<div class="flex items-center gap-2">
+													<span class="font-bold text-white">{entry.manager_name}</span>
+													{#if entry.team_name}
+														<span class="text-[12px] text-[#AAAAAA]">({entry.team_name})</span>
+													{/if}
+												</div>
+												{#if isTurn}
+													<span class="text-[12px] font-bold text-[#88ff87]">Picking Now</span>
+												{/if}
+											</div>
+											<div class="grid grid-cols-5 gap-2">
+												{#each Array(5) as _, slotIdx (slotIdx)}
+													{const pick = $derived(entry.picks?.[slotIdx])}
+													{#if pick}
+														<div
+															class="flex flex-col items-center gap-1 rounded-sm border border-[#444] bg-[#0d122d] p-1"
+														>
+															<img
+																src={getPlayerUrl(pick.player_name)}
+																alt={pick.player_name}
+																onerror={fallbackImg('/images/uni_placeholder.png')}
+																class="size-10 object-cover sm:size-12"
+															/>
+															<span class="w-full truncate text-center text-[10px] text-[#CCCCCC]">
+																{pick.player_name}
+															</span>
+														</div>
+													{:else}
+														<div
+															class="flex h-16 items-center justify-center rounded-sm border border-dashed border-[#444] bg-[#14193d] text-[12px] text-[#666]"
+														>
+															—
+														</div>
+													{/if}
+												{/each}
+											</div>
+										</div>
+									{/each}
+								</div>
+							</div>
+						{:else if ownerPanelOpen && isOwner && !isLocked}
 							<!-- owner controls -->
 							<div
 								class="flex flex-1 flex-col items-center justify-center gap-3.75 px-2 py-5 sm:px-10"
@@ -749,6 +986,31 @@
 										Submit
 									</button>
 								</form>
+
+								{#if leaguemates.some((m) => m.user_id !== league?.league_owner)}
+									<div
+										class="flex w-full max-w-170 flex-col gap-2 rounded-sm border border-[#444] p-3"
+									>
+										<div class="text-[13px] font-bold text-white">Lobby Members</div>
+										<div class="flex flex-wrap gap-2">
+											{#each leaguemates.filter((m) => m.user_id !== league?.league_owner) as member (member.user_id)}
+												<div
+													class="flex items-center gap-2 rounded-sm border border-[#333] bg-card-bg px-2.5 py-1 text-[13px]"
+												>
+													<span>{member.manager_name}</span>
+													<button
+														type="button"
+														disabled={busy}
+														onclick={() => requestKickMember(member)}
+														class="btn-e px-2 py-0.5 text-[11px]"
+													>
+														Kick
+													</button>
+												</div>
+											{/each}
+										</div>
+									</div>
+								{/if}
 							</div>
 						{:else if isMyPick && !hasTeam}
 							<!-- team creator -->
@@ -923,11 +1185,28 @@
 
 					<div class="h-px bg-[#444444]"></div>
 
-					{#if !isLocked && !isDraftComplete}
-						<button type="button" disabled={busy} class="btn-e w-full" onclick={requestLeaveLeague}>
-							Leave League
+					<div class="flex flex-col gap-2">
+						{#if !isLocked && !isDraftComplete}
+							<button
+								type="button"
+								disabled={busy}
+								class="btn-e w-full"
+								onclick={requestLeaveLeague}
+							>
+								Leave League
+							</button>
+						{/if}
+						<button
+							type="button"
+							class="btn-a w-full text-[12px]"
+							onclick={() => {
+								createJoinMode = true;
+								SoundManager.play('button');
+							}}
+						>
+							+ Create / Join League
 						</button>
-					{/if}
+					</div>
 				</aside>
 			</div>
 		</div>

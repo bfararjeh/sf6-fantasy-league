@@ -7,15 +7,36 @@ import { toClientError } from '../utils/httpError.js';
 const router = Router();
 router.use(requireAuth);
 
+router.get('/list', async (req, res, next) => {
+	try {
+		const base = getBaseService(req);
+		const [leagues, active_league_id] = await Promise.all([
+			base.getMyLeagues(),
+			base.getMyLeague(),
+		]);
+		res.json({ leagues, active_league_id });
+	} catch (err) {
+		next(err);
+	}
+});
+
 router.get('/', async (req, res, next) => {
 	try {
 		const base = getBaseService(req);
 		const leagueService = new LeagueService(base);
 		const teamService = new TeamService(base);
 
-		const myLeagueId = await base.getMyLeague();
+		const [leagues, myLeagueId] = await Promise.all([base.getMyLeagues(), base.getMyLeague()]);
 		if (!myLeagueId) {
-			return res.json({ league: null, team: null, history: [], chat: [], taken_players: [] });
+			return res.json({
+				league: null,
+				team: null,
+				history: [],
+				chat: [],
+				taken_players: [],
+				draft_board: [],
+				leagues,
+			});
 		}
 
 		const myTeamId = await base.getMyTeam();
@@ -36,11 +57,14 @@ router.get('/', async (req, res, next) => {
 			takenPromise,
 		]);
 
+		const draft_board =
+			league.locked && !league.draft_complete ? await leagueService.getDraftBoard(myLeagueId) : [];
+
 		const taken_players = league.draft_complete
 			? []
 			: [...new Set((takenRows || []).map((r) => r.player_name))];
 
-		res.json({ league, team, history, chat, taken_players });
+		res.json({ league, team, history, chat, taken_players, draft_board, leagues });
 	} catch (err) {
 		next(err);
 	}
@@ -72,6 +96,17 @@ router.post('/leave', async (req, res, next) => {
 	try {
 		const service = new LeagueService(getBaseService(req));
 		await service.leaveLeague();
+		res.json({ success: true });
+	} catch (err) {
+		next(toClientError(err, 400));
+	}
+});
+
+router.post('/kick', async (req, res, next) => {
+	try {
+		const { target_user_id } = req.body || {};
+		const service = new LeagueService(getBaseService(req));
+		await service.kickMember(target_user_id);
 		res.json({ success: true });
 	} catch (err) {
 		next(toClientError(err, 400));

@@ -16,13 +16,17 @@ export class BaseService {
 	 * @param {string | null} userId
 	 * @param {string | null} accessToken
 	 * @param {string | null} [refreshToken]
+	 * @param {string | null} [requestedLeagueId]
 	 */
-	constructor(supabase, userId, accessToken, refreshToken = null) {
+	constructor(supabase, userId, accessToken, refreshToken = null, requestedLeagueId = null) {
 		this.supabase = supabase;
 		this.userId = userId;
 		this.accessToken = accessToken;
 		this.refreshToken = refreshToken;
+		this.requestedLeagueId = requestedLeagueId;
 
+		/** @type {Promise<import('../types.js').LeagueSummary[]> | null} */
+		this._leaguesPromise = null;
 		/** @type {Promise<string | null> | null} */
 		this._leaguePromise = null;
 		/** @type {Promise<string | null> | null} */
@@ -34,6 +38,7 @@ export class BaseService {
 	 * so later calls in the same HTTP request see the updated ID from Supabase.
 	 */
 	invalidateRequestCache() {
+		this._leaguesPromise = null;
 		this._leaguePromise = null;
 		this._teamPromise = null;
 	}
@@ -230,15 +235,78 @@ export class BaseService {
 	}
 
 	/**
+	 * Lists all leagues the signed-in user belongs to, ordered most recently joined first.
+	 *
+	 * @returns {Promise<import('../types.js').LeagueSummary[]>}
+	 */
+	async getMyLeagues() {
+		if (!this._leaguesPromise) {
+			/** @typedef {{ league_id: string, joined_at: string, league?: { league_id: string, league_name: string, league_owner: string, locked: boolean, draft_complete: boolean } | null }} MembershipRow */
+			this._leaguesPromise = this.verifyQuery(
+				this.supabase
+					.from('league_members')
+					.select(
+						`
+						league_id,
+						joined_at,
+						league:leagues!league_members_league_id_fkey(
+							league_id,
+							league_name,
+							league_owner,
+							locked,
+							draft_complete
+						)
+					`,
+					)
+					.eq('user_id', this.userId)
+					.order('joined_at', { ascending: false }),
+			)
+				.then((raw) => {
+					const rows = /** @type {MembershipRow[]} */ (/** @type {unknown} */ (raw || []));
+					return rows
+						.filter((r) => Boolean(r.league))
+						.map((r) => ({
+							league_id: r.league?.league_id || r.league_id,
+							league_name: r.league?.league_name || 'League',
+							league_owner: r.league?.league_owner || '',
+							locked: Boolean(r.league?.locked),
+							draft_complete: Boolean(r.league?.draft_complete),
+							joined_at: r.joined_at,
+						}));
+				})
+				.catch((err) => {
+					this._leaguesPromise = null;
+					throw err;
+				});
+		}
+		return await this._leaguesPromise;
+	}
+
+	/**
+	 * Resolves the user's active league ID (honoring `overrideLeagueId` or `this.requestedLeagueId`
+	 * when the user is a member of it, otherwise falling back to their most recently joined league).
+	 *
+	 * @param {string | null} [overrideLeagueId]
 	 * @returns {Promise<string | null>}
 	 */
-	async getMyLeague() {
-		// Reuse the in-flight or resolved promise for the lifetime of this single request.
+	async getMyLeague(overrideLeagueId = null) {
+		const target = overrideLeagueId || this.requestedLeagueId;
+		if (overrideLeagueId) {
+			const leagues = await this.getMyLeagues();
+			if (leagues.some((l) => l.league_id === overrideLeagueId)) {
+				return overrideLeagueId;
+			}
+			return leagues[0]?.league_id ?? null;
+		}
+
 		if (!this._leaguePromise) {
-			this._leaguePromise = this.verifyQuery(
-				this.supabase.from('managers').select('league_id').eq('user_id', this.userId),
-			)
-				.then((data) => (data && data.length > 0 ? data[0].league_id : null))
+			this._leaguePromise = this.getMyLeagues()
+				.then((leagues) => {
+					if (target && leagues.some((l) => l.league_id === target)) {
+						return target;
+					}
+					return leagues[0]?.league_id ?? null;
+				})
 				.catch((err) => {
 					// Don't leave a failed promise stuck in cache.
 					this._leaguePromise = null;
@@ -249,9 +317,23 @@ export class BaseService {
 	}
 
 	/**
+	 * @param {string | null} [overrideLeagueId]
 	 * @returns {Promise<string | null>}
 	 */
-	async getMyTeam() {
+	async getMyTeam(overrideLeagueId = null) {
+		if (overrideLeagueId) {
+			const leagueId = await this.getMyLeague(overrideLeagueId);
+			if (!leagueId) return null;
+			const data = await this.verifyQuery(
+				this.supabase
+					.from('teams')
+					.select('team_id')
+					.eq('team_owner', this.userId)
+					.eq('league_id', leagueId),
+			);
+			return data && data.length > 0 ? data[0].team_id : null;
+		}
+
 		// Reuse the in-flight or resolved promise for the lifetime of this single request.
 		if (!this._teamPromise) {
 			this._teamPromise = this.getMyLeague()
@@ -271,6 +353,37 @@ export class BaseService {
 				});
 		}
 		return await this._teamPromise;
+	}
+
+	/**
+	 * @returns {Promise<{ trade_email_opt_in: boolean }>}
+	 */
+	async getPreferences() {
+		/** @type {{ trade_email_opt_in?: boolean } | null} */
+		const data = await this.verifyQuery(
+			this.supabase
+				.from('managers')
+				.select('trade_email_opt_in')
+				.eq('user_id', this.userId)
+				.single(),
+		);
+		return {
+			trade_email_opt_in: data?.trade_email_opt_in !== false,
+		};
+	}
+
+	/**
+	 * @param {boolean} optIn
+	 * @returns {Promise<boolean>}
+	 */
+	async setTradeEmailOptIn(optIn) {
+		const { data, error } = await this.supabase.rpc('set_trade_email_opt_in', {
+			p_opt_in: Boolean(optIn),
+		});
+		if (error) {
+			throw new Error(error.message);
+		}
+		return Boolean(data);
 	}
 
 	/**

@@ -25,7 +25,8 @@ export class LeagueService {
 			throw new Error('You are not currently in a league.');
 		}
 
-		/** @type {{ league_owner: string, forfeit: string | null, league_name: string, locked: boolean, draft_order: string[] | null, pick_turn: string | null, pick_direction: number, draft_complete: boolean, managers: import('../types.js').LeagueMember[] }} */
+		/** @typedef {{ manager?: import('../types.js').LeagueMember | null }} LeagueMemberJoinRow */
+		/** @type {{ league_owner: string, forfeit: string | null, league_name: string, locked: boolean, draft_order: string[] | null, pick_turn: string | null, pick_direction: number, draft_complete: boolean, league_members: LeagueMemberJoinRow[] }} */
 		const data = await this.base.verifyQuery(
 			this.supabase
 				.from('leagues')
@@ -39,9 +40,11 @@ export class LeagueService {
 					pick_turn,
 					pick_direction,
 					draft_complete,
-					managers:managers!managers_league_id_fkey(
-						user_id,
-						manager_name
+					league_members(
+						manager:managers!league_members_user_id_fkey(
+							user_id,
+							manager_name
+						)
 					)
 				`,
 				)
@@ -49,7 +52,12 @@ export class LeagueService {
 				.single(),
 		);
 
-		const mates = data.managers || [];
+		const mates = (data.league_members || [])
+			.map((row) => row.manager)
+			.filter(
+				/** @param {import('../types.js').LeagueMember | null | undefined} m @returns {m is import('../types.js').LeagueMember} */
+				(m) => Boolean(m?.user_id),
+			);
 		const managerMap = Object.fromEntries(mates.map((m) => [m.user_id, m.manager_name]));
 
 		/** @type {import('../types.js').LeagueInfo} */
@@ -78,6 +86,48 @@ export class LeagueService {
 		}
 
 		return result;
+	}
+
+	/**
+	 * Fetches every leaguemate's live drafted picks in chronological order for the draft board.
+	 *
+	 * @param {string} leagueId
+	 * @returns {Promise<import('../types.js').DraftBoardEntry[]>}
+	 */
+	async getDraftBoard(leagueId) {
+		/** @typedef {{ player_name: string, joined_at: string, left_at: string | null }} DraftRosterRow */
+		/** @typedef {{ team_name: string, owner?: { user_id?: string, manager_name?: string } | null, roster?: DraftRosterRow[] }} DraftTeamRow */
+		const raw = await this.base.verifyQuery(
+			this.supabase
+				.from('teams')
+				.select(
+					`
+					team_name,
+					owner:managers!teams_team_owner_fkey(
+						user_id,
+						manager_name
+					),
+					roster:team_players(
+						player_name,
+						joined_at,
+						left_at
+					)
+				`,
+				)
+				.eq('league_id', leagueId),
+		);
+		const teams = /** @type {DraftTeamRow[]} */ (/** @type {unknown} */ (raw || []));
+		return teams
+			.filter((t) => Boolean(t.owner?.user_id))
+			.map((t) => ({
+				user_id: t.owner?.user_id || '',
+				manager_name: t.owner?.manager_name || 'Unknown',
+				team_name: t.team_name || null,
+				picks: (t.roster || [])
+					.filter((r) => r.left_at === null)
+					.sort((a, b) => new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime())
+					.map((r) => ({ player_name: r.player_name, joined_at: r.joined_at })),
+			}));
 	}
 
 	/**
@@ -135,18 +185,54 @@ export class LeagueService {
 	}
 
 	/**
-	 * Removes the user from their current unlocked league (and deletes empty owned leagues) via atomic RPC.
+	 * Removes the user from their active unlocked league (and deletes empty owned leagues) via atomic RPC.
 	 *
 	 * @returns {Promise<boolean>}
 	 */
 	async leaveLeague() {
-		const { error } = await this.supabase.rpc('leave_league');
+		const leagueId = await this.base.getMyLeague();
+		if (!leagueId) {
+			throw new Error('User is not in a league.');
+		}
+
+		const { error } = await this.supabase.rpc('leave_league', {
+			p_league_id: leagueId,
+		});
 
 		if (error) {
 			throw new Error(error.message);
 		}
 
 		this.base.invalidateRequestCache();
+		return true;
+	}
+
+	/**
+	 * Removes a non-owner member from an unlocked league lobby (league owner only).
+	 *
+	 * @param {string} targetUserId
+	 * @returns {Promise<boolean>}
+	 */
+	async kickMember(targetUserId) {
+		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		if (!uuidRegex.test(String(targetUserId || '').trim())) {
+			throw new Error('Invalid target user ID.');
+		}
+
+		const leagueId = await this.base.getMyLeague();
+		if (!leagueId) {
+			throw new Error('You are not currently in a league.');
+		}
+
+		const { error } = await this.supabase.rpc('kick_member', {
+			p_league_id: leagueId,
+			p_target_user_id: String(targetUserId).trim(),
+		});
+
+		if (error) {
+			throw new Error(error.message);
+		}
+
 		return true;
 	}
 
@@ -161,7 +247,13 @@ export class LeagueService {
 			throw new Error('Draft order list must consist of all managers in the league.');
 		}
 
+		const leagueId = await this.base.getMyLeague();
+		if (!leagueId) {
+			throw new Error('You are not currently in a league.');
+		}
+
 		const { error } = await this.supabase.rpc('assign_draft_order', {
+			p_league_id: leagueId,
 			p_ordered_usernames: orderedUsernames.map((name) => String(name)),
 		});
 
@@ -178,7 +270,14 @@ export class LeagueService {
 	 * @returns {Promise<boolean>}
 	 */
 	async beginDraft() {
-		const { error } = await this.supabase.rpc('begin_draft');
+		const leagueId = await this.base.getMyLeague();
+		if (!leagueId) {
+			throw new Error('You are not currently in a league.');
+		}
+
+		const { error } = await this.supabase.rpc('begin_draft', {
+			p_league_id: leagueId,
+		});
 
 		if (error) {
 			throw new Error(error.message);
@@ -193,7 +292,14 @@ export class LeagueService {
 	 * @returns {Promise<boolean>}
 	 */
 	async resetDraft() {
-		const { error } = await this.supabase.rpc('reset_draft');
+		const leagueId = await this.base.getMyLeague();
+		if (!leagueId) {
+			throw new Error('You are not currently in a league.');
+		}
+
+		const { error } = await this.supabase.rpc('reset_draft', {
+			p_league_id: leagueId,
+		});
 
 		if (error) {
 			throw new Error(error.message);
@@ -217,7 +323,13 @@ export class LeagueService {
 			throw new Error('Forfeit contains unsupported characters.');
 		}
 
+		const leagueId = await this.base.getMyLeague();
+		if (!leagueId) {
+			throw new Error('You are not currently in a league.');
+		}
+
 		const { error } = await this.supabase.rpc('set_forfeit', {
+			p_league_id: leagueId,
 			p_forfeit: trimmed,
 		});
 

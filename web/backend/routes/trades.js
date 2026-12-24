@@ -53,6 +53,7 @@ router.get('/', async (req, res, next) => {
 		const requests = await tradeService.getOpenRequests(
 			base.userId,
 			activeWindow ? activeWindow.id : null,
+			myLeagueId,
 		);
 
 		// Compute free-agent pool directly in JS using active rosters already inside `standings`
@@ -90,10 +91,16 @@ router.post('/pool', async (req, res, next) => {
 
 router.post('/request', async (req, res, next) => {
 	try {
-		const { receiver_id, initiator_player, receiver_player } = req.body || {};
+		const { receiver_id, initiator_player, receiver_player, note } = req.body || {};
 		const base = getBaseService(req);
 		const service = new TradeService(base);
-		await service.createPlayerRequest(base.userId, receiver_id, initiator_player, receiver_player);
+		await service.createPlayerRequest(
+			base.userId,
+			receiver_id,
+			initiator_player,
+			receiver_player,
+			note ?? null,
+		);
 		res.json({ success: true });
 	} catch (err) {
 		next(toClientError(err, 400));

@@ -13,6 +13,10 @@ class SessionStore {
 	userId = $state(null);
 	/** @type {string | null} */
 	accessToken = $state(null);
+	/** @type {import('$lib/types.js').LeagueSummary[]} */
+	leagues = $state([]);
+	/** @type {string | null} */
+	activeLeagueId = $state(null);
 	version = VERSION;
 	season = $state(SEASON);
 
@@ -62,10 +66,21 @@ class SessionStore {
 		}
 	}
 
+	/**
+	 * @param {import('$lib/types.js').LeagueSummary[]} leagues
+	 * @param {string | null} activeLeagueId
+	 */
+	setLeagues(leagues, activeLeagueId) {
+		this.leagues = leagues || [];
+		this.activeLeagueId = activeLeagueId ?? null;
+	}
+
 	clear() {
 		this.user = null;
 		this.userId = null;
 		this.accessToken = null;
+		this.leagues = [];
+		this.activeLeagueId = null;
 		this.showRefreshButton = false;
 		this.refreshHandler = null;
 		this.activeHelpKey = null;

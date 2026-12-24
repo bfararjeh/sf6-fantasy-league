@@ -25,6 +25,24 @@
  */
 
 /**
+ * @typedef {Object} LeagueSummary
+ * @property {string} league_id
+ * @property {string} league_name
+ * @property {string} league_owner
+ * @property {boolean} locked
+ * @property {boolean} draft_complete
+ * @property {string} joined_at
+ */
+
+/**
+ * @typedef {Object} DraftBoardEntry
+ * @property {string} user_id
+ * @property {string} manager_name
+ * @property {string | null} team_name
+ * @property {{ player_name: string, joined_at: string }[]} picks
+ */
+
+/**
  * @typedef {Object} LeagueInfo
  * @property {string} league_id
  * @property {string} league_name
@@ -144,6 +162,7 @@
  * @property {string} receiver_player
  * @property {number} trade_window_id
  * @property {string} created_at
+ * @property {string | null} [note]
  */
 
 /**
@@ -155,6 +174,50 @@
  * @property {string} receiver_player
  * @property {number} trade_window_id
  * @property {string} completed_at
+ * @property {string | null} [note]
+ */
+
+/**
+ * @typedef {Object} HallOfFameEntry
+ * @property {string} id
+ * @property {number} season
+ * @property {string | null} user_id
+ * @property {string} username
+ * @property {string} teamname
+ * @property {string | null} league_name
+ * @property {number} total_points
+ * @property {{ player_name: string, points: number, active: boolean }[]} roster_snapshot
+ * @property {string} archived_at
+ */
+
+/**
+ * @typedef {Object} GlobalLeaderboardTeam
+ * @property {number} rank
+ * @property {string} team_id
+ * @property {string} league_id
+ * @property {string | null} league_name
+ * @property {string} user_id
+ * @property {string} username
+ * @property {string} teamname
+ * @property {number} total_points
+ */
+
+/**
+ * @typedef {Object} MyGlobalRankEntry
+ * @property {number} rank
+ * @property {number} total_teams
+ * @property {string} team_id
+ * @property {string} league_id
+ * @property {string | null} league_name
+ * @property {string} teamname
+ * @property {number} total_points
+ */
+
+/**
+ * @typedef {Object} GlobalLeaderboardPayload
+ * @property {number} total_teams
+ * @property {GlobalLeaderboardTeam[]} top_teams
+ * @property {MyGlobalRankEntry[]} my_ranks
  */
 
 /**

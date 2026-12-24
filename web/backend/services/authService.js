@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '../db/supabaseClient.js';
+import { getSupabaseClient, SUPABASE_ANON_KEY, SUPABASE_URL } from '../db/supabaseClient.js';
 import { BaseService } from './baseService.js';
 
 export class AuthService {
@@ -102,5 +102,74 @@ export class AuthService {
 			throw new Error(error.message);
 		}
 		return true;
+	}
+
+	/**
+	 * Updates a user's password via Supabase Auth's `/auth/v1/user` endpoint using a verified bearer token.
+	 *
+	 * @param {string} accessToken
+	 * @param {string} newPassword
+	 * @returns {Promise<boolean>}
+	 */
+	static async updatePasswordWithToken(accessToken, newPassword) {
+		if (!accessToken) {
+			throw new Error('Missing recovery or session token.');
+		}
+		if (!newPassword || String(newPassword).length < 8) {
+			throw new Error('Password must be at least 8 characters.');
+		}
+
+		const res = await fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/user`, {
+			method: 'PUT',
+			headers: {
+				apikey: SUPABASE_ANON_KEY,
+				Authorization: `Bearer ${accessToken}`,
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify({ password: String(newPassword) }),
+			signal: AbortSignal.timeout(10000),
+		});
+
+		if (!res.ok) {
+			const data = /** @type {{ msg?: string, message?: string, error_description?: string }} */ (
+				await res.json().catch(() => ({}))
+			);
+			throw new Error(
+				data.msg || data.message || data.error_description || 'Failed to update password.',
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Completes a password recovery link using either an implicit recovery `accessToken` or PKCE `tokenHash`.
+	 *
+	 * @param {{ accessToken?: string | null, tokenHash?: string | null, newPassword: string }} params
+	 * @returns {Promise<boolean>}
+	 */
+	static async completePasswordReset({ accessToken = null, tokenHash = null, newPassword }) {
+		if (!newPassword || String(newPassword).length < 8) {
+			throw new Error('Password must be at least 8 characters.');
+		}
+
+		let recoveryToken = accessToken ? String(accessToken).trim() : '';
+		if (!recoveryToken && tokenHash) {
+			const supabase = getSupabaseClient();
+			const { data, error } = await supabase.auth.verifyOtp({
+				token_hash: String(tokenHash).trim(),
+				type: 'recovery',
+			});
+			if (error || !data?.session?.access_token) {
+				throw new Error(error?.message || 'Invalid or expired password reset link.');
+			}
+			recoveryToken = data.session.access_token;
+		}
+
+		if (!recoveryToken) {
+			throw new Error('Invalid or expired password reset link.');
+		}
+
+		return await AuthService.updatePasswordWithToken(recoveryToken, newPassword);
 	}
 }

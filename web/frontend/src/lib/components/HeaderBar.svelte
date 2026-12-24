@@ -1,6 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { BANNER_FLAVOUR } from '$lib/data/texts.js';
 	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
@@ -72,6 +72,33 @@
 		sessionStore.clear();
 		await goto('/login');
 	}
+
+	/**
+	 * Switches the active league cookie or opens the create/join screen.
+	 *
+	 * @param {Event & { currentTarget: HTMLSelectElement }} e
+	 */
+	async function onLeagueChange(e) {
+		const val = e.currentTarget.value;
+		SoundManager.play('button');
+		if (val === '__new__') {
+			e.currentTarget.value = sessionStore.activeLeagueId || '';
+			await goto('/league?new=1');
+			return;
+		}
+		if (!val || val === sessionStore.activeLeagueId) return;
+		try {
+			await apiRequest('/api/active-league', {
+				method: 'POST',
+				body: { league_id: val },
+			});
+			sessionStore.activeLeagueId = val;
+			await invalidateAll();
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			sessionStore.setStatus(`Failed to switch league: ${msg}`, 2);
+		}
+	}
 </script>
 
 <!-- markup -->
@@ -84,6 +111,20 @@
 	>
 		{bannerConfig.text}
 	</div>
+
+	{#if sessionStore.leagues.length > 0}
+		<select
+			aria-label="Active league"
+			value={sessionStore.activeLeagueId || ''}
+			onchange={onLeagueChange}
+			class="sf-input h-8.5 max-w-36 shrink-0 cursor-pointer text-[12px] sm:h-10 sm:max-w-48 sm:text-[13px]"
+		>
+			{#each sessionStore.leagues as l (l.league_id)}
+				<option value={l.league_id}>{l.league_name}</option>
+			{/each}
+			<option value="__new__">+ Create / Join</option>
+		</select>
+	{/if}
 
 	{#if sessionStore.showRefreshButton}
 		<button

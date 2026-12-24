@@ -10,6 +10,7 @@ const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3001';
  * @param {string | null} [opts.accessToken]
  * @param {string | null} [opts.refreshToken]
  * @param {string | null} [opts.clientIp]
+ * @param {string | null} [opts.leagueId]
  * @param {boolean} [opts.isFormData]
  * @returns {Promise<Response>}
  */
@@ -21,6 +22,7 @@ export async function backendFetch(
 		accessToken = null,
 		refreshToken = null,
 		clientIp = null,
+		leagueId = null,
 		isFormData = false,
 	} = {},
 ) {
@@ -34,6 +36,9 @@ export async function backendFetch(
 	}
 	if (clientIp) {
 		headers['x-forwarded-for'] = clientIp;
+	}
+	if (leagueId) {
+		headers['x-league-id'] = leagueId;
 	}
 	if (body !== undefined && !isFormData) {
 		headers['Content-Type'] = 'application/json';
@@ -64,6 +69,7 @@ export async function backendFetch(
  * @param {string | null} [opts.accessToken]
  * @param {string | null} [opts.refreshToken]
  * @param {string | null} [opts.clientIp]
+ * @param {string | null} [opts.leagueId]
  * @param {boolean} [opts.isFormData]
  * @returns {Promise<T>}
  */
@@ -136,34 +142,46 @@ export async function getSystemState(accessToken, refreshToken) {
 /**
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
- * @returns {Promise<{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history: import('$lib/types.js').FeedEntry[], chat: import('$lib/types.js').FeedEntry[], taken_players: string[] }>}
+ * @returns {Promise<{ leagues: import('$lib/types.js').LeagueSummary[], active_league_id: string | null }>}
  */
-export async function getLeagueBundle(accessToken, refreshToken) {
-	return backendJson('/api/league', { accessToken, refreshToken });
+export async function getMyLeagues(accessToken, refreshToken) {
+	return backendJson('/api/league/list', { accessToken, refreshToken });
 }
 
 /**
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
+ * @param {string | null} [leagueId]
+ * @returns {Promise<{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history: import('$lib/types.js').FeedEntry[], chat: import('$lib/types.js').FeedEntry[], taken_players: string[], draft_board?: import('$lib/types.js').DraftBoardEntry[], leagues?: import('$lib/types.js').LeagueSummary[] }>}
+ */
+export async function getLeagueBundle(accessToken, refreshToken, leagueId = null) {
+	return backendJson('/api/league', { accessToken, refreshToken, leagueId });
+}
+
+/**
+ * @param {string} accessToken
+ * @param {string | null} [refreshToken]
+ * @param {string | null} [leagueId]
  * @returns {Promise<{ standings: import('$lib/types.js').StandingEntry[] }>}
  */
-export async function getLeaderboards(accessToken, refreshToken) {
-	return backendJson('/api/leaderboard', { accessToken, refreshToken });
+export async function getLeaderboards(accessToken, refreshToken, leagueId = null) {
+	return backendJson('/api/leaderboard', { accessToken, refreshToken, leagueId });
 }
 
 /**
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
+ * @param {string | null} [leagueId]
  * @returns {Promise<{ players: import('$lib/types.js').PlayerRow[], owners?: Record<string, string> }>}
  */
-export async function getPlayers(accessToken, refreshToken) {
-	return backendJson('/api/leaderboard/players', { accessToken, refreshToken });
+export async function getPlayers(accessToken, refreshToken, leagueId = null) {
+	return backendJson('/api/leaderboard/players', { accessToken, refreshToken, leagueId });
 }
 
 /**
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
- * @returns {Promise<{ global_stats: import('$lib/types.js').GlobalStats[] }>}
+ * @returns {Promise<{ global_stats: import('$lib/types.js').GlobalStats[], leaderboard?: import('$lib/types.js').GlobalLeaderboardPayload, hall_of_fame?: import('$lib/types.js').HallOfFameEntry[] }>}
  */
 export async function getGlobalStats(accessToken, refreshToken) {
 	return backendJson('/api/leaderboard/global', { accessToken, refreshToken });
@@ -181,8 +199,9 @@ export async function getEvents(accessToken, refreshToken) {
 /**
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
+ * @param {string | null} [leagueId]
  * @returns {Promise<{ in_league: boolean, draft_complete: boolean, standings: import('$lib/types.js').StandingEntry[], windows: import('$lib/types.js').TradeWindow[], history: import('$lib/types.js').TradeRow[], requests: import('$lib/types.js').TradeRequest[], pool_players: import('$lib/types.js').PlayerRow[] }>}
  */
-export async function getTradesBundle(accessToken, refreshToken) {
-	return backendJson('/api/trades', { accessToken, refreshToken });
+export async function getTradesBundle(accessToken, refreshToken, leagueId = null) {
+	return backendJson('/api/trades', { accessToken, refreshToken, leagueId });
 }

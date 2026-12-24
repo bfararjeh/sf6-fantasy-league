@@ -4,6 +4,23 @@ import { BaseService } from '../services/baseService.js';
 const AUTH_CACHE_TTL_MS = 60 * 1000; // 60 seconds: avoids asking Supabase Auth on every parallel request/click
 const JWT_EXPIRY_BUFFER_MS = 20 * 1000; // Refresh/re-verify cleanly before the 1-hour JWT boundary
 const MAX_AUTH_CACHE_ENTRIES = 500;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Extracts an optional requested league UUID from query, body, or `x-league-id` header.
+ *
+ * @param {import('express').Request} req
+ * @returns {string | null}
+ */
+function extractRequestedLeagueId(req) {
+	const raw =
+		(typeof req.query?.league_id === 'string' && req.query.league_id) ||
+		(typeof req.body?.league_id === 'string' && req.body.league_id) ||
+		(typeof req.headers['x-league-id'] === 'string' && req.headers['x-league-id']) ||
+		'';
+	const trimmed = raw.trim();
+	return UUID_REGEX.test(trimmed) ? trimmed : null;
+}
 
 /**
  * Returns true when an auth failure looks like a temporary network/upstream outage
@@ -159,7 +176,14 @@ export async function requireAuth(req, res, next) {
 
 		// Still create a fresh per-request Supabase client so Postgres RLS always runs under this user's real JWT.
 		const supabase = getSupabaseClient(accessToken);
-		req.baseService = new BaseService(supabase, userId, accessToken, refreshToken);
+		const requestedLeagueId = extractRequestedLeagueId(req);
+		req.baseService = new BaseService(
+			supabase,
+			userId,
+			accessToken,
+			refreshToken,
+			requestedLeagueId,
+		);
 		next();
 	} catch (err) {
 		if (isTransientAuthError(err)) {

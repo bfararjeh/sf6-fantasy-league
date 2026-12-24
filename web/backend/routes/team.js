@@ -17,6 +17,17 @@ router.post('/create', async (req, res, next) => {
 	}
 });
 
+router.post('/rename', async (req, res, next) => {
+	try {
+		const { team_name } = req.body || {};
+		const service = new TeamService(getBaseService(req));
+		await service.renameTeam(team_name);
+		res.json({ success: true });
+	} catch (err) {
+		next(toClientError(err, 400));
+	}
+});
+
 router.post('/pick', async (req, res, next) => {
 	try {
 		const { player_name } = req.body || {};

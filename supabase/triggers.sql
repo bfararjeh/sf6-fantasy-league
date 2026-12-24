@@ -50,11 +50,11 @@ CREATE TRIGGER trg_leagues_on_created
 	FOR EACH ROW
 	EXECUTE FUNCTION public.leagues_to_league_history();
 
--- public.managers
-CREATE TRIGGER trg_managers_league_membership
-	AFTER UPDATE OF league_id ON public.managers
+-- public.league_members
+CREATE TRIGGER trg_league_members_history
+	AFTER INSERT OR DELETE ON public.league_members
 	FOR EACH ROW
-	EXECUTE FUNCTION public.managers_to_league_history();
+	EXECUTE FUNCTION public.league_members_to_league_history();
 
 -- public.team_players
 CREATE TRIGGER on_team_players_insert_draft_history

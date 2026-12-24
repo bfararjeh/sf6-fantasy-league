@@ -52,8 +52,23 @@ CREATE TABLE IF NOT EXISTS public.global_stats (
 	metadata jsonb DEFAULT '{}'::jsonb,
 	run_at timestamp with time zone DEFAULT (now() AT TIME ZONE 'utc'::text),
 	trades_count integer,
+	top_teams jsonb NOT NULL DEFAULT '[]'::jsonb,
 	CONSTRAINT global_stats_pkey PRIMARY KEY (id),
 	CONSTRAINT global_stats_run_at_key UNIQUE (run_at)
+);
+
+CREATE TABLE IF NOT EXISTS public.hall_of_fame (
+	id uuid NOT NULL DEFAULT gen_random_uuid(),
+	season integer NOT NULL,
+	user_id uuid,
+	username text NOT NULL,
+	teamname text NOT NULL,
+	league_name text,
+	total_points bigint NOT NULL DEFAULT 0,
+	roster_snapshot jsonb NOT NULL DEFAULT '[]'::jsonb,
+	archived_at timestamp with time zone NOT NULL DEFAULT now(),
+	CONSTRAINT hall_of_fame_pkey PRIMARY KEY (id),
+	CONSTRAINT hall_of_fame_season_key UNIQUE (season)
 );
 
 CREATE TABLE IF NOT EXISTS public.system_state (
@@ -78,10 +93,14 @@ CREATE TABLE IF NOT EXISTS public.trade_windows (
 CREATE TABLE IF NOT EXISTS public.managers (
 	user_id uuid NOT NULL,
 	manager_name text NOT NULL,
-	league_id uuid,
+	trade_email_opt_in boolean NOT NULL DEFAULT true,
 	CONSTRAINT managers_pkey PRIMARY KEY (user_id),
 	CONSTRAINT managers_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users (id) ON DELETE CASCADE
 );
+
+ALTER TABLE public.hall_of_fame
+	DROP CONSTRAINT IF EXISTS hall_of_fame_user_id_fkey,
+	ADD CONSTRAINT hall_of_fame_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.managers (user_id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS public.leagues (
 	league_id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -98,9 +117,14 @@ CREATE TABLE IF NOT EXISTS public.leagues (
 	CONSTRAINT leagues_pick_turn_fkey FOREIGN KEY (pick_turn) REFERENCES public.managers (user_id) ON UPDATE CASCADE
 );
 
-ALTER TABLE public.managers
-	DROP CONSTRAINT IF EXISTS managers_league_id_fkey,
-	ADD CONSTRAINT managers_league_id_fkey FOREIGN KEY (league_id) REFERENCES public.leagues (league_id) ON UPDATE CASCADE ON DELETE SET NULL;
+CREATE TABLE IF NOT EXISTS public.league_members (
+	league_id uuid NOT NULL,
+	user_id uuid NOT NULL,
+	joined_at timestamp with time zone NOT NULL DEFAULT now(),
+	CONSTRAINT league_members_pkey PRIMARY KEY (league_id, user_id),
+	CONSTRAINT league_members_league_id_fkey FOREIGN KEY (league_id) REFERENCES public.leagues (league_id) ON UPDATE CASCADE ON DELETE CASCADE,
+	CONSTRAINT league_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.managers (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+);
 
 CREATE TABLE IF NOT EXISTS public.league_chat (
 	id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -166,7 +190,9 @@ CREATE TABLE IF NOT EXISTS public.trade_requests (
 	receiver_player text NOT NULL,
 	trade_window_id integer NOT NULL,
 	created_at timestamp with time zone DEFAULT now(),
+	note text,
 	CONSTRAINT trade_requests_pkey PRIMARY KEY (request_id),
+	CONSTRAINT trade_requests_note_len_chk CHECK ((note IS NULL) OR (char_length(note) <= 120)),
 	CONSTRAINT trade_requests_initiator_id_fkey FOREIGN KEY (initiator_id) REFERENCES public.managers (user_id) ON DELETE CASCADE,
 	CONSTRAINT trade_requests_initiator_player_fkey FOREIGN KEY (initiator_player) REFERENCES public.players (name) ON DELETE RESTRICT,
 	CONSTRAINT trade_requests_league_id_fkey FOREIGN KEY (league_id) REFERENCES public.leagues (league_id) ON DELETE CASCADE,
@@ -184,7 +210,9 @@ CREATE TABLE IF NOT EXISTS public.trades (
 	receiver_player text,
 	trade_window_id integer NOT NULL,
 	completed_at timestamp with time zone DEFAULT now(),
+	note text,
 	CONSTRAINT trades_pkey PRIMARY KEY (trade_id),
+	CONSTRAINT trades_note_len_chk CHECK ((note IS NULL) OR (char_length(note) <= 120)),
 	CONSTRAINT trades_initiator_id_fkey FOREIGN KEY (initiator_id) REFERENCES public.managers (user_id) ON DELETE CASCADE,
 	CONSTRAINT trades_initiator_player_fkey FOREIGN KEY (initiator_player) REFERENCES public.players (name) ON DELETE RESTRICT,
 	CONSTRAINT trades_league_id_fkey FOREIGN KEY (league_id) REFERENCES public.leagues (league_id) ON DELETE CASCADE,
@@ -201,9 +229,10 @@ CREATE INDEX IF NOT EXISTS idx_events_start_weekend ON public.events USING btree
 CREATE INDEX IF NOT EXISTS idx_events_tier ON public.events USING btree (tier);
 CREATE INDEX IF NOT EXISTS league_chat_league_id_created_at_idx ON public.league_chat USING btree (league_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_league_history_league_id_created_at ON public.league_history USING btree (league_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_hall_of_fame_user_id ON public.hall_of_fame USING btree (user_id);
+CREATE INDEX IF NOT EXISTS idx_league_members_user_id ON public.league_members USING btree (user_id);
 CREATE INDEX IF NOT EXISTS idx_leagues_league_owner ON public.leagues USING btree (league_owner);
 CREATE INDEX IF NOT EXISTS idx_leagues_pick_turn ON public.leagues USING btree (pick_turn);
-CREATE INDEX IF NOT EXISTS managers_league_id_idx ON public.managers USING btree (league_id);
 CREATE INDEX IF NOT EXISTS players_cum_points_idx ON public.players USING btree (cum_points);
 CREATE INDEX IF NOT EXISTS players_region_idx ON public.players USING btree (region);
 CREATE INDEX IF NOT EXISTS idx_score_history_event ON public.score_history USING btree (event);

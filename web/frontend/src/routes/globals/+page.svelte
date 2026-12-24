@@ -12,6 +12,8 @@
 	let showRegions = $state(false);
 	let showMostPicked = $state(false);
 	let showLeastPicked = $state(false);
+	let showGlobalLeaderboard = $state(true);
+	let showHallOfFame = $state(true);
 
 	$effect(() => {
 		sessionStore.activeHelpKey = 'globals';
@@ -21,6 +23,8 @@
 
 	let stats = $derived(data.globalStats?.[0] || null);
 	let bestTeam = $derived(stats?.best_scoring_team || null);
+	let leaderboard = $derived(data.leaderboard || { total_teams: 0, top_teams: [], my_ranks: [] });
+	let hallOfFame = $derived(data.hallOfFame || []);
 
 	let regionsSorted = $derived.by(() => {
 		const list = [...(stats?.players_by_region || [])];
@@ -144,6 +148,141 @@
 
 					<span class="text-right font-bold">Unique Players Picked:</span>
 					<span class="text-left">{stats.unique_players_picked ?? 0}</span>
+				</div>
+
+				{#if leaderboard.my_ranks?.length}
+					<div class="flex w-full max-w-170 flex-col gap-2">
+						<h2 class="text-center text-[20px] font-bold sm:text-[24px]">Your Global Rank</h2>
+						<div class="flex flex-wrap justify-center gap-3">
+							{#each leaderboard.my_ranks as r (r.team_id)}
+								<div
+									class="flex flex-col items-center rounded-sm border border-[#444] bg-card-bg px-4 py-2 text-center"
+								>
+									<span class="text-[18px] font-bold text-[#FFD700]">
+										#{r.rank} of {r.total_teams}
+									</span>
+									<span class="text-[14px] font-bold text-white">{r.teamname}</span>
+									<span class="text-[12px] text-[#AAAAAA]">
+										{r.league_name || 'League'} • {r.total_points} pts
+									</span>
+								</div>
+							{/each}
+						</div>
+					</div>
+				{/if}
+
+				<!-- Global Leaderboard Top 50 -->
+				<div class="flex w-full flex-col gap-4">
+					<button
+						type="button"
+						class="btn-a w-full"
+						onclick={() => {
+							showGlobalLeaderboard = !showGlobalLeaderboard;
+							SoundManager.play('button');
+						}}
+					>
+						Global Leaderboard ({leaderboard.total_teams} teams)
+					</button>
+
+					{#if showGlobalLeaderboard}
+						{#if leaderboard.top_teams?.length}
+							<div class="overflow-x-auto rounded-sm border-2 border-[#444]">
+								<table class="w-full min-w-135 border-collapse text-left">
+									<thead class="border-b-2 border-[#444] bg-card-bg text-[14px] font-bold">
+										<tr>
+											<th class="px-3 py-2">#</th>
+											<th class="px-3 py-2">Manager</th>
+											<th class="px-3 py-2">Team</th>
+											<th class="px-3 py-2">League</th>
+											<th class="px-3 py-2 text-right">Points</th>
+										</tr>
+									</thead>
+									<tbody>
+										{#each leaderboard.top_teams as row (row.team_id)}
+											<tr class="border-b border-[#222] text-[14px]">
+												<td class="px-3 py-2 font-bold text-[#FFD700]">#{row.rank}</td>
+												<td class="px-3 py-2">
+													<div class="flex items-center gap-2">
+														<img
+															src={getAvatarUrl(row.user_id, sessionStore.avatarVersion)}
+															alt={row.username}
+															onerror={fallbackImg('/images/uni_placeholder.png')}
+															class="size-7 rounded-sm object-cover"
+														/>
+														<span>{row.username}</span>
+													</div>
+												</td>
+												<td class="px-3 py-2 font-medium text-white">{row.teamname}</td>
+												<td class="px-3 py-2 text-[#AAAAAA]">{row.league_name || '-'}</td>
+												<td class="px-3 py-2 text-right font-bold text-gain">
+													{row.total_points} pts
+												</td>
+											</tr>
+										{/each}
+									</tbody>
+								</table>
+							</div>
+						{:else}
+							<p class="text-center text-[14px] text-[#888888]">No teams ranked yet.</p>
+						{/if}
+					{/if}
+				</div>
+
+				<!-- Season Hall of Fame -->
+				<div class="flex w-full flex-col gap-4">
+					<button
+						type="button"
+						class="btn-a w-full"
+						onclick={() => {
+							showHallOfFame = !showHallOfFame;
+							SoundManager.play('button');
+						}}
+					>
+						Season Hall of Fame
+					</button>
+
+					{#if showHallOfFame}
+						{#if hallOfFame.length > 0}
+							<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+								{#each hallOfFame as champ (champ.id)}
+									<div
+										class="flex flex-col gap-2 rounded-sm border-2 border-[#8c7322] bg-card-bg p-4"
+									>
+										<div class="flex items-center justify-between">
+											<span class="text-[14px] font-bold text-[#FFD700]">
+												Season {champ.season} Champion
+											</span>
+											<span class="text-[14px] font-bold text-gain">{champ.total_points} pts</span>
+										</div>
+										<div class="text-[20px] font-bold text-white">
+											#1 {champ.username} — {champ.teamname}
+										</div>
+										{#if champ.league_name}
+											<div class="text-[12px] text-[#AAAAAA]">League: {champ.league_name}</div>
+										{/if}
+										{#if champ.roster_snapshot?.length}
+											<div class="flex flex-wrap gap-1.5 pt-1">
+												{#each champ.roster_snapshot as p (`${p.player_name}-${p.active}`)}
+													<span
+														class="rounded-sm border border-[#333] bg-[#0d122d] px-2 py-0.5 text-[11px] {p.active
+															? 'text-white'
+															: 'text-[#888888]'}"
+													>
+														{p.player_name} ({p.points})
+													</span>
+												{/each}
+											</div>
+										{/if}
+									</div>
+								{/each}
+							</div>
+						{:else}
+							<p class="text-center text-[14px] text-[#888888]">
+								No past seasons archived yet — Season {sessionStore.season} champion will be inducted
+								here!
+							</p>
+						{/if}
+					{/if}
 				</div>
 
 				<!-- Points by Region -->

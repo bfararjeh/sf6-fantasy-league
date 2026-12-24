@@ -1,7 +1,8 @@
 import * as api from '$lib/server/api.js';
+import { readActiveLeagueCookie } from '$lib/server/session.js';
 
 /** @type {import('./$types').LayoutServerLoad} */
-export async function load({ locals }) {
+export async function load({ locals, cookies }) {
 	const session = locals.session;
 	/** @type {import('$lib/types.js').SystemState} */
 	let systemState = {
@@ -9,12 +10,26 @@ export async function load({ locals }) {
 		season: 13,
 		updated_at: null,
 	};
+	/** @type {import('$lib/types.js').LeagueSummary[]} */
+	let leagues = [];
+	/** @type {string | null} */
+	let activeLeagueId = null;
 
 	if (session?.access_token) {
-		try {
-			systemState = await api.getSystemState(session.access_token, session.refresh_token);
-		} catch {
-			// fallback handled by client/system state
+		const [stateRes, leaguesRes] = await Promise.allSettled([
+			api.getSystemState(session.access_token, session.refresh_token),
+			api.getMyLeagues(session.access_token, session.refresh_token),
+		]);
+		if (stateRes.status === 'fulfilled') {
+			systemState = stateRes.value;
+		}
+		if (leaguesRes.status === 'fulfilled') {
+			leagues = leaguesRes.value.leagues || [];
+			const cookieLid = readActiveLeagueCookie(cookies);
+			activeLeagueId =
+				(cookieLid && leagues.some((l) => l.league_id === cookieLid) ? cookieLid : null) ||
+				leagues[0]?.league_id ||
+				null;
 		}
 	}
 
@@ -27,5 +42,7 @@ export async function load({ locals }) {
 				}
 			: null,
 		systemState,
+		leagues,
+		activeLeagueId,
 	};
 }
