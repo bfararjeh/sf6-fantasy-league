@@ -76,7 +76,18 @@ export function createAdminApp(clientProvider = getAdminClient) {
 			return res.json({ ok: true, configured: true });
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
-			return res.json({ ok: true, configured: false, error: message });
+			return res.status(503).json({ ok: false, configured: false, error: message });
+		}
+	});
+
+	// Fail closed: refuse to serve the admin UI or API endpoints unless credentials are configured.
+	app.use((_req, res, next) => {
+		try {
+			clientProvider();
+			return next();
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			return res.status(503).json({ error: `Admin server not configured: ${message}` });
 		}
 	});
 
@@ -252,6 +263,14 @@ const isEntrypoint =
 	process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isEntrypoint) {
+	try {
+		getAdminClient();
+	} catch (err) {
+		const message = err instanceof Error ? err.message : String(err);
+		console.error(`Refusing to start SF6 Fantasy Admin: ${message}`);
+		process.exit(1);
+	}
+
 	const port = Number(process.env.ADMIN_PORT || 3002);
 	const app = createAdminApp();
 	app.listen(port, '127.0.0.1', () => {

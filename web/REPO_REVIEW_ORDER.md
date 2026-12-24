@@ -1,19 +1,17 @@
 # SF6 Fantasy League — Full Repo Review Order
 
 > [!NOTE]
-> Use this checklist alongside **[CHANGE_NOTES.md](./CHANGE_NOTES.md)**, **[TODO_NOTES.md](./TODO_NOTES.md)**, and **[FUTURE_FEATURES.md](./FUTURE_FEATURES.md)** to review the full codebase before building new features and overhauling the frontend.
+> Use this checklist alongside **[TODO_NOTES.md](./TODO_NOTES.md)** and the root **[README.md](../README.md)** to review the full codebase before building new features and overhauling the frontend.
 
 All active web code lives inside `web/`. Reviewing in this order moves from high-level architecture → security & backend → SvelteKit server boundary → client plumbing → UI → local admin.
 
 ---
 
 ## 1. Docs & Tooling Config
-Start here for the map of what changed vs. the legacy Python client and how formatting/linting/scripts work:
+Start here for local dev setup, formatting/linting scripts, and open work:
 
-- [ ] [CHANGE_NOTES.md](./CHANGE_NOTES.md) — consolidated post-change architecture, Supabase security audit, bug fixes, and `systems-audit` improvements
-- [ ] [TODO_NOTES.md](./TODO_NOTES.md) — open UI overhaul items and optional pre-launch hardening
-- [ ] [FUTURE_FEATURES.md](./FUTURE_FEATURES.md) — finalized feature & QoL roadmap (multi-league, global leaderboard + Hall of Fame, stats, etc.)
-- [ ] [HOSTING_NOTES.md](./HOSTING_NOTES.md) — *(separate deployment doc)* local Windows/macOS dev setup + Railway/Namecheap hosting
+- [ ] [README.md](../README.md) — FAQs + local Windows/macOS install, run, lint, test, and build guide
+- [ ] [TODO_NOTES.md](./TODO_NOTES.md) — deferred UI overhaul items, finalized future features, pre-launch polish, and Railway/Namecheap hosting notes
 - [ ] [package.json](./package.json) — workspace scripts (`dev`, `lint`, `check`, `test:*`, `build`, `admin`)
 - [ ] [eslint.config.js](./eslint.config.js) & [.prettierrc.js](./.prettierrc.js) — ESLint, `eslint-plugin-better-tailwindcss`, and Prettier config
 - [ ] [scripts/dev.js](./scripts/dev.js) — cross-platform Windows/macOS runner for backend + frontend

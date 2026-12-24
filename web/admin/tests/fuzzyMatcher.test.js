@@ -77,19 +77,23 @@ test('localhost and origin security helpers reject non-local hosts and origins',
 	assert.equal(isAllowedOrigin('http://localhost:3002'), true);
 	assert.equal(isAllowedOrigin('https://evil.example'), false);
 
-	const app = createAdminApp(() => {
-		throw new Error('stub');
+	const unconfiguredApp = createAdminApp(() => {
+		throw new Error('stub missing key');
 	});
-	const server = app.listen(0, '127.0.0.1');
-	await new Promise((resolve) => server.once('listening', resolve));
-	const address = server.address();
-	const port = typeof address === 'object' && address ? address.port : 0;
+	const unconfiguredServer = unconfiguredApp.listen(0, '127.0.0.1');
+	await new Promise((resolve) => unconfiguredServer.once('listening', resolve));
+	const unconfiguredAddress = unconfiguredServer.address();
+	const unconfiguredPort =
+		typeof unconfiguredAddress === 'object' && unconfiguredAddress ? unconfiguredAddress.port : 0;
 
 	try {
-		const okRes = await fetch(`http://127.0.0.1:${port}/api/health`);
-		assert.equal(okRes.status, 200);
+		const healthRes = await fetch(`http://127.0.0.1:${unconfiguredPort}/api/health`);
+		assert.equal(healthRes.status, 503);
 
-		const badOriginRes = await fetch(`http://127.0.0.1:${port}/api/scores/preview`, {
+		const uiRes = await fetch(`http://127.0.0.1:${unconfiguredPort}/`);
+		assert.equal(uiRes.status, 503);
+
+		const badOriginRes = await fetch(`http://127.0.0.1:${unconfiguredPort}/api/scores/preview`, {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
@@ -99,7 +103,24 @@ test('localhost and origin security helpers reject non-local hosts and origins',
 		});
 		assert.equal(badOriginRes.status, 403);
 	} finally {
-		server.close();
+		unconfiguredServer.close();
+	}
+
+	const configuredApp = createAdminApp(
+		() =>
+			/** @type {import('@supabase/supabase-js').SupabaseClient} */ (/** @type {unknown} */ ({})),
+	);
+	const configuredServer = configuredApp.listen(0, '127.0.0.1');
+	await new Promise((resolve) => configuredServer.once('listening', resolve));
+	const configuredAddress = configuredServer.address();
+	const configuredPort =
+		typeof configuredAddress === 'object' && configuredAddress ? configuredAddress.port : 0;
+
+	try {
+		const okRes = await fetch(`http://127.0.0.1:${configuredPort}/api/health`);
+		assert.equal(okRes.status, 200);
+	} finally {
+		configuredServer.close();
 	}
 });
 
