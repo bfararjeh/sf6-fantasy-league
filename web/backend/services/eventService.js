@@ -278,7 +278,19 @@ export class EventService {
 				/** @type {unknown} */ (rawHistory)
 			);
 
-		const defaultJoined = Date.UTC(2013 + SEASON, 2, 1); // March 1 UTC
+		let season = SEASON;
+		if (!joinedAt) {
+			try {
+				const state = await this.base.getSystemState();
+				if (typeof state?.season === 'number') {
+					season = state.season;
+				}
+			} catch {
+				season = SEASON;
+			}
+		}
+
+		const defaultJoined = Date.UTC(2013 + season, 2, 1); // March 1 UTC
 		const joinedMs = joinedAt ? new Date(joinedAt).getTime() : defaultJoined;
 		const leftMs = leftAt ? new Date(leftAt).getTime() : Number.MAX_SAFE_INTEGER;
 

@@ -15,6 +15,14 @@ const ALLOWED_PREFIXES = [
 	'health',
 ];
 
+const NO_REFRESH_PATHS = new Set([
+	'auth/login',
+	'auth/signup',
+	'auth/refresh',
+	'auth/logout',
+	'auth/forgot-password',
+]);
+
 /**
  * Checks that the requested `/api/*` path stays within allowed route prefixes and avoids traversal.
  *
@@ -60,8 +68,15 @@ async function handleProxy(event) {
 
 	const path = `/api/${rawSubpath}${event.url.search}`;
 
-	// local logout clears httpOnly cookies
+	// local logout clears httpOnly cookies and evicts cached JWT on the backend
 	if (event.params.path === 'auth/logout' && method === 'POST') {
+		const session = readSessionCookies(event.cookies);
+		if (session?.access_token) {
+			await backendFetch('/api/auth/logout', {
+				method: 'POST',
+				accessToken: session.access_token,
+			}).catch(() => {});
+		}
 		clearSessionCookies(event.cookies);
 		return json({ success: true });
 	}
@@ -108,12 +123,20 @@ async function handleProxy(event) {
 			body = await event.request.formData();
 		} else {
 			const text = await event.request.text();
-			body = text ? JSON.parse(text) : undefined;
+			if (text) {
+				try {
+					body = JSON.parse(text);
+				} catch {
+					return json({ error: 'Invalid JSON body' }, { status: 400 });
+				}
+			}
 		}
 	}
 
 	/** @type {Response} */
 	let res;
+	/** @type {string | null} */
+	let refreshedAccessToken = null;
 	try {
 		res = await backendFetch(path, {
 			method,
@@ -124,12 +147,13 @@ async function handleProxy(event) {
 		});
 
 		// attempt transparent token refresh once on 401
-		if (res.status === 401 && refreshToken && !rawSubpath.startsWith('auth/')) {
+		if (res.status === 401 && refreshToken && !NO_REFRESH_PATHS.has(rawSubpath)) {
 			try {
 				const refreshed = await api.refreshSession(refreshToken);
 				setSessionCookies(event.cookies, refreshed);
 				accessToken = refreshed.access_token;
 				refreshToken = refreshed.refresh_token;
+				refreshedAccessToken = refreshed.access_token;
 				res = await backendFetch(path, {
 					method,
 					body,
@@ -148,17 +172,27 @@ async function handleProxy(event) {
 	// binary streaming for proxied images
 	if (rawSubpath.startsWith('images/')) {
 		const buf = await res.arrayBuffer();
+		/** @type {Record<string, string>} */
+		const headers = {
+			'Content-Type': res.headers.get('content-type') || 'application/octet-stream',
+			'Cache-Control': res.headers.get('cache-control') || 'public, max-age=300',
+		};
+		if (refreshedAccessToken) {
+			headers['x-refreshed-access-token'] = refreshedAccessToken;
+		}
 		return new Response(buf, {
 			status: res.status,
-			headers: {
-				'Content-Type': res.headers.get('content-type') || 'application/octet-stream',
-				'Cache-Control': res.headers.get('cache-control') || 'public, max-age=300',
-			},
+			headers,
 		});
 	}
 
 	const data = await res.json().catch(() => ({}));
-	return json(data, { status: res.status });
+	return json(data, {
+		status: res.status,
+		headers: refreshedAccessToken
+			? { 'x-refreshed-access-token': refreshedAccessToken }
+			: undefined,
+	});
 }
 
 export const GET = handleProxy;

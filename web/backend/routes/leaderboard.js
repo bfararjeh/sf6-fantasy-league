@@ -24,8 +24,11 @@ router.get('/', async (req, res, next) => {
 router.get('/players', async (req, res, next) => {
 	try {
 		const service = new LeaderboardService(getBaseService(req));
-		const players = await service.getPlayers();
-		res.json({ players });
+		const [players, owners] = await Promise.all([
+			service.getPlayers(),
+			service.getLeaguePlayerOwners().catch(() => /** @type {Record<string, string>} */ ({})),
+		]);
+		res.json({ players, owners });
 	} catch (err) {
 		next(err);
 	}

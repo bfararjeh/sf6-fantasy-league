@@ -91,3 +91,56 @@ Email addresses and usernames are stored, obviously, to allow logins. Profile pi
 ## **I found a bug, or want to request a feature!**
 
 If you believe to have found a bug or would simply like to request a feature, head on over to `https://github.com/bfararjeh/sf6-fantasy-league/issues` and open a request. I'm only one man, but I'll get on it as soon as possible!
+
+---
+
+# Running Locally (Windows & macOS)
+
+## Architecture Overview
+
+| Service | Location | Role | Exposure |
+| --- | --- | --- | --- |
+| **Frontend (SvelteKit)** | `web/frontend` (`@sveltejs/adapter-node`) | Renders UI, SSR, `httpOnly` cookie session management, and `/api/*` proxy to `BACKEND_URL` | **Public** (domain + HTTPS) |
+| **Backend (Express)** | `web/backend` | Talks to Supabase, processes `sharp` avatars, caches proxied Storage images | **Private** (internal network / loopback only) |
+| **Local Admin Tool** | `web/admin` | 1-for-1 fuzzy score matcher, event/player/window manager & DB maintenance (`127.0.0.1:3002`) | **Never deploy** — keep local on your Mac/Windows machine |
+
+Because browsers only ever communicate with `web/frontend`, end-users never connect directly to the backend or touch `SUPABASE_SECRET_KEY`.
+
+## First-Time Install
+
+From inside `web/`:
+```bash
+npm install
+npm --prefix backend install
+npm --prefix frontend install
+npm --prefix admin install   # optional, only needed for the local admin GUI
+```
+
+## Start Backend & Frontend Together
+
+From inside `web/`:
+```bash
+npm run dev
+```
+This runs `node scripts/dev.js`, starting both `web/backend` (`http://localhost:3001`) and `web/frontend` (`http://localhost:5173`) cross-platform on Windows (`npm.cmd`) and macOS/Linux (`npm`).
+
+## Start the Local Admin GUI
+
+1. Copy `web/admin/.env.example` to `web/admin/.env` (or use a `.env` file in the repo root) and set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
+   *(Even if someone sees how to run `npm run admin`, none of the DB calls work without your secret key.)*
+2. From inside `web/`:
+   ```bash
+   npm run admin
+   ```
+3. Open `http://127.0.0.1:3002` in your browser.
+
+## Linting, Typechecking, Tests & Build
+
+From inside `web/`:
+```bash
+npm run lint           # Prettier + ESLint + Tailwind canonical class checks
+npm run check          # svelte-check + TypeScript JSDoc checks (backend & admin)
+npm run test:backend   # backend unit + API guard tests
+npm run test:admin     # admin fuzzy matcher + localhost security tests
+npm run build          # production build to web/frontend/build
+```

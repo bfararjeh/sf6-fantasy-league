@@ -116,10 +116,53 @@ export class LeaderboardService {
 	 */
 	async getPlayers() {
 		// Cache in globalCache because every user sees the exact same list of pro players.
-		return await globalCache.getOrFetch('players', PLAYERS_TTL_MS, async () => {
+		return globalCache.getOrFetch('players', PLAYERS_TTL_MS, async () => {
 			const players = await this.base.verifyQuery(this.supabase.from('players').select('*'));
 			return players || [];
 		});
+	}
+
+	/**
+	 * Maps currently claimed pro player names in the caller's league to their manager's name.
+	 *
+	 * @returns {Promise<Record<string, string>>}
+	 */
+	async getLeaguePlayerOwners() {
+		const myLeague = await this.base.getMyLeague();
+		if (!myLeague) {
+			return {};
+		}
+
+		const rawRows = await this.base.verifyQuery(
+			this.supabase
+				.from('team_players')
+				.select(
+					`
+					player_name,
+					team:teams!team_players_team_id_fkey(
+						owner:managers!teams_team_owner_fkey(
+							manager_name
+						)
+					)
+				`,
+				)
+				.eq('league_id', myLeague)
+				.is('left_at', null),
+		);
+		const rows =
+			/** @type {{ player_name: string, team?: { owner?: { manager_name?: string | null } | null } | null }[]} */ (
+				/** @type {unknown} */ (rawRows)
+			);
+
+		/** @type {Record<string, string>} */
+		const owners = {};
+		for (const row of rows || []) {
+			const managerName = row.team?.owner?.manager_name;
+			if (row.player_name && managerName) {
+				owners[row.player_name] = managerName;
+			}
+		}
+		return owners;
 	}
 
 	/**

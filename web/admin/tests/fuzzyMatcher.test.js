@@ -7,6 +7,12 @@ import {
 	stripSponsorPrefix,
 } from '../lib/fuzzyMatcher.js';
 import { buildEventTimestamps } from '../services/eventHandler.js';
+import {
+	createPlayer,
+	createTradeWindow,
+	publishSystemState,
+} from '../services/adminToolsHandler.js';
+import { submitScores } from '../services/scoreHandler.js';
 import { createAdminApp, isAllowedLocalHost, isAllowedOrigin } from '../server.js';
 
 test('stripSponsorPrefix removes common FGC team tags', () => {
@@ -71,19 +77,23 @@ test('localhost and origin security helpers reject non-local hosts and origins',
 	assert.equal(isAllowedOrigin('http://localhost:3002'), true);
 	assert.equal(isAllowedOrigin('https://evil.example'), false);
 
-	const app = createAdminApp(() => {
-		throw new Error('stub');
+	const unconfiguredApp = createAdminApp(() => {
+		throw new Error('stub missing key');
 	});
-	const server = app.listen(0, '127.0.0.1');
-	await new Promise((resolve) => server.once('listening', resolve));
-	const address = server.address();
-	const port = typeof address === 'object' && address ? address.port : 0;
+	const unconfiguredServer = unconfiguredApp.listen(0, '127.0.0.1');
+	await new Promise((resolve) => unconfiguredServer.once('listening', resolve));
+	const unconfiguredAddress = unconfiguredServer.address();
+	const unconfiguredPort =
+		typeof unconfiguredAddress === 'object' && unconfiguredAddress ? unconfiguredAddress.port : 0;
 
 	try {
-		const okRes = await fetch(`http://127.0.0.1:${port}/api/health`);
-		assert.equal(okRes.status, 200);
+		const healthRes = await fetch(`http://127.0.0.1:${unconfiguredPort}/api/health`);
+		assert.equal(healthRes.status, 503);
 
-		const badOriginRes = await fetch(`http://127.0.0.1:${port}/api/scores/preview`, {
+		const uiRes = await fetch(`http://127.0.0.1:${unconfiguredPort}/`);
+		assert.equal(uiRes.status, 503);
+
+		const badOriginRes = await fetch(`http://127.0.0.1:${unconfiguredPort}/api/scores/preview`, {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
@@ -93,6 +103,95 @@ test('localhost and origin security helpers reject non-local hosts and origins',
 		});
 		assert.equal(badOriginRes.status, 403);
 	} finally {
-		server.close();
+		unconfiguredServer.close();
 	}
+
+	const configuredApp = createAdminApp(
+		() =>
+			/** @type {import('@supabase/supabase-js').SupabaseClient} */ (/** @type {unknown} */ ({})),
+	);
+	const configuredServer = configuredApp.listen(0, '127.0.0.1');
+	await new Promise((resolve) => configuredServer.once('listening', resolve));
+	const configuredAddress = configuredServer.address();
+	const configuredPort =
+		typeof configuredAddress === 'object' && configuredAddress ? configuredAddress.port : 0;
+
+	try {
+		const okRes = await fetch(`http://127.0.0.1:${configuredPort}/api/health`);
+		assert.equal(okRes.status, 200);
+	} finally {
+		configuredServer.close();
+	}
+});
+
+test('adminToolsHandler validates inputs before touching Supabase', async () => {
+	const dummyClient = /** @type {import('@supabase/supabase-js').SupabaseClient} */ (
+		/** @type {unknown} */ ({})
+	);
+
+	await assert.rejects(
+		() => createPlayer(dummyClient, { name: '', region: 'Japan' }),
+		/Player name/,
+	);
+	await assert.rejects(
+		() => createTradeWindow(dummyClient, { startDate: '2026-06-10', endDate: '2026-06-08' }),
+		/End date/,
+	);
+	await assert.rejects(() => publishSystemState(dummyClient, { season: 0 }), /Season/);
+});
+
+test('submitScores delegates atomically to submit_event_scores RPC', async () => {
+	/** @type {{ name: string, params: unknown }[]} */
+	const rpcCalls = [];
+	const mockClient = /** @type {import('@supabase/supabase-js').SupabaseClient} */ (
+		/** @type {unknown} */ ({
+			/** @param {string} table */
+			from: (table) => {
+				const chain = {
+					select: () => chain,
+					eq: () => chain,
+					limit: () => chain,
+					maybeSingle: async () => {
+						if (table === 'events') {
+							return { data: { id: 5, name: 'EVO 2026', tier: 1, complete: false }, error: null };
+						}
+						if (table === 'distributions') {
+							return { data: { dist: { 1: 1000, 2: 700 } }, error: null };
+						}
+						return { data: null, error: null };
+					},
+					/** @param {(v: { data: unknown[], error: null }) => void} resolve */
+					then: (resolve) => resolve({ data: [], error: null }),
+				};
+				return chain;
+			},
+			/** @param {string} name @param {unknown} params */
+			rpc: async (name, params) => {
+				rpcCalls.push({ name, params });
+				return { data: 2, error: null };
+			},
+		})
+	);
+
+	const res = await submitScores(mockClient, {
+		eventId: 5,
+		entries: [
+			{ player: 'Tokido', placement: 1 },
+			{ player: 'Punk', placement: 2 },
+		],
+	});
+
+	assert.equal(res.insertedCount, 2);
+	assert.deepEqual(rpcCalls, [
+		{
+			name: 'submit_event_scores',
+			params: {
+				p_event_id: 5,
+				p_rows: [
+					{ player: 'Tokido', rank: 1, points: 1000 },
+					{ player: 'Punk', rank: 2, points: 700 },
+				],
+			},
+		},
+	]);
 });

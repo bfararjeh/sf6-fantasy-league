@@ -3,9 +3,10 @@
 This guide covers running the web app locally on **Windows & macOS** and deploying it to **Railway** with a **Namecheap** custom domain and **Supabase**.
 
 Related docs:
-- [REVIEW_NOTES.md](./REVIEW_NOTES.md) — web rewrite architecture, bug fixes, and mobile additions
-- [SUPABASE_AUDIT_NOTES.md](./SUPABASE_AUDIT_NOTES.md) — RLS policies, atomic RPC migrations, and DB indexes
-- [SYSTEM_DESIGN_NOTES.md](./SYSTEM_DESIGN_NOTES.md) — user-workflow and system design critique
+- [CHANGE_NOTES.md](./CHANGE_NOTES.md) — consolidated web rewrite, Supabase audit, bug fixes, and robustness pass
+- [TODO_NOTES.md](./TODO_NOTES.md) — remaining UI overhaul and pre-launch hardening checklist
+- [FUTURE_FEATURES.md](./FUTURE_FEATURES.md) — finalized feature & QoL roadmap
+- [REPO_REVIEW_ORDER.md](./REPO_REVIEW_ORDER.md) — 7-part full codebase review checklist
 
 ---
 

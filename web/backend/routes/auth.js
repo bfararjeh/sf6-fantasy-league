@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
-import { getBaseService, requireAuth } from '../middleware/auth.js';
+import { evictAuthToken, getBaseService, requireAuth } from '../middleware/auth.js';
 import { AuthService } from '../services/authService.js';
 import { SignupService } from '../services/signupService.js';
 import { ImageCacheService } from '../services/imageCacheService.js';
@@ -56,6 +56,27 @@ router.post('/refresh', async (req, res, next) => {
 		out.status = 401;
 		next(out);
 	}
+});
+
+router.post('/forgot-password', async (req, res, next) => {
+	try {
+		const { email, redirect_to } = req.body || {};
+		await AuthService.requestPasswordReset(
+			email,
+			typeof redirect_to === 'string' ? redirect_to : undefined,
+		);
+		res.json({ success: true });
+	} catch (err) {
+		next(withStatus(err, 400));
+	}
+});
+
+router.post('/logout', (req, res) => {
+	const authHeader = req.headers.authorization || '';
+	if (authHeader.startsWith('Bearer ')) {
+		evictAuthToken(authHeader.slice(7).trim());
+	}
+	res.json({ success: true });
 });
 
 router.get('/me', requireAuth, async (req, res, next) => {

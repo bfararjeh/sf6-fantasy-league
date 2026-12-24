@@ -1,6 +1,5 @@
 <script>
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
-	import EmptyLogo from '$lib/components/EmptyLogo.svelte';
 	import { HOME_YAP } from '$lib/data/texts.js';
 	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
@@ -32,7 +31,7 @@
 	async function onFileSelected(e) {
 		const file = e.currentTarget.files?.[0];
 		e.currentTarget.value = '';
-		if (!file || sessionStore.systemState?.blocking) return;
+		if (!file) return;
 
 		uploading = true;
 		const formData = new FormData();
@@ -45,12 +44,12 @@
 				isFormData: true,
 			});
 			sessionStore.bumpAvatarVersion();
-			modalMessage = 'Avatar updated successfuly!';
+			modalMessage = 'Avatar updated successfully!';
 			modalOpen = true;
 			SoundManager.play('success');
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : String(err);
-			modalMessage = `Avatar updated failed: ${msg}`;
+			modalMessage = `Avatar update failed: ${msg}`;
 			modalOpen = true;
 			SoundManager.play('error');
 		} finally {
@@ -60,68 +59,62 @@
 </script>
 
 <!-- markup -->
-{#if sessionStore.systemState?.blocking}
-	<div class="flex flex-1 items-center justify-center px-6.25">
-		<EmptyLogo />
-	</div>
-{:else}
-	<div class="flex flex-1 flex-col justify-between overflow-y-auto p-4 sm:p-6.25">
-		<!-- top row -->
-		<div class="flex flex-col items-center gap-6 md:flex-row md:gap-8">
-			<div class="flex shrink-0 flex-col items-center gap-3">
-				<img
-					src={getAvatarUrl(sessionStore.userId, sessionStore.avatarVersion)}
-					alt={sessionStore.user}
-					onerror={fallbackImg('/images/uni_placeholder.png')}
-					class="size-42.5 rounded-[5px] border-[5px] border-white object-cover sm:size-62.5"
-				/>
+<div class="flex flex-1 flex-col justify-between overflow-y-auto p-4 sm:p-6.25">
+	<!-- top row -->
+	<div class="flex flex-col items-center gap-6 md:flex-row md:gap-8">
+		<div class="flex shrink-0 flex-col items-center gap-3">
+			<img
+				src={getAvatarUrl(sessionStore.userId, sessionStore.avatarVersion)}
+				alt={sessionStore.user}
+				onerror={fallbackImg('/images/uni_placeholder.png')}
+				class="size-42.5 rounded-[5px] border-[5px] border-white object-cover sm:size-62.5"
+			/>
 
-				<input
-					bind:this={fileInput}
-					type="file"
-					accept=".png,.jpg,.jpeg,.webp,.bmp"
-					class="hidden"
-					onchange={onFileSelected}
-				/>
+			<input
+				bind:this={fileInput}
+				type="file"
+				accept=".png,.jpg,.jpeg,.webp,.bmp"
+				class="hidden"
+				onchange={onFileSelected}
+			/>
 
-				<button
-					type="button"
-					disabled={uploading}
-					class="btn-a px-4"
-					onclick={() => {
-						SoundManager.play('prompt');
-						fileInput?.click();
-					}}
-				>
-					{uploading ? 'Uploading...' : 'Change Avatar'}
-				</button>
-			</div>
-
-			<div class="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 sm:gap-5">
-				<h1
-					class="max-w-full text-center text-[28px] leading-tight font-bold wrap-break-word sm:text-[44px] md:text-[56px]"
-					style="font-size: clamp(26px, 5vw, {welcomeFontSize}px);"
-				>
-					Welcome back, {sessionStore.user || ''}.
-				</h1>
-				<p class="text-center text-[12px] break-all text-white/90 select-text sm:text-[14px]">
-					User ID: {sessionStore.userId}
-				</p>
-			</div>
+			<button
+				type="button"
+				disabled={uploading}
+				class="btn-a px-4"
+				onclick={() => {
+					SoundManager.play('prompt');
+					fileInput?.click();
+				}}
+			>
+				{uploading ? 'Uploading...' : 'Change Avatar'}
+			</button>
 		</div>
 
-		<!-- home yap -->
-		<div
-			class="mx-auto flex max-w-262.5 flex-1 flex-col items-center justify-center gap-4 px-2 py-6 sm:px-12.5"
-		>
-			{#each HOME_YAP as paragraph, i (i)}
-				<p class="text-center text-sm/relaxed select-text sm:text-[16px]">
-					{paragraph}
-				</p>
-			{/each}
+		<div class="flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 sm:gap-5">
+			<h1
+				class="max-w-full text-center text-[28px] leading-tight font-bold wrap-break-word sm:text-[44px] md:text-[56px]"
+				style="font-size: clamp(26px, 5vw, {welcomeFontSize}px);"
+			>
+				Welcome back, {sessionStore.user || ''}.
+			</h1>
+			<p class="text-center text-[12px] break-all text-white/90 select-text sm:text-[14px]">
+				User ID: {sessionStore.userId}
+			</p>
 		</div>
 	</div>
-{/if}
+
+	<!-- home yap -->
+	<div
+		class="mx-auto flex max-w-262.5 flex-1 flex-col items-center justify-center gap-4 px-2 py-6 sm:px-12.5"
+	>
+		{#each HOME_YAP as paragraph, i (i)}
+			<p class="text-center text-sm/relaxed select-text sm:text-[16px]">
+				{paragraph}
+			</p>
+		{/each}
+	</div>
+</div>
 
 <ConfirmModal
 	open={modalOpen}

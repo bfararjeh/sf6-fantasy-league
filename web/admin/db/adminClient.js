@@ -35,6 +35,11 @@ export function getAdminClient() {
 			'Missing SUPABASE_URL or SUPABASE_SECRET_KEY. Add them to web/admin/.env or repo root .env.',
 		);
 	}
+	if (secretKey.startsWith('sb_publishable_')) {
+		throw new Error(
+			'SUPABASE_SECRET_KEY must be a Supabase secret/service_role key, not a publishable anon key.',
+		);
+	}
 
 	cachedClient = createClient(url, secretKey, {
 		auth: {

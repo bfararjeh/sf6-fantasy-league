@@ -1,4 +1,5 @@
 <script>
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { BANNER_FLAVOUR } from '$lib/data/texts.js';
 	import { apiRequest } from '$lib/controllers/apiClient.js';
@@ -6,7 +7,11 @@
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 
 	let refreshCooldown = $state(false);
-	let flavour = $state(BANNER_FLAVOUR[Math.floor(Math.random() * BANNER_FLAVOUR.length)]);
+	let flavour = $state(BANNER_FLAVOUR[0]);
+
+	onMount(() => {
+		flavour = BANNER_FLAVOUR[Math.floor(Math.random() * BANNER_FLAVOUR.length)];
+	});
 
 	let bannerConfig = $derived.by(() => {
 		const msg = sessionStore.systemState?.banner_message;

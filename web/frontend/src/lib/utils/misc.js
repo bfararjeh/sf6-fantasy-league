@@ -323,3 +323,38 @@ export function formatCountdown(totalSeconds) {
 	const pad = (n) => String(n).padStart(2, '0');
 	return `${pad(days)}d ${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
 }
+
+/**
+ * Converts a positive integer into Roman numerals (e.g. `13 -> 'XIII'`).
+ *
+ * @param {number} num
+ * @returns {string}
+ */
+export function toRoman(num) {
+	if (!Number.isInteger(num) || num <= 0 || num >= 4000) return String(num || '');
+	/** @type {[number, string][]} */
+	const table = [
+		[1000, 'M'],
+		[900, 'CM'],
+		[500, 'D'],
+		[400, 'CD'],
+		[100, 'C'],
+		[90, 'XC'],
+		[50, 'L'],
+		[40, 'XL'],
+		[10, 'X'],
+		[9, 'IX'],
+		[5, 'V'],
+		[4, 'IV'],
+		[1, 'I'],
+	];
+	let n = num;
+	let out = '';
+	for (const [val, sym] of table) {
+		while (n >= val) {
+			out += sym;
+			n -= val;
+		}
+	}
+	return out;
+}

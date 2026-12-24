@@ -61,22 +61,20 @@ export class BaseService {
 	}
 
 	/**
-	 * Validates a 1:1 image buffer, compresses it to <= 200KB WebP, and uploads to Supabase Storage.
+	 * Center-crops any valid image buffer into a <= 512x512 square WebP (<= 200KB) and uploads it to Supabase Storage.
 	 *
 	 * @param {Buffer} buffer
 	 * @returns {Promise<void>}
 	 */
 	async assignAvatar(buffer) {
+		let side = 512;
 		try {
 			const img = sharp(buffer);
 			const metadata = await img.metadata();
 			if (!metadata.width || !metadata.height) {
 				throw new Error('Could not read image dimensions.');
 			}
-			const ratio = metadata.width / metadata.height;
-			if (Math.abs(ratio - 1.0) > 0.01) {
-				throw new Error('Avatar must be square (1:1 aspect ratio).');
-			}
+			side = Math.min(metadata.width, metadata.height, 512);
 		} catch (e) {
 			const msg = e instanceof Error ? e.message : String(e);
 			throw new Error(`Invalid image file: ${msg}`);
@@ -87,6 +85,8 @@ export class BaseService {
 		try {
 			for (let quality = 90; quality >= 40; quality -= 5) {
 				const out = await sharp(buffer)
+					.rotate()
+					.resize(side, side, { fit: 'cover', position: 'centre' })
 					.toColorspace('srgb')
 					.webp({ quality, effort: 6 })
 					.toBuffer();
@@ -230,10 +230,17 @@ export class BaseService {
 	async getMyTeam() {
 		// Reuse the in-flight or resolved promise for the lifetime of this single request.
 		if (!this._teamPromise) {
-			this._teamPromise = this.verifyQuery(
-				this.supabase.from('teams').select('team_id').eq('team_owner', this.userId),
-			)
-				.then((data) => (data && data.length > 0 ? data[0].team_id : null))
+			this._teamPromise = this.getMyLeague()
+				.then((leagueId) => {
+					if (!leagueId) return null;
+					return this.verifyQuery(
+						this.supabase
+							.from('teams')
+							.select('team_id')
+							.eq('team_owner', this.userId)
+							.eq('league_id', leagueId),
+					).then((data) => (data && data.length > 0 ? data[0].team_id : null));
+				})
 				.catch((err) => {
 					this._teamPromise = null;
 					throw err;
@@ -246,12 +253,12 @@ export class BaseService {
 	 * @returns {Promise<Record<string, unknown> | null>}
 	 */
 	async getSystemState() {
-		// Global banner/maintenance status is shared by everyone — cache for 60s.
+		// Global banner & season status are shared by everyone — cache for 60s.
 		return await globalCache.getOrFetch('system_state', SYSTEM_STATE_TTL_MS, async () => {
 			const data = await this.verifyQuery(
 				this.supabase
 					.from('system_state')
-					.select('blocking, warning_message, banner_message, version, min_version, updated_at')
+					.select('banner_message, season, updated_at')
 					.order('updated_at', { ascending: false })
 					.limit(1),
 			);

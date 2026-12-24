@@ -74,15 +74,18 @@ export class TeamService {
 	 * @returns {Promise<string | null>}
 	 */
 	async createTeam(teamName) {
-		if (!teamName || teamName.length < 4 || teamName.length > 24) {
-			throw new Error('Team name must be inbetween 4 and 24 characters.');
+		const trimmed = String(teamName ?? '').trim();
+		if (!trimmed || trimmed.length < 4 || trimmed.length > 24) {
+			throw new Error('Team name must be between 4 and 24 characters.');
 		}
-		if (!/^[\w']+$/.test(teamName)) {
-			throw new Error('Team name must only include letters, numbers, and underscores.');
+		if (!/^[\w' -]+$/.test(trimmed)) {
+			throw new Error(
+				'Team name must only include letters, numbers, spaces, hyphens, underscores, and apostrophes.',
+			);
 		}
 
 		const { data, error } = await this.supabase.rpc('create_team', {
-			p_team_name: teamName,
+			p_team_name: trimmed,
 		});
 
 		if (error) {

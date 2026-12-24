@@ -2,7 +2,6 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
-	import { goto } from '$app/navigation';
 	import HeaderBar from '$lib/components/HeaderBar.svelte';
 	import FooterNav from '$lib/components/FooterNav.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
@@ -21,12 +20,6 @@
 		sessionStore.setSession(data.session, data.systemState);
 	});
 
-	$effect(() => {
-		if (!isAuthPage && sessionStore.systemState?.blocking && page.url.pathname !== '/home') {
-			goto('/home');
-		}
-	});
-
 	onMount(() => {
 		SoundManager.init();
 		if (data.session) {
@@ -37,11 +30,15 @@
 
 		/** @param {ErrorEvent} e */
 		const onErr = (e) => {
+			if (e?.filename && !e.filename.startsWith(window.location.origin)) return;
+			if (String(e?.message || '').includes('ResizeObserver')) return;
 			if (e?.error) sessionStore.showCrash(e.error);
 		};
 		/** @param {PromiseRejectionEvent} e */
 		const onRej = (e) => {
-			if (e?.reason instanceof Error) sessionStore.showCrash(e.reason);
+			if (e?.reason instanceof Error && !e.reason.message.includes('ResizeObserver')) {
+				sessionStore.showCrash(e.reason);
+			}
 		};
 		window.addEventListener('error', onErr);
 		window.addEventListener('unhandledrejection', onRej);

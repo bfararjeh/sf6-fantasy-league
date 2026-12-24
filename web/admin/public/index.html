@@ -347,6 +347,9 @@
 			<nav class="tabs">
 				<button type="button" class="tab-btn active" data-tab="scores">Update Scores</button>
 				<button type="button" class="tab-btn" data-tab="events">Events Manager</button>
+				<button type="button" class="tab-btn" data-tab="players">Players &amp; Qualified</button>
+				<button type="button" class="tab-btn" data-tab="windows">Trade Windows</button>
+				<button type="button" class="tab-btn" data-tab="system">System &amp; Maintenance</button>
 			</nav>
 
 			<section id="tab-scores">
@@ -400,6 +403,19 @@
 						<button type="button" id="submit-scores-btn" class="btn green">
 							Submit Scores &amp; Run master_update()
 						</button>
+						<label
+							for="publish-score-banner"
+							style="
+								display: inline-flex;
+								align-items: center;
+								gap: 6px;
+								margin: 0;
+								cursor: pointer;
+							"
+						>
+							<input id="publish-score-banner" type="checkbox" checked style="width: auto" />
+							Publish "Scores are now live..." banner
+						</label>
 						<span id="submit-hint" class="muted"></span>
 					</div>
 				</div>
@@ -457,6 +473,159 @@
 					</div>
 				</div>
 			</section>
+
+			<section id="tab-players" class="hidden">
+				<div class="card">
+					<h2>Add Pro Player</h2>
+					<form id="add-player-form">
+						<div class="grid-2">
+							<div>
+								<label for="player-name-input">Player Name</label>
+								<input id="player-name-input" type="text" placeholder="Punk" required />
+							</div>
+							<div>
+								<label for="player-region-select">Region</label>
+								<select id="player-region-select" required></select>
+							</div>
+							<div style="display: flex; align-items: flex-end; padding-bottom: 8px">
+								<label
+									for="player-qualified-input"
+									style="
+										display: inline-flex;
+										align-items: center;
+										gap: 8px;
+										margin: 0;
+										cursor: pointer;
+									"
+								>
+									<input id="player-qualified-input" type="checkbox" style="width: auto" />
+									Qualified for Capcom Cup
+								</label>
+							</div>
+						</div>
+						<div class="actions">
+							<button type="submit" class="btn green">Add Player</button>
+						</div>
+					</form>
+				</div>
+
+				<div class="card">
+					<div
+						style="
+							display: flex;
+							flex-wrap: wrap;
+							justify-content: space-between;
+							align-items: center;
+							gap: 12px;
+							margin-bottom: 12px;
+						"
+					>
+						<h2 style="margin: 0">Player Pool &amp; Qualified Roster</h2>
+						<span id="qualified-count-pill" class="pill exact">0 / 48 Qualified</span>
+					</div>
+					<div style="margin-bottom: 14px; max-width: 320px">
+						<input id="players-search-input" type="text" placeholder="Filter players..." />
+					</div>
+					<div class="table-wrap">
+						<table>
+							<thead>
+								<tr>
+									<th>Name</th>
+									<th>Region</th>
+									<th>Points</th>
+									<th>Status</th>
+									<th>Action</th>
+								</tr>
+							</thead>
+							<tbody id="players-tbody"></tbody>
+						</table>
+					</div>
+				</div>
+			</section>
+
+			<section id="tab-windows" class="hidden">
+				<div class="card">
+					<h2>Add Trade Window</h2>
+					<form id="add-window-form">
+						<div class="grid-2">
+							<div>
+								<label for="window-start">Start Date</label>
+								<input id="window-start" type="date" required />
+							</div>
+							<div>
+								<label for="window-end">End Date</label>
+								<input id="window-end" type="date" required />
+							</div>
+							<div>
+								<label for="window-offset">UTC Offset (e.g. +00:00)</label>
+								<input id="window-offset" type="text" value="+00:00" required />
+							</div>
+						</div>
+						<div class="actions">
+							<button type="submit" class="btn green">Create Trade Window</button>
+						</div>
+					</form>
+				</div>
+
+				<div class="card">
+					<h2>Scheduled Trade Windows</h2>
+					<div class="table-wrap">
+						<table>
+							<thead>
+								<tr>
+									<th>ID</th>
+									<th>Start Date</th>
+									<th>End Date</th>
+									<th>Status</th>
+									<th>Action</th>
+								</tr>
+							</thead>
+							<tbody id="windows-tbody"></tbody>
+						</table>
+					</div>
+				</div>
+			</section>
+
+			<section id="tab-system" class="hidden">
+				<div class="card">
+					<h2>Banner &amp; Season Control</h2>
+					<p id="system-state-current" class="muted" style="margin-top: 0"></p>
+					<form id="system-state-form">
+						<div class="grid-2">
+							<div>
+								<label for="system-banner-input">Top Banner Message (leave blank to clear)</label>
+								<input
+									id="system-banner-input"
+									type="text"
+									placeholder="Scores are now live for EVO 2026!"
+								/>
+							</div>
+							<div>
+								<label for="system-season-input">Active Season Number</label>
+								<input id="system-season-input" type="number" min="1" step="1" required />
+							</div>
+						</div>
+						<div class="actions">
+							<button type="submit" class="btn green">Publish System State</button>
+						</div>
+					</form>
+				</div>
+
+				<div class="card">
+					<h2>Global Database Maintenance</h2>
+					<p class="muted" style="margin-top: 0">
+						Run Postgres aggregate jobs directly as service_role.
+					</p>
+					<div class="actions">
+						<button type="button" id="run-master-update-btn" class="btn">
+							Run master_update()
+						</button>
+						<button type="button" id="run-global-stats-btn" class="btn secondary">
+							Run compute_global_stats()
+						</button>
+					</div>
+				</div>
+			</section>
 		</div>
 
 		<datalist id="db-players-list"></datalist>
@@ -466,6 +635,9 @@
 				events: [],
 				distributions: [],
 				players: [],
+				regions: [],
+				tradeWindows: [],
+				systemState: null,
 				playerNameSet: new Set(),
 				previewRows: [],
 				previewEvent: null,
@@ -483,11 +655,28 @@
 			const summaryBar = document.getElementById('summary-bar');
 			const matchTbody = document.getElementById('match-tbody');
 			const submitScoresBtn = document.getElementById('submit-scores-btn');
+			const publishScoreBannerEl = document.getElementById('publish-score-banner');
 			const submitHint = document.getElementById('submit-hint');
 			const eventsTbody = document.getElementById('events-tbody');
 			const eventTierSelect = document.getElementById('event-tier');
 			const addEventForm = document.getElementById('add-event-form');
 			const datalistEl = document.getElementById('db-players-list');
+
+			const addPlayerForm = document.getElementById('add-player-form');
+			const playerRegionSelect = document.getElementById('player-region-select');
+			const playersSearchInput = document.getElementById('players-search-input');
+			const playersTbody = document.getElementById('players-tbody');
+			const qualifiedCountPill = document.getElementById('qualified-count-pill');
+
+			const addWindowForm = document.getElementById('add-window-form');
+			const windowsTbody = document.getElementById('windows-tbody');
+
+			const systemStateCurrent = document.getElementById('system-state-current');
+			const systemStateForm = document.getElementById('system-state-form');
+			const systemBannerInput = document.getElementById('system-banner-input');
+			const systemSeasonInput = document.getElementById('system-season-input');
+			const runMasterUpdateBtn = document.getElementById('run-master-update-btn');
+			const runGlobalStatsBtn = document.getElementById('run-global-stats-btn');
 
 			function showBanner(type, message) {
 				if (!message) {
@@ -515,8 +704,9 @@
 				document.querySelectorAll('.tab-btn').forEach((btn) => {
 					btn.classList.toggle('active', btn.dataset.tab === tabName);
 				});
-				document.getElementById('tab-scores').classList.toggle('hidden', tabName !== 'scores');
-				document.getElementById('tab-events').classList.toggle('hidden', tabName !== 'events');
+				for (const name of ['scores', 'events', 'players', 'windows', 'system']) {
+					document.getElementById(`tab-${name}`).classList.toggle('hidden', tabName !== name);
+				}
 			}
 
 			document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -595,6 +785,142 @@
 					opt.value = p.name;
 					datalistEl.appendChild(opt);
 				}
+			}
+
+			function renderRegions() {
+				playerRegionSelect.innerHTML = '';
+				for (const r of state.regions) {
+					const opt = document.createElement('option');
+					opt.value = r;
+					opt.textContent = r;
+					playerRegionSelect.appendChild(opt);
+				}
+			}
+
+			function renderPlayersTable() {
+				const q = playersSearchInput.value.trim().toLowerCase();
+				const totalQualified = state.players.filter((p) => p.qualified).length;
+				qualifiedCountPill.textContent = `${totalQualified} / 48 Qualified`;
+				qualifiedCountPill.className = `pill ${totalQualified > 48 ? 'fuzzy' : 'exact'}`;
+
+				const filtered = q
+					? state.players.filter((p) => p.name.toLowerCase().includes(q))
+					: state.players;
+
+				playersTbody.innerHTML = '';
+				for (const p of filtered) {
+					const tr = document.createElement('tr');
+
+					const tdName = document.createElement('td');
+					tdName.textContent = p.name;
+					tr.appendChild(tdName);
+
+					const tdReg = document.createElement('td');
+					tdReg.textContent = p.region;
+					tr.appendChild(tdReg);
+
+					const tdPts = document.createElement('td');
+					tdPts.textContent = String(p.cum_points ?? 0);
+					tr.appendChild(tdPts);
+
+					const tdQual = document.createElement('td');
+					const pill = document.createElement('span');
+					pill.className = `pill ${p.qualified ? 'exact' : 'new'}`;
+					pill.textContent = p.qualified ? 'Qualified' : 'Not Qualified';
+					tdQual.appendChild(pill);
+					tr.appendChild(tdQual);
+
+					const tdAction = document.createElement('td');
+					const btn = document.createElement('button');
+					btn.type = 'button';
+					btn.className = `btn ${p.qualified ? 'danger' : 'green'}`;
+					btn.style.padding = '5px 10px';
+					btn.textContent = p.qualified ? 'Unqualify' : 'Mark Qualified';
+					btn.addEventListener('click', async () => {
+						showBanner('', '');
+						try {
+							await api(`/api/players/${encodeURIComponent(p.name)}/qualified`, {
+								method: 'PATCH',
+								body: JSON.stringify({ qualified: !p.qualified }),
+							});
+							await loadAllData();
+						} catch (err) {
+							showBanner('error', err.message);
+						}
+					});
+					tdAction.appendChild(btn);
+					tr.appendChild(tdAction);
+
+					playersTbody.appendChild(tr);
+				}
+			}
+
+			playersSearchInput.addEventListener('input', renderPlayersTable);
+
+			function renderTradeWindows() {
+				const now = Date.now();
+				windowsTbody.innerHTML = '';
+				for (const w of state.tradeWindows) {
+					const startMs = Date.parse(w.start_date);
+					const endMs = Date.parse(w.end_date);
+					let status = 'Upcoming';
+					let cls = 'new';
+					if (startMs <= now && now <= endMs) {
+						status = 'Active';
+						cls = 'exact';
+					} else if (endMs < now) {
+						status = 'Past';
+						cls = 'fuzzy';
+					}
+
+					const tr = document.createElement('tr');
+					for (const val of [`#${w.id}`, w.start_date, w.end_date]) {
+						const td = document.createElement('td');
+						td.textContent = val;
+						tr.appendChild(td);
+					}
+
+					const tdStatus = document.createElement('td');
+					const pill = document.createElement('span');
+					pill.className = `pill ${cls}`;
+					pill.textContent = status;
+					tdStatus.appendChild(pill);
+					tr.appendChild(tdStatus);
+
+					const tdAction = document.createElement('td');
+					const delBtn = document.createElement('button');
+					delBtn.type = 'button';
+					delBtn.className = 'btn danger';
+					delBtn.style.padding = '5px 10px';
+					delBtn.textContent = 'Delete';
+					delBtn.addEventListener('click', async () => {
+						if (!window.confirm(`Delete trade window #${w.id}?`)) return;
+						showBanner('', '');
+						try {
+							await api(`/api/trade-windows/${w.id}`, { method: 'DELETE' });
+							showBanner('success', `Deleted trade window #${w.id}.`);
+							await loadAllData();
+						} catch (err) {
+							showBanner('error', err.message);
+						}
+					});
+					tdAction.appendChild(delBtn);
+					tr.appendChild(tdAction);
+
+					windowsTbody.appendChild(tr);
+				}
+			}
+
+			function renderSystemState() {
+				const s = state.systemState;
+				if (!s) {
+					systemStateCurrent.textContent = 'No system_state row found.';
+					systemSeasonInput.value = '13';
+					return;
+				}
+				systemStateCurrent.textContent = `Current: Season ${s.season} • Banner: "${s.banner_message || '(none)'}" • Updated ${s.updated_at}`;
+				systemBannerInput.value = s.banner_message || '';
+				systemSeasonInput.value = String(s.season ?? 13);
 			}
 
 			function getDuplicateNames() {
@@ -774,19 +1100,29 @@
 						return;
 					}
 
-					const [evData, distData, plData] = await Promise.all([
+					const [evData, distData, plData, regData, winData, sysData] = await Promise.all([
 						api('/api/events'),
 						api('/api/distributions'),
 						api('/api/players'),
+						api('/api/regions'),
+						api('/api/trade-windows'),
+						api('/api/system-state'),
 					]);
 
 					state.events = evData.events || [];
 					state.distributions = distData.distributions || [];
 					state.players = plData.players || [];
+					state.regions = regData.regions || [];
+					state.tradeWindows = winData.windows || [];
+					state.systemState = sysData.state || null;
 
 					renderEvents();
 					renderDistributions();
 					renderPlayerDatalist();
+					renderRegions();
+					renderPlayersTable();
+					renderTradeWindows();
+					renderSystemState();
 				} catch (err) {
 					showBanner('error', err.message);
 				}
@@ -833,6 +1169,7 @@
 						method: 'POST',
 						body: JSON.stringify({
 							eventId: state.previewEvent.id,
+							publishBanner: publishScoreBannerEl.checked,
 							entries: state.previewRows.map((r) => ({
 								placement: r.placement,
 								player: r.matchedName.trim(),
@@ -849,6 +1186,88 @@
 				} catch (err) {
 					showBanner('error', err.message);
 					submitScoresBtn.disabled = false;
+				}
+			});
+
+			addPlayerForm.addEventListener('submit', async (e) => {
+				e.preventDefault();
+				showBanner('', '');
+				try {
+					const { player } = await api('/api/players', {
+						method: 'POST',
+						body: JSON.stringify({
+							name: document.getElementById('player-name-input').value,
+							region: playerRegionSelect.value,
+							qualified: document.getElementById('player-qualified-input').checked,
+						}),
+					});
+					showBanner('success', `Added player "${player.name}" (${player.region}).`);
+					addPlayerForm.reset();
+					await loadAllData();
+				} catch (err) {
+					showBanner('error', err.message);
+				}
+			});
+
+			addWindowForm.addEventListener('submit', async (e) => {
+				e.preventDefault();
+				showBanner('', '');
+				try {
+					const { window: win } = await api('/api/trade-windows', {
+						method: 'POST',
+						body: JSON.stringify({
+							startDate: document.getElementById('window-start').value,
+							endDate: document.getElementById('window-end').value,
+							utcOffset: document.getElementById('window-offset').value,
+						}),
+					});
+					showBanner('success', `Created trade window #${win.id}.`);
+					addWindowForm.reset();
+					document.getElementById('window-offset').value = '+00:00';
+					await loadAllData();
+				} catch (err) {
+					showBanner('error', err.message);
+				}
+			});
+
+			systemStateForm.addEventListener('submit', async (e) => {
+				e.preventDefault();
+				showBanner('', '');
+				try {
+					const { state: s } = await api('/api/system-state', {
+						method: 'POST',
+						body: JSON.stringify({
+							bannerMessage: systemBannerInput.value,
+							season: Number(systemSeasonInput.value),
+						}),
+					});
+					showBanner('success', `Published system_state (Season ${s.season}).`);
+					await loadAllData();
+				} catch (err) {
+					showBanner('error', err.message);
+				}
+			});
+
+			runMasterUpdateBtn.addEventListener('click', async () => {
+				if (!window.confirm('Run master_update() across all players and teams?')) return;
+				showBanner('', '');
+				try {
+					await api('/api/maintenance/master-update', { method: 'POST' });
+					showBanner('success', 'master_update() completed.');
+					await loadAllData();
+				} catch (err) {
+					showBanner('error', err.message);
+				}
+			});
+
+			runGlobalStatsBtn.addEventListener('click', async () => {
+				if (!window.confirm('Recompute global_stats snapshot now?')) return;
+				showBanner('', '');
+				try {
+					await api('/api/maintenance/global-stats', { method: 'POST' });
+					showBanner('success', 'compute_global_stats() completed.');
+				} catch (err) {
+					showBanner('error', err.message);
 				}
 			});
 

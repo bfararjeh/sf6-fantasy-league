@@ -1,3 +1,6 @@
+import { goto } from '$app/navigation';
+import { sessionStore } from '$lib/controllers/session.svelte.js';
+
 /**
  * Performs a same-origin browser request against the SvelteKit API proxy (`/api/*`).
  *
@@ -30,8 +33,22 @@ export async function apiRequest(
 					: JSON.stringify(body),
 	});
 
+	const refreshedToken = res.headers.get('x-refreshed-access-token');
+	if (refreshedToken) {
+		sessionStore.accessToken = refreshedToken;
+	}
+
 	const data = /** @type {T & { error?: string }} */ (await res.json().catch(() => ({})));
 	if (!res.ok) {
+		if (
+			res.status === 401 &&
+			typeof window !== 'undefined' &&
+			window.location.pathname !== '/login' &&
+			window.location.pathname !== '/signup'
+		) {
+			sessionStore.clear();
+			goto('/login');
+		}
 		throw new Error(data.error || `Request failed (${res.status})`);
 	}
 	return data;

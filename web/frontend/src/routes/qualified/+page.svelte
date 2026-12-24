@@ -16,12 +16,13 @@
 
 	let slots = $derived.by(() => {
 		const q = (data.players || []).filter((p) => p.qualified);
+		const targetCount = Math.max(48, q.length);
 		/** @type {(import('$lib/types.js').PlayerRow | null)[]} */
 		const padded = [...q];
-		while (padded.length < 48) {
+		while (padded.length < targetCount) {
 			padded.push(null);
 		}
-		return padded.slice(0, 48);
+		return padded;
 	});
 </script>
 
