@@ -2,20 +2,10 @@ import { Router } from 'express';
 import { getBaseService, requireAuth } from '../middleware/auth.js';
 import { LeagueService } from '../services/leagueService.js';
 import { TeamService } from '../services/teamService.js';
+import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
 router.use(requireAuth);
-
-/**
- * @param {unknown} err
- * @returns {import('../types.js').HttpError}
- */
-function badRequest(err) {
-	/** @type {import('../types.js').HttpError} */
-	const out = err instanceof Error ? err : new Error(String(err));
-	out.status = 400;
-	return out;
-}
 
 router.get('/', async (req, res, next) => {
 	try {
@@ -23,57 +13,32 @@ router.get('/', async (req, res, next) => {
 		const leagueService = new LeagueService(base);
 		const teamService = new TeamService(base);
 
-		/** @type {import('../types.js').LeagueInfo | null} */
-		let league = null;
-		/** @type {import('../types.js').TeamInfo | null} */
-		let team = null;
-		/** @type {Record<string, unknown>[]} */
-		let history = [];
-		/** @type {Record<string, unknown>[]} */
-		let chat = [];
-		/** @type {string[]} */
-		let taken_players = [];
-
-		try {
-			league = await leagueService.getFullLeagueInfo();
-		} catch {
-			league = null;
+		const myLeagueId = await base.getMyLeague();
+		if (!myLeagueId) {
+			return res.json({ league: null, team: null, history: [], chat: [], taken_players: [] });
 		}
 
-		if (league) {
-			try {
-				team = await teamService.getFullTeamInfo();
-			} catch {
-				team = null;
-			}
-			try {
-				/** @type {Promise<{ player_name: string }[]>} */
-				const takenPromise = league.draft_complete
-					? Promise.resolve([])
-					: base
-							.verifyQuery(
-								base.supabase
-									.from('team_players')
-									.select('player_name')
-									.eq('league_id', league.league_id)
-									.is('left_at', null),
-							)
-							.catch(() => /** @type {{ player_name: string }[]} */ ([]));
+		const myTeamId = await base.getMyTeam();
+		/** @type {Promise<{ player_name: string }[]>} */
+		const takenPromise = base.verifyQuery(
+			base.supabase
+				.from('team_players')
+				.select('player_name')
+				.eq('league_id', myLeagueId)
+				.is('left_at', null),
+		);
 
-				const [h, c, takenRows] = await Promise.all([
-					leagueService.getLeagueHistory(),
-					leagueService.getLeagueChat(),
-					takenPromise,
-				]);
-				history = h;
-				chat = c;
-				taken_players = [...new Set((takenRows || []).map((r) => r.player_name))];
-			} catch {
-				history = [];
-				chat = [];
-				taken_players = [];
-			}
-		}
+		const [league, team, history, chat, takenRows] = await Promise.all([
+			leagueService.getFullLeagueInfo(),
+			myTeamId ? teamService.getFullTeamInfo() : Promise.resolve(null),
+			leagueService.getLeagueHistory(),
+			leagueService.getLeagueChat(),
+			takenPromise,
+		]);
+
+		const taken_players = league.draft_complete
+			? []
+			: [...new Set((takenRows || []).map((r) => r.player_name))];
 
 		res.json({ league, team, history, chat, taken_players });
 	} catch (err) {
@@ -88,7 +53,7 @@ router.post('/create', async (req, res, next) => {
 		const league_id = await service.createThenJoinLeague(league_name);
 		res.json({ league_id });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -99,7 +64,7 @@ router.post('/join', async (req, res, next) => {
 		await service.joinLeague(league_id);
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -109,7 +74,7 @@ router.post('/leave', async (req, res, next) => {
 		await service.leaveLeague();
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -120,7 +85,7 @@ router.post('/draft-order', async (req, res, next) => {
 		await service.assignDraftOrder(ordered_usernames);
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -130,7 +95,7 @@ router.post('/begin-draft', async (req, res, next) => {
 		await service.beginDraft();
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -140,7 +105,7 @@ router.post('/reset-draft', async (req, res, next) => {
 		await service.resetDraft();
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -151,7 +116,7 @@ router.post('/forfeit', async (req, res, next) => {
 		await service.setForfeit(forfeit);
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -174,7 +139,7 @@ router.post('/chat', async (req, res, next) => {
 		await service.sendChatMessage(message, sender);
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 

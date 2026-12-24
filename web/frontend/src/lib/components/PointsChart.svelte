@@ -51,7 +51,8 @@
 		}
 
 		const xStartMs = xMonths[0].dt.getTime();
-		const xEndMs = xMonths[xMonths.length - 1].dt.getTime();
+		// Extend domain to April 1 of the closing year so mid-March Capcom Cup events sit inside the plot.
+		const xEndMs = Date.UTC(2014 + season, 3, 1);
 		const totalDays = (xEndMs - xStartMs) / 86400000;
 
 		/**

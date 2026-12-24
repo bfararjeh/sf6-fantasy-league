@@ -2,7 +2,25 @@ import { getSupabaseClient } from '../db/supabaseClient.js';
 import { BaseService } from '../services/baseService.js';
 
 const AUTH_CACHE_TTL_MS = 60 * 1000; // 60 seconds: avoids asking Supabase Auth on every parallel request/click
+const JWT_EXPIRY_BUFFER_MS = 20 * 1000; // Refresh/re-verify cleanly before the 1-hour JWT boundary
 const MAX_AUTH_CACHE_ENTRIES = 500;
+
+/**
+ * Returns true when an auth failure looks like a temporary network/upstream outage
+ * rather than an invalid or expired user token.
+ *
+ * @param {unknown} err
+ * @returns {boolean}
+ */
+function isTransientAuthError(err) {
+	if (!err) return false;
+	const anyErr = /** @type {{ status?: number, message?: string }} */ (err);
+	if (typeof anyErr.status === 'number' && (anyErr.status >= 500 || anyErr.status === 0)) {
+		return true;
+	}
+	const msg = String(anyErr.message || err);
+	return /fetch failed|econnrefused|enotfound|etimedout|timeout|network|socket|aborted/i.test(msg);
+}
 
 /**
  * Maps verified accessToken -> { userId, expiresAt }
@@ -96,7 +114,28 @@ export async function requireAuth(req, res, next) {
 			}
 
 			const verifyClient = getSupabaseClient(accessToken);
-			const { data, error } = await verifyClient.auth.getUser(accessToken);
+			/** @type {{ user: { id: string } | null } | null} */
+			let data = null;
+			/** @type {unknown} */
+			let error = null;
+			try {
+				const resAuth = await verifyClient.auth.getUser(accessToken);
+				data = resAuth.data;
+				error = resAuth.error;
+			} catch (upstreamErr) {
+				if (isTransientAuthError(upstreamErr)) {
+					return res
+						.status(503)
+						.json({ error: 'Authentication service temporarily unavailable. Please try again.' });
+				}
+				throw upstreamErr;
+			}
+
+			if (error && isTransientAuthError(error)) {
+				return res
+					.status(503)
+					.json({ error: 'Authentication service temporarily unavailable. Please try again.' });
+			}
 
 			if (error || !data?.user) {
 				return res.status(401).json({ error: 'Unauthorized' });
@@ -104,10 +143,10 @@ export async function requireAuth(req, res, next) {
 
 			userId = data.user.id;
 
-			// Cache for 60s, or until the JWT's own expiry time (whichever comes first).
+			// Cache for 60s, or until 20s before the JWT's own expiry time (whichever comes first).
 			const jwtExpMs = getTokenExpiryMs(accessToken);
 			const cacheUntil = jwtExpMs
-				? Math.min(now + AUTH_CACHE_TTL_MS, jwtExpMs)
+				? Math.min(now + AUTH_CACHE_TTL_MS, jwtExpMs - JWT_EXPIRY_BUFFER_MS)
 				: now + AUTH_CACHE_TTL_MS;
 			if (cacheUntil > now) {
 				if (verifiedTokenCache.size >= MAX_AUTH_CACHE_ENTRIES) {
@@ -123,6 +162,11 @@ export async function requireAuth(req, res, next) {
 		req.baseService = new BaseService(supabase, userId, accessToken, refreshToken);
 		next();
 	} catch (err) {
+		if (isTransientAuthError(err)) {
+			return res
+				.status(503)
+				.json({ error: 'Authentication service temporarily unavailable. Please try again.' });
+		}
 		const message = err instanceof Error ? err.message : 'Unauthorized';
 		return res.status(401).json({ error: message || 'Unauthorized' });
 	}

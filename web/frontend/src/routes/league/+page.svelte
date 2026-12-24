@@ -1,4 +1,5 @@
 <script>
+	import { invalidateAll } from '$app/navigation';
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
 	import HoverImage from '$lib/components/HoverImage.svelte';
 	import PlayerStatCard from '$lib/components/PlayerStatCard.svelte';
@@ -26,6 +27,7 @@
 	let chat = $derived(data.chat || []);
 	let playersPool = $derived(data.players || []);
 	let takenPlayers = $derived(data.taken_players || []);
+	let loadError = $derived(data.loadError || null);
 
 	// inputs & UI state
 	let joinLeagueId = $state('');
@@ -71,11 +73,12 @@
 	});
 
 	/** @type {string | null} */
-	let lastPickNotified = null;
+	let lastPickTurnKey = null;
 
 	async function refreshLeague() {
 		/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history?: import('$lib/types.js').FeedEntry[], chat?: import('$lib/types.js').FeedEntry[], taken_players?: string[] }} */
 		const res = await apiRequest('/api/league');
+		loadError = null;
 		league = res.league;
 		team = res.team;
 		history = res.history || [];
@@ -129,15 +132,27 @@
 	let leaguemateNames = $derived(leaguemates.map((m) => m.manager_name));
 
 	let isMyPick = $derived(
-		isLocked && !isDraftComplete && myUsername && myUsername === league?.next_pick,
+		isLocked &&
+			!isDraftComplete &&
+			Boolean(
+				league?.next_pick_user_id
+					? myUserId && league.next_pick_user_id === myUserId
+					: myUsername && myUsername === league?.next_pick,
+			),
+	);
+
+	let pickTurnKey = $derived(
+		isMyPick && hasTeam
+			? `${league?.league_id || ''}:${takenPlayers.length}:${league?.next_pick_user_id || league?.next_pick || ''}`
+			: null,
 	);
 
 	$effect(() => {
-		if (isMyPick && hasTeam && lastPickNotified !== league?.next_pick) {
-			lastPickNotified = league?.next_pick || null;
+		if (pickTurnKey && lastPickTurnKey !== pickTurnKey) {
+			lastPickTurnKey = pickTurnKey;
 			SoundManager.play('prompt');
-		}
-		if (!isMyPick) {
+		} else if (!isMyPick) {
+			lastPickTurnKey = null;
 			pickerShowHistory = false;
 		}
 		if (!isOwner || isLocked) {
@@ -146,6 +161,7 @@
 	});
 
 	let nextPickUserId = $derived.by(() => {
+		if (league?.next_pick_user_id) return String(league.next_pick_user_id);
 		const found = leaguemates.find((m) => m.manager_name === league?.next_pick);
 		return found ? String(found.user_id) : null;
 	});
@@ -382,12 +398,11 @@
 		}
 	}
 
-	async function pickPlayer() {
-		if (!selectedPickName) {
-			sessionStore.setStatus('Please select a player from the list.', 2);
-			return;
-		}
-		const chosen = selectedPickName;
+	/**
+	 * @param {string} chosen
+	 */
+	async function pickPlayer(chosen) {
+		if (busy || !chosen) return;
 		pickSearch = '';
 		busy = true;
 		sessionStore.setStatus('Picking player...', 0);
@@ -405,6 +420,27 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	function requestPickPlayer() {
+		if (busy) return;
+		if (!selectedPickName) {
+			sessionStore.setStatus('Please select a player from the list.', 2);
+			return;
+		}
+		const chosen = selectedPickName;
+		SoundManager.play('prompt');
+		confirmModal = {
+			open: true,
+			title: 'Confirm Draft Pick',
+			message: `Draft ${chosen} onto ${team?.team_name || 'your team'}? This pick is permanent unless the league owner resets the draft.`,
+			confirmText: 'Draft Player',
+			cancelText: 'Cancel',
+			cancelMessage: '',
+			action: async () => {
+				await pickPlayer(chosen);
+			},
+		};
 	}
 
 	/** @param {SubmitEvent} [e] */
@@ -473,7 +509,21 @@
 
 <!-- markup -->
 <div class="flex min-h-0 flex-1 flex-col">
-	{#if !league}
+	{#if loadError}
+		<div class="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
+			<p class="max-w-120 text-[16px] text-[#FFD700]">{loadError}</p>
+			<button
+				type="button"
+				class="btn-a px-5"
+				onclick={() => {
+					SoundManager.play('button');
+					invalidateAll();
+				}}
+			>
+				Retry
+			</button>
+		</div>
+	{:else if !league}
 		<!-- NO LEAGUE STATE -->
 		<div class="flex flex-1 items-center justify-center overflow-y-auto px-4 py-6 sm:px-12.5">
 			<div class="flex w-full max-w-150 flex-col gap-8 sm:gap-12.5">
@@ -735,7 +785,15 @@
 									type="text"
 									placeholder="Search players..."
 									bind:value={pickSearch}
-									onkeydown={(e) => e.key === 'Enter' && pickPlayer()}
+									onkeydown={(e) => {
+										if (e.key === 'Enter') {
+											e.preventDefault();
+											if (sortedPickPlayers.length > 0) {
+												selectedPickName = sortedPickPlayers[0].name;
+												SoundManager.play('button');
+											}
+										}
+									}}
 									class="sf-input h-7.5 w-full max-w-55"
 								/>
 
@@ -782,9 +840,9 @@
 
 								<button
 									type="button"
-									disabled={busy}
+									disabled={busy || !selectedPickName}
 									class="btn-a w-30 sm:w-25"
-									onclick={pickPlayer}
+									onclick={requestPickPlayer}
 								>
 									Pick
 								</button>

@@ -1,4 +1,5 @@
 <script>
+	import { invalidateAll } from '$app/navigation';
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
 	import EmptyLogo from '$lib/components/EmptyLogo.svelte';
 	import HoverImage from '$lib/components/HoverImage.svelte';
@@ -23,6 +24,7 @@
 	let tradeHistory = $derived(data.history || []);
 	let tradeRequests = $derived(data.requests || []);
 	let poolPlayers = $derived(data.pool_players || []);
+	let loadError = $derived(data.loadError || null);
 
 	// sub-views: "main" | "utp" | "utu" | "utu_create" | "history"
 	/** @type {'main' | 'utp' | 'utu' | 'utu_create' | 'history'} */
@@ -74,6 +76,7 @@
 	async function refreshTrades() {
 		/** @type {{ in_league?: boolean, draft_complete?: boolean, standings?: import('$lib/types.js').StandingEntry[], windows?: import('$lib/types.js').TradeWindow[], history?: import('$lib/types.js').TradeRow[], requests?: import('$lib/types.js').TradeRequest[], pool_players?: import('$lib/types.js').PlayerRow[] }} */
 		const res = await apiRequest('/api/trades');
+		loadError = null;
 		standings = res.standings || [];
 		windows = res.windows || [];
 		tradeHistory = res.history || [];
@@ -106,6 +109,21 @@
 			return s <= nowMs && nowMs <= e;
 		}) || null,
 	);
+
+	/** @type {number | null | undefined} */
+	let lastActiveWindowId = undefined;
+
+	$effect(() => {
+		const activeId = currentWindow ? currentWindow.id : null;
+		if (lastActiveWindowId === undefined) {
+			lastActiveWindowId = activeId;
+			return;
+		}
+		if (lastActiveWindowId !== activeId) {
+			lastActiveWindowId = activeId;
+			refreshTrades().catch(() => {});
+		}
+	});
 
 	let nextWindow = $derived.by(() => {
 		const sorted = [...windows].sort(
@@ -395,7 +413,21 @@
 
 		<!-- main content stack -->
 		<div class="mx-auto flex min-h-0 w-full max-w-275 flex-1 flex-col">
-			{#if !inLeague}
+			{#if loadError}
+				<div class="flex flex-1 flex-col items-center justify-center gap-4 pb-25 text-center">
+					<p class="max-w-120 text-[16px] text-[#FFD700]">{loadError}</p>
+					<button
+						type="button"
+						class="btn-a px-5"
+						onclick={() => {
+							SoundManager.play('button');
+							invalidateAll();
+						}}
+					>
+						Retry
+					</button>
+				</div>
+			{:else if !inLeague}
 				<div class="flex flex-1 items-center justify-center pb-25">
 					<p class="text-center text-[16px] text-[#AAAAAA]">
 						You can't trade if you're not in a league!

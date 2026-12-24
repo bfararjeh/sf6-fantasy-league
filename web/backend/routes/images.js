@@ -4,6 +4,21 @@ import { BaseService } from '../services/baseService.js';
 import { ImageCacheService } from '../services/imageCacheService.js';
 
 const router = Router();
+const SAFE_IMAGE_TYPES = new Set(['image/webp', 'image/png', 'image/jpeg']);
+
+/**
+ * Checks RIFF/WEBP magic bytes so non-image payloads cannot be served as images.
+ *
+ * @param {Buffer | null | undefined} buf
+ * @returns {boolean}
+ */
+function isWebpBuffer(buf) {
+	if (!buf || buf.length < 12) return false;
+	return (
+		buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+		buf.subarray(8, 12).toString('ascii') === 'WEBP'
+	);
+}
 
 /**
  * Returns an authenticated BaseService when available or falls back to an anon client for public images.
@@ -28,10 +43,13 @@ router.get('/avatars/:userId', async (req, res, next) => {
 			'avatars',
 			filename,
 		);
-		if (!result) {
+		if (!result || !isWebpBuffer(result.buffer)) {
+			res.setHeader('Cache-Control', 'no-store');
 			return res.status(404).end();
 		}
-		res.setHeader('Content-Type', result.contentType);
+		res.setHeader('Content-Type', 'image/webp');
+		res.setHeader('X-Content-Type-Options', 'nosniff');
+		res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
 		res.setHeader('Cache-Control', 'public, max-age=300');
 		res.send(result.buffer);
 	} catch (err) {
@@ -41,7 +59,7 @@ router.get('/avatars/:userId', async (req, res, next) => {
 
 router.get('/events/:filename', async (req, res, next) => {
 	try {
-		const filename = decodeURIComponent(req.params.filename);
+		const filename = req.params.filename;
 		if (!filename || filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
 			return res.status(400).json({ error: 'Invalid filename.' });
 		}
@@ -50,10 +68,18 @@ router.get('/events/:filename', async (req, res, next) => {
 			'events',
 			filename,
 		);
-		if (!result) {
+		if (!result || (filename.toLowerCase().endsWith('.webp') && !isWebpBuffer(result.buffer))) {
+			res.setHeader('Cache-Control', 'no-store');
 			return res.status(404).end();
 		}
-		res.setHeader('Content-Type', result.contentType);
+		const safeType = filename.toLowerCase().endsWith('.webp')
+			? 'image/webp'
+			: SAFE_IMAGE_TYPES.has(result.contentType)
+				? result.contentType
+				: 'application/octet-stream';
+		res.setHeader('Content-Type', safeType);
+		res.setHeader('X-Content-Type-Options', 'nosniff');
+		res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
 		res.setHeader('Cache-Control', 'public, max-age=3600');
 		res.send(result.buffer);
 	} catch (err) {

@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import multer from 'multer';
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../db/supabaseClient.js';
 import { evictAuthToken, getBaseService, requireAuth } from '../middleware/auth.js';
 import { AuthService } from '../services/authService.js';
 import { SignupService } from '../services/signupService.js';
 import { ImageCacheService } from '../services/imageCacheService.js';
+import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
 const upload = multer({
@@ -12,17 +14,27 @@ const upload = multer({
 });
 
 /**
- * Marks an unknown thrown value with an HTTP status before forwarding to Express's error middleware.
+ * Parses a single `avatar` multipart field and converts Multer size/upload errors to 413/400.
  *
- * @param {unknown} err
- * @param {number} defaultStatus
- * @returns {import('../types.js').HttpError}
+ * @param {import('express').Request} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
  */
-function withStatus(err, defaultStatus) {
-	/** @type {import('../types.js').HttpError} */
-	const out = err instanceof Error ? err : new Error(String(err));
-	out.status = out.status || defaultStatus;
-	return out;
+function uploadAvatarMiddleware(req, res, next) {
+	upload.single('avatar')(req, res, (err) => {
+		if (!err) return next();
+		if (err instanceof multer.MulterError) {
+			/** @type {import('../types.js').HttpError} */
+			const httpErr = new Error(
+				err.code === 'LIMIT_FILE_SIZE'
+					? 'Avatar image must be 10MB or smaller.'
+					: err.message || 'Invalid avatar upload.',
+			);
+			httpErr.status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+			return next(httpErr);
+		}
+		return next(toClientError(err, 400));
+	});
 }
 
 router.post('/login', async (req, res, next) => {
@@ -31,7 +43,7 @@ router.post('/login', async (req, res, next) => {
 		const session = await AuthService.login(email, password);
 		res.json(session);
 	} catch (err) {
-		next(withStatus(err, 400));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -42,7 +54,7 @@ router.post('/signup', async (req, res, next) => {
 		await service.signup(email, password, manager_name);
 		res.json({ success: true });
 	} catch (err) {
-		next(withStatus(err, 400));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -52,29 +64,46 @@ router.post('/refresh', async (req, res, next) => {
 		const session = await AuthService.loginWithToken(refresh_token);
 		res.json(session);
 	} catch (err) {
-		const out = withStatus(err, 401);
-		out.status = 401;
+		const msg = err instanceof Error ? err.message : String(err);
+		const isTransient = /fetch failed|econnrefused|enotfound|etimedout|timeout|network/i.test(msg);
+		const out = toClientError(err, isTransient ? 503 : 401);
+		if (!isTransient && out.status === 400) out.status = 401;
 		next(out);
 	}
 });
 
 router.post('/forgot-password', async (req, res, next) => {
 	try {
-		const { email, redirect_to } = req.body || {};
-		await AuthService.requestPasswordReset(
-			email,
-			typeof redirect_to === 'string' ? redirect_to : undefined,
-		);
+		const { email } = req.body || {};
+		const frontendOrigin = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
+			.split(',')[0]
+			.trim()
+			.replace(/\/$/, '');
+		const redirectTo = `${frontendOrigin}/reset-password`;
+		await AuthService.requestPasswordReset(email, redirectTo);
 		res.json({ success: true });
 	} catch (err) {
-		next(withStatus(err, 400));
+		next(toClientError(err, 400));
 	}
 });
 
-router.post('/logout', (req, res) => {
+router.post('/logout', async (req, res) => {
 	const authHeader = req.headers.authorization || '';
-	if (authHeader.startsWith('Bearer ')) {
-		evictAuthToken(authHeader.slice(7).trim());
+	const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+	if (accessToken) {
+		evictAuthToken(accessToken);
+		try {
+			await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/auth/v1/logout`, {
+				method: 'POST',
+				headers: {
+					apikey: SUPABASE_ANON_KEY,
+					Authorization: `Bearer ${accessToken}`,
+				},
+				signal: AbortSignal.timeout(5000),
+			});
+		} catch {
+			// Still return success after local eviction if upstream logout fails or times out.
+		}
 	}
 	res.json({ success: true });
 });
@@ -98,7 +127,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
 	}
 });
 
-router.post('/avatar', requireAuth, upload.single('avatar'), async (req, res, next) => {
+router.post('/avatar', requireAuth, uploadAvatarMiddleware, async (req, res, next) => {
 	try {
 		const base = getBaseService(req);
 		if (!req.file?.buffer) {
@@ -111,7 +140,7 @@ router.post('/avatar', requireAuth, upload.single('avatar'), async (req, res, ne
 		ImageCacheService.invalidate('avatars', `${base.userId}.webp`);
 		res.json({ success: true });
 	} catch (err) {
-		next(withStatus(err, 400));
+		next(toClientError(err, 400));
 	}
 });
 

@@ -1,5 +1,5 @@
 <script>
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import EmptyLogo from '$lib/components/EmptyLogo.svelte';
 	import ExportLeagueModal from '$lib/components/ExportLeagueModal.svelte';
 	import HoverImage from '$lib/components/HoverImage.svelte';
@@ -19,6 +19,7 @@
 	let { data } = $props();
 
 	let standings = $derived(data.standings || []);
+	let loadError = $derived(data.loadError || null);
 	let exportOpen = $state(false);
 	/** @type {Record<string, boolean>} */
 	let expandedFormer = $state({});
@@ -29,6 +30,7 @@
 		sessionStore.refreshHandler = async () => {
 			/** @type {{ standings?: import('$lib/types.js').StandingEntry[] }} */
 			const res = await apiRequest('/api/leaderboard');
+			loadError = null;
 			standings = res.standings || [];
 		};
 	});
@@ -104,7 +106,21 @@
 			{sessionStore.statusMessage}
 		</div>
 
-		{#if rankedTeams.length > 0}
+		{#if loadError}
+			<div class="flex flex-col items-center gap-4 pt-20 text-center">
+				<p class="max-w-120 text-[16px] text-[#FFD700]">{loadError}</p>
+				<button
+					type="button"
+					class="btn-a px-5"
+					onclick={() => {
+						SoundManager.play('button');
+						invalidateAll();
+					}}
+				>
+					Retry
+				</button>
+			</div>
+		{:else if rankedTeams.length > 0}
 			<div class="flex w-full flex-col items-center gap-5">
 				<button
 					type="button"

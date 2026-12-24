@@ -2,20 +2,10 @@ import { Router } from 'express';
 import { getBaseService, requireAuth } from '../middleware/auth.js';
 import { TradeService } from '../services/tradeService.js';
 import { LeaderboardService } from '../services/leaderboardService.js';
+import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
 router.use(requireAuth);
-
-/**
- * @param {unknown} err
- * @returns {import('../types.js').HttpError}
- */
-function badRequest(err) {
-	/** @type {import('../types.js').HttpError} */
-	const out = err instanceof Error ? err : new Error(String(err));
-	out.status = 400;
-	return out;
-}
 
 router.get('/', async (req, res, next) => {
 	try {
@@ -24,36 +14,46 @@ router.get('/', async (req, res, next) => {
 		const leaderboardService = new LeaderboardService(base);
 		const myLeagueId = await base.getMyLeague();
 
+		if (!myLeagueId) {
+			const windows = await tradeService.getTradeWindows();
+			return res.json({
+				in_league: false,
+				draft_complete: false,
+				standings: [],
+				windows,
+				history: [],
+				requests: [],
+				pool_players: [],
+			});
+		}
+
 		// Run independent reads in parallel instead of waiting one-by-one.
 		// BaseService memoizes getMyLeague() so league-dependent calls share one DB lookup,
 		// and leaderboardService.getPlayers() + tradeService.getTradeWindows() hit globalCache!
 		const [standings, windows, history, allPlayers, leagueRow] = await Promise.all([
-			leaderboardService.getLeaguemateStandings().catch(() => []),
-			tradeService.getTradeWindows().catch(() => []),
-			tradeService.getTradeHistory().catch(() => []),
-			leaderboardService.getPlayers().catch(() => []),
-			myLeagueId
-				? /** @type {Promise<{ draft_complete?: boolean } | null>} */ (
-						base
-							.verifyQuery(
-								base.supabase
-									.from('leagues')
-									.select('draft_complete')
-									.eq('league_id', myLeagueId)
-									.single(),
-							)
-							.catch(() => null)
-					)
-				: Promise.resolve(null),
+			leaderboardService.getLeaguemateStandings(),
+			tradeService.getTradeWindows(),
+			tradeService.getTradeHistory(),
+			leaderboardService.getPlayers(),
+			/** @type {Promise<{ draft_complete?: boolean } | null>} */ (
+				base.verifyQuery(
+					base.supabase
+						.from('leagues')
+						.select('draft_complete')
+						.eq('league_id', myLeagueId)
+						.single(),
+				)
+			),
 		]);
 
 		const nowMs = Date.now();
 		const activeWindow = windows.find(
 			(w) => new Date(w.start_date).getTime() <= nowMs && nowMs <= new Date(w.end_date).getTime(),
 		);
-		const requests = await tradeService
-			.getOpenRequests(base.userId, activeWindow ? activeWindow.id : null)
-			.catch(() => []);
+		const requests = await tradeService.getOpenRequests(
+			base.userId,
+			activeWindow ? activeWindow.id : null,
+		);
 
 		// Compute free-agent pool directly in JS using active rosters already inside `standings`
 		// so we don't make two extra Supabase round-trips for team_players + players.
@@ -64,7 +64,7 @@ router.get('/', async (req, res, next) => {
 			claimedNames.size === 0 ? [] : allPlayers.filter((p) => !claimedNames.has(p.name));
 
 		res.json({
-			in_league: Boolean(myLeagueId),
+			in_league: true,
 			draft_complete: Boolean(leagueRow?.draft_complete),
 			standings,
 			windows,
@@ -84,7 +84,7 @@ router.post('/pool', async (req, res, next) => {
 		await service.createPoolRequest(give_player, receive_player);
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -96,7 +96,7 @@ router.post('/request', async (req, res, next) => {
 		await service.createPlayerRequest(base.userId, receiver_id, initiator_player, receiver_player);
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -106,7 +106,7 @@ router.post('/request/:requestId/accept', async (req, res, next) => {
 		await service.acceptRequest(req.params.requestId);
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -116,7 +116,7 @@ router.post('/request/:requestId/reject', async (req, res, next) => {
 		await service.rejectRequest(req.params.requestId);
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 
@@ -126,7 +126,7 @@ router.delete('/request/:requestId', async (req, res, next) => {
 		await service.deleteRequest(req.params.requestId);
 		res.json({ success: true });
 	} catch (err) {
-		next(badRequest(err));
+		next(toClientError(err, 400));
 	}
 });
 

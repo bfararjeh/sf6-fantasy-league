@@ -7,17 +7,20 @@ export async function load({ locals }) {
 	let players = [];
 	/** @type {Record<string, string>} */
 	let owners = {};
+	/** @type {string | null} */
+	let loadError = null;
 
 	if (session?.access_token) {
 		try {
 			const res = await api.getPlayers(session.access_token, session.refresh_token);
 			players = res.players || [];
 			owners = res.owners || {};
-		} catch {
+		} catch (err) {
 			players = [];
 			owners = {};
+			loadError = err instanceof Error ? err.message : 'Failed to load players.';
 		}
 	}
 
-	return { players, owners };
+	return { players, owners, loadError };
 }

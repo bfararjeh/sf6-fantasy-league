@@ -32,6 +32,7 @@
  * @property {boolean} locked
  * @property {(string | undefined)[]} [draft_order]
  * @property {string} [next_pick]
+ * @property {string} [next_pick_user_id]
  * @property {number} [pick_direction]
  * @property {boolean} [draft_complete]
  */
@@ -110,6 +111,13 @@
  * @property {string} receiver_player
  * @property {number} trade_window_id
  * @property {string} created_at
+ */
+
+/**
+ * @typedef {Object} LeagueEventScoreEntry
+ * @property {string} user_id
+ * @property {string} manager_name
+ * @property {Record<string, { points: number, rank: number | null }>} players
  */
 
 /**

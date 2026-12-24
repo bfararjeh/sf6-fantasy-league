@@ -2,6 +2,8 @@ import sharp from 'sharp';
 import { globalCache } from './ttlCache.js';
 
 const MAX_AVATAR_BYTES = 200 * 1024;
+const MAX_INPUT_PIXELS = 40_000_000;
+const ALLOWED_AVATAR_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'tiff', 'avif', 'bmp']);
 const AVATAR_BUCKET = 'avatars';
 const SYSTEM_STATE_TTL_MS = 60 * 1000; // 1 minute: keeps banner/maintenance updates responsive without hitting DB on every click
 
@@ -49,13 +51,21 @@ export class BaseService {
 	 * Awaits a PostgREST query promise, throwing if Supabase returns an error.
 	 *
 	 * @template T
-	 * @param {PromiseLike<{ data: T | null, error: { message: string } | null }>} queryPromise
+	 * @param {PromiseLike<{ data: T | null, error: { message: string, code?: string } | null }>} queryPromise
 	 * @returns {Promise<T>}
 	 */
 	async verifyQuery(queryPromise) {
 		const { data, error } = await queryPromise;
 		if (error) {
-			throw new Error(`Query execution failed: ${error.message}`);
+			/** @type {import('../types.js').HttpError & { code?: string }} */
+			const err = new Error(`Query execution failed: ${error.message}`);
+			if (error.code) {
+				err.code = error.code;
+			}
+			if (error.code === 'PGRST301' || /jwt expired/i.test(error.message)) {
+				err.status = 401;
+			}
+			throw err;
 		}
 		return /** @type {T} */ (data ?? null);
 	}
@@ -69,8 +79,11 @@ export class BaseService {
 	async assignAvatar(buffer) {
 		let side = 512;
 		try {
-			const img = sharp(buffer);
+			const img = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS });
 			const metadata = await img.metadata();
+			if (!metadata.format || !ALLOWED_AVATAR_FORMATS.has(metadata.format)) {
+				throw new Error('Unsupported avatar image format.');
+			}
 			if (!metadata.width || !metadata.height) {
 				throw new Error('Could not read image dimensions.');
 			}
@@ -83,11 +96,22 @@ export class BaseService {
 		/** @type {Buffer | null} */
 		let compressed = null;
 		try {
-			for (let quality = 90; quality >= 40; quality -= 5) {
-				const out = await sharp(buffer)
-					.rotate()
-					.resize(side, side, { fit: 'cover', position: 'centre' })
-					.toColorspace('srgb')
+			// Decode and resize once to raw pixels, then test WebP quality steps cheaply.
+			const { data: rawPixels, info } = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS })
+				.rotate()
+				.resize(side, side, { fit: 'cover', position: 'centre' })
+				.toColorspace('srgb')
+				.raw()
+				.toBuffer({ resolveWithObject: true });
+
+			for (const quality of [85, 75, 65, 55, 45, 35]) {
+				const out = await sharp(rawPixels, {
+					raw: {
+						width: info.width,
+						height: info.height,
+						channels: info.channels,
+					},
+				})
 					.webp({ quality, effort: 6 })
 					.toBuffer();
 

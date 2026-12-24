@@ -5,15 +5,18 @@ export async function load({ locals }) {
 	const session = locals.session;
 	/** @type {import('$lib/types.js').EventRow[]} */
 	let events = [];
+	/** @type {string | null} */
+	let loadError = null;
 
 	if (session?.access_token) {
 		try {
 			const res = await api.getEvents(session.access_token, session.refresh_token);
 			events = res.events || [];
-		} catch {
+		} catch (err) {
 			events = [];
+			loadError = err instanceof Error ? err.message : 'Failed to load events.';
 		}
 	}
 
-	return { events };
+	return { events, loadError };
 }

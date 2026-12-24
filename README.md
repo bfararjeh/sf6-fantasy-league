@@ -24,32 +24,32 @@ If you start a league after a couple of events, nothing will be missed. The only
 
 ## **How does scoring work?**
 
-After any event displayed in the events tab, points are awarded to the top 64/32/8 players of that event based on whether it was a tier 1/2/3 event. The event list will grow throughout the season as tournaments are announced, but they fit into three main categories: CPT tournaments, Big majors, and World Warrior Finals. Tier 1 events are the big ones: almost exclusviely CPT circuit tournaments with the exception of some big ones (think 1000+ entrants). Tier 2 events aren't CPT, but will still boast solid competition, think your city's annual major. Tier 3 events comprise mainly of World Warrior Regional Finals, and maybe other minor events. 
+After any event displayed in the events tab, points are awarded to the top 64/32/8 players of that event based on whether it was a tier 1/2/3 event. The event list will grow throughout the season as tournaments are announced, but they fit into three main categories: CPT tournaments, Big majors, and World Warrior Finals. Tier 1 events are the big ones: almost exclusviely CPT circuit tournaments with the exception of some big ones (think 1000+ entrants). Tier 2 events aren't CPT, but will still boast solid competition, think your city's annual major. Tier 3 events comprise mainly of World Warrior Regional Finals, and maybe other minor events.
 
-Points are awarded to a different top cut of players per the tier: some tier 3 events don't even have 64 players, and a placing 48th in a tier 2 event with 100 players won't give you any points. These were all intentional balance decisions, as well as the exclusion of all WW qualifier events. The inclusion of 5 WW qualifiers and then a regional final would likely promote a strategy where you pick players who dominate their region: not fun for anyone! 
+Points are awarded to a different top cut of players per the tier: some tier 3 events don't even have 64 players, and a placing 48th in a tier 2 event with 100 players won't give you any points. These were all intentional balance decisions, as well as the exclusion of all WW qualifier events. The inclusion of 5 WW qualifiers and then a regional final would likely promote a strategy where you pick players who dominate their region: not fun for anyone!
 
 You can take a look at the distribution tables below:
 
-| Position       | Tier 1 | Tier 2 | Tier 3 |
-|----------------|--------|--------|--------|
-| 1              | 125    | 75     | 25     |
-| 2              | 80     | 40     | 20     |
-| 3              | 70     | 35     | 15     |
-| 4              | 60     | 30     | 10     |
-| 5 (tied)       | 50     | 25     | 5      |
-| 7 (tied)       | 40     | 20     | 3      |
-| 9 (tied)       | 30     | 15     | 
-| 13 (tied)      | 20     | 10     |
-| 17 (tied)      | 10     | 5      |
-| 25 (tied)      | 6      | 1      |
-| 33 (tied)      | 4      |
-| 49 (tied)      | 1      |
+| Position  | Tier 1 | Tier 2 | Tier 3 |
+| --------- | ------ | ------ | ------ |
+| 1         | 125    | 75     | 25     |
+| 2         | 80     | 40     | 20     |
+| 3         | 70     | 35     | 15     |
+| 4         | 60     | 30     | 10     |
+| 5 (tied)  | 50     | 25     | 5      |
+| 7 (tied)  | 40     | 20     | 3      |
+| 9 (tied)  | 30     | 15     |
+| 13 (tied) | 20     | 10     |
+| 17 (tied) | 10     | 5      |
+| 25 (tied) | 6      | 1      |
+| 33 (tied) | 4      |
+| 49 (tied) | 1      |
 
 Once event standings are live and updated, all players in your team will score based on how they placed. If your lineup ends up all in the top 8 of Evo for example, you'll be raking in the big bucks. Also, should the top cut contain players not currently in the player pool, they'll be added. Ensuring that ultimately, every player present in the league has scored some points. Wanna see your face in the app? Better get to winning!
 
 ## **How does trading work?**
 
-At 5 pre-determined points throughout the season, trade windows will open at 00:00UTC.. You can keep an eye on the trade window schedule via the app, as well as note when the next one is live. These will last two days, starting and ending at midnight, and allow you to trade players within your team. You may trade up to 2 players during each trade window, and you can trade them with your leaguemates or with the open player pool. If two people want the same player and they're in the open market, then it's simply first come first serve! 
+At 5 pre-determined points throughout the season, trade windows will open at 00:00UTC.. You can keep an eye on the trade window schedule via the app, as well as note when the next one is live. These will last two days, starting and ending at midnight, and allow you to trade players within your team. You may trade up to 2 players during each trade window, and you can trade them with your leaguemates or with the open player pool. If two people want the same player and they're in the open market, then it's simply first come first serve!
 
 You can take a look at the trade window's below:
 
@@ -82,7 +82,7 @@ This app is free and always will be!
 
 ## **Is there an app or web version?**
 
-Nope. Only the windows application currently exists.
+Yes! SF6 Fantasy League now runs directly in the browser on desktop and mobile.
 
 ## **What data do you store/collect?**
 
@@ -98,17 +98,18 @@ If you believe to have found a bug or would simply like to request a feature, he
 
 ## Architecture Overview
 
-| Service | Location | Role | Exposure |
-| --- | --- | --- | --- |
-| **Frontend (SvelteKit)** | `web/frontend` (`@sveltejs/adapter-node`) | Renders UI, SSR, `httpOnly` cookie session management, and `/api/*` proxy to `BACKEND_URL` | **Public** (domain + HTTPS) |
-| **Backend (Express)** | `web/backend` | Talks to Supabase, processes `sharp` avatars, caches proxied Storage images | **Private** (internal network / loopback only) |
-| **Local Admin Tool** | `web/admin` | 1-for-1 fuzzy score matcher, event/player/window manager & DB maintenance (`127.0.0.1:3002`) | **Never deploy** — keep local on your Mac/Windows machine |
+| Service                  | Location                                  | Role                                                                                         | Exposure                                                  |
+| ------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| **Frontend (SvelteKit)** | `web/frontend` (`@sveltejs/adapter-node`) | Renders UI, SSR, `httpOnly` cookie session management, and `/api/*` proxy to `BACKEND_URL`   | **Public** (domain + HTTPS)                               |
+| **Backend (Express)**    | `web/backend`                             | Talks to Supabase, processes `sharp` avatars, caches proxied Storage images                  | **Private** (internal network / loopback only)            |
+| **Local Admin Tool**     | `web/admin`                               | 1-for-1 fuzzy score matcher, event/player/window manager & DB maintenance (`127.0.0.1:3002`) | **Never deploy** — keep local on your Mac/Windows machine |
 
 Because browsers only ever communicate with `web/frontend`, end-users never connect directly to the backend or touch `SUPABASE_SECRET_KEY`.
 
 ## First-Time Install
 
 From inside `web/`:
+
 ```bash
 npm install
 npm --prefix backend install
@@ -119,15 +120,17 @@ npm --prefix admin install   # optional, only needed for the local admin GUI
 ## Start Backend & Frontend Together
 
 From inside `web/`:
+
 ```bash
 npm run dev
 ```
+
 This runs `node scripts/dev.js`, starting both `web/backend` (`http://localhost:3001`) and `web/frontend` (`http://localhost:5173`) cross-platform on Windows (`npm.cmd`) and macOS/Linux (`npm`).
 
 ## Start the Local Admin GUI
 
 1. Copy `web/admin/.env.example` to `web/admin/.env` (or use a `.env` file in the repo root) and set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
-   *(Even if someone sees how to run `npm run admin`, none of the DB calls work without your secret key.)*
+   _(Even if someone sees how to run `npm run admin`, none of the DB calls work without your secret key.)_
 2. From inside `web/`:
    ```bash
    npm run admin
@@ -137,6 +140,7 @@ This runs `node scripts/dev.js`, starting both `web/backend` (`http://localhost:
 ## Linting, Typechecking, Tests & Build
 
 From inside `web/`:
+
 ```bash
 npm run lint           # Prettier + ESLint + Tailwind canonical class checks
 npm run check          # svelte-check + TypeScript JSDoc checks (backend & admin)

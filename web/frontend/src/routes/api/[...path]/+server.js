@@ -30,10 +30,21 @@ const NO_REFRESH_PATHS = new Set([
  * @returns {boolean}
  */
 function isAllowedApiPath(rawPath) {
-	if (!rawPath || rawPath.includes('..') || rawPath.includes('\\') || rawPath.includes('//')) {
+	if (
+		!rawPath ||
+		rawPath.includes('..') ||
+		rawPath.includes('\\') ||
+		rawPath.includes('//') ||
+		/%2e/i.test(rawPath) ||
+		/%2f/i.test(rawPath) ||
+		/%5c/i.test(rawPath) ||
+		// eslint-disable-next-line no-control-regex
+		/[\x00-\x1f\x7f]/.test(rawPath)
+	) {
 		return false;
 	}
-	return ALLOWED_PREFIXES.some((prefix) => rawPath === prefix || rawPath.startsWith(prefix));
+	const lower = rawPath.toLowerCase();
+	return ALLOWED_PREFIXES.some((prefix) => lower === prefix || lower.startsWith(prefix));
 }
 
 /**
@@ -53,8 +64,15 @@ function backendUnreachableResponse() {
  * @type {import('@sveltejs/kit').RequestHandler}
  */
 async function handleProxy(event) {
-	const rawSubpath = event.params.path || '';
-	if (!isAllowedApiPath(rawSubpath)) {
+	const rawSubpath = event.url.pathname.startsWith('/api/')
+		? event.url.pathname.slice('/api/'.length)
+		: event.params.path || '';
+	const normalizedSubpath = rawSubpath.toLowerCase();
+	if (
+		!isAllowedApiPath(rawSubpath) ||
+		normalizedSubpath === 'auth/refresh' ||
+		normalizedSubpath.startsWith('auth/refresh/')
+	) {
 		return json({ error: 'Not found' }, { status: 404 });
 	}
 
@@ -68,8 +86,8 @@ async function handleProxy(event) {
 
 	const path = `/api/${rawSubpath}${event.url.search}`;
 
-	// local logout clears httpOnly cookies and evicts cached JWT on the backend
-	if (event.params.path === 'auth/logout' && method === 'POST') {
+	// local logout clears httpOnly cookies, evicts cached JWT, and revokes Supabase session
+	if (normalizedSubpath === 'auth/logout' && method === 'POST') {
 		const session = readSessionCookies(event.cookies);
 		if (session?.access_token) {
 			await backendFetch('/api/auth/logout', {
@@ -82,7 +100,7 @@ async function handleProxy(event) {
 	}
 
 	// login sets httpOnly cookies
-	if (event.params.path === 'auth/login' && method === 'POST') {
+	if (normalizedSubpath === 'auth/login' && method === 'POST') {
 		const body = await event.request.json().catch(() => ({}));
 		/** @type {Response} */
 		let res;
@@ -147,7 +165,7 @@ async function handleProxy(event) {
 		});
 
 		// attempt transparent token refresh once on 401
-		if (res.status === 401 && refreshToken && !NO_REFRESH_PATHS.has(rawSubpath)) {
+		if (res.status === 401 && refreshToken && !NO_REFRESH_PATHS.has(normalizedSubpath)) {
 			try {
 				const refreshed = await api.refreshSession(refreshToken);
 				setSessionCookies(event.cookies, refreshed);
@@ -161,8 +179,16 @@ async function handleProxy(event) {
 					refreshToken,
 					isFormData,
 				});
-			} catch {
-				clearSessionCookies(event.cookies);
+			} catch (refreshErr) {
+				const refreshStatus =
+					refreshErr && typeof refreshErr === 'object' && 'status' in refreshErr
+						? Number(refreshErr.status)
+						: 0;
+				if (refreshStatus === 400 || refreshStatus === 401 || refreshStatus === 403) {
+					clearSessionCookies(event.cookies);
+				} else {
+					return backendUnreachableResponse();
+				}
 			}
 		}
 	} catch {
@@ -170,13 +196,19 @@ async function handleProxy(event) {
 	}
 
 	// binary streaming for proxied images
-	if (rawSubpath.startsWith('images/')) {
+	if (normalizedSubpath.startsWith('images/')) {
 		const buf = await res.arrayBuffer();
 		/** @type {Record<string, string>} */
 		const headers = {
 			'Content-Type': res.headers.get('content-type') || 'application/octet-stream',
-			'Cache-Control': res.headers.get('cache-control') || 'public, max-age=300',
+			'Cache-Control': res.ok
+				? res.headers.get('cache-control') || 'public, max-age=300'
+				: 'no-store',
 		};
+		const nosniff = res.headers.get('x-content-type-options');
+		if (nosniff) headers['X-Content-Type-Options'] = nosniff;
+		const csp = res.headers.get('content-security-policy');
+		if (csp) headers['Content-Security-Policy'] = csp;
 		if (refreshedAccessToken) {
 			headers['x-refreshed-access-token'] = refreshedAccessToken;
 		}
@@ -186,7 +218,10 @@ async function handleProxy(event) {
 		});
 	}
 
-	const data = await res.json().catch(() => ({}));
+	const data = /** @type {Record<string, unknown>} */ (await res.json().catch(() => ({})));
+	if (data && typeof data === 'object' && 'refresh_token' in data) {
+		delete data.refresh_token;
+	}
 	return json(data, {
 		status: res.status,
 		headers: refreshedAccessToken

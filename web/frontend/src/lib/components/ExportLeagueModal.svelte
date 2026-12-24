@@ -157,6 +157,10 @@
 			a.href = url;
 			a.download = `${leagueName}.png`;
 			a.click();
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			SoundManager.play('error');
+			sessionStore.setStatus(`Failed to export PNG: ${msg}`, 2);
 		} finally {
 			saving = false;
 		}

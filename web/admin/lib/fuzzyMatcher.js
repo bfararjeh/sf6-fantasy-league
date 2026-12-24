@@ -5,6 +5,13 @@
  * @typedef {{ placement: number, raw: string, cleaned: string, status: 'exact' | 'fuzzy' | 'new', matchedName: string, score: number, suggestions: MatchSuggestion[], applicableRank: number, points: number }} PlayerMatchRow
  */
 
+/** @type {Record<number, number>} */
+export const TIER_MAX_PLACEMENT = {
+	1: 64,
+	2: 32,
+	3: 8,
+};
+
 /**
  * Strips common FGC sponsor/team tags (e.g. `REJECT | `, `DFM/`, `[ZETA] `) from a player tag.
  *
@@ -34,7 +41,7 @@ export function stripSponsorPrefix(name) {
 export function normalizeName(name) {
 	return stripSponsorPrefix(name)
 		.toLowerCase()
-		.replace(/[^a-z0-9]/g, '');
+		.replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 /**
@@ -50,8 +57,9 @@ export function parsePlayerInput(rawText) {
 		.map((line) => line.trim())
 		.filter((line) => line.length > 0)
 		.map((line) => {
-			// Strip optional leading placement numbers like "1. Tokido", "2) MenaRD", "3 - Punk", "4\tBig Bird"
-			const stripped = line.replace(/^\d{1,2}\s*(?:[.)-:]|\s+)\s*/, '').trim();
+			// Strip optional leading placement prefixes like "1. Tokido", "2) MenaRD", "3 - Punk", "4\tBig Bird"
+			// without chopping numeric tags such as "801 Strider".
+			const stripped = line.replace(/^#?\d{1,2}\s*(?:[.):-]|\t)\s*/, '').trim();
 			return stripped || line;
 		});
 }
@@ -106,11 +114,13 @@ export function similarity(inputName, candidateName) {
 	const dist = levenshteinDistance(normA, normB);
 	let score = 1 - dist / maxLen;
 
-	// Boost partial containment (e.g. "Mena" vs "MenaRD", "Bird" vs "AngryBird")
+	// Boost partial containment only when lengths are close enough to avoid false positives like "King" -> "Oil King"
 	if (normA.length >= 3 && normB.length >= 3) {
 		if (normB.includes(normA) || normA.includes(normB)) {
 			const ratio = Math.min(normA.length, normB.length) / maxLen;
-			score = Math.max(score, 0.72 + ratio * 0.22);
+			if (ratio >= 0.6) {
+				score = Math.max(score, 0.58 + ratio * 0.34);
+			}
 		}
 	}
 
@@ -118,14 +128,48 @@ export function similarity(inputName, candidateName) {
 }
 
 /**
- * Maps a raw placement (1..64) to the nearest lower/equal tier cutoff rank and point value.
+ * Infers the Top Cut cutoff (Top 64 / 32 / 8) from explicit tier or positive-point keys in `tierDist`.
+ *
+ * @param {TierDistribution} tierDist
+ * @param {number | null} [tier]
+ * @returns {number | null}
+ */
+export function inferMaxPlacement(tierDist, tier = null) {
+	if (typeof tier === 'number' && tier in TIER_MAX_PLACEMENT) {
+		return TIER_MAX_PLACEMENT[tier];
+	}
+	if (!tierDist || typeof tierDist !== 'object') return null;
+
+	const scoringRanks = Object.entries(tierDist)
+		.filter(([, pts]) => Number(pts) > 0)
+		.map(([key]) => Number(key))
+		.filter((rank) => Number.isFinite(rank) && rank > 0)
+		.sort((a, b) => a - b);
+
+	if (scoringRanks.length === 0) return 0;
+	const maxStart = scoringRanks[scoringRanks.length - 1];
+	if (maxStart >= 49) return 64;
+	if (maxStart >= 25) return 32;
+	if (maxStart >= 7) return 8;
+	return maxStart;
+}
+
+/**
+ * Maps a raw placement (1..64) to the nearest lower/equal tier cutoff rank and point value,
+ * awarding 0 points past the tier's cutoff.
  *
  * @param {number} placement
  * @param {TierDistribution} tierDist
+ * @param {number | null} [maxPlacement]
  * @returns {{ applicableRank: number, points: number }}
  */
-export function computeRankPoints(placement, tierDist) {
+export function computeRankPoints(placement, tierDist, maxPlacement = null) {
 	if (!tierDist || typeof tierDist !== 'object') {
+		return { applicableRank: placement, points: 0 };
+	}
+
+	const cutoff = maxPlacement ?? inferMaxPlacement(tierDist);
+	if (cutoff !== null && placement > cutoff) {
 		return { applicableRank: placement, points: 0 };
 	}
 
@@ -155,17 +199,24 @@ export function computeRankPoints(placement, tierDist) {
  * @param {(string | DbPlayerInput)[]} dbPlayers
  * @param {TierDistribution} [tierDist]
  * @param {number} [threshold]
+ * @param {number | null} [maxPlacement]
  * @returns {PlayerMatchRow[]}
  */
-export function matchPlayers(rawNames, dbPlayers, tierDist = null, threshold = 0.65) {
+export function matchPlayers(
+	rawNames,
+	dbPlayers,
+	tierDist = null,
+	threshold = 0.65,
+	maxPlacement = null,
+) {
 	const playersList = (dbPlayers ?? []).map((p) =>
 		typeof p === 'string' ? { name: p, region: null, cum_points: 0 } : p,
 	);
 
-	return rawNames.map((raw, idx) => {
+	const prepared = rawNames.map((raw, idx) => {
 		const placement = idx + 1;
 		const cleaned = stripSponsorPrefix(raw);
-		const { applicableRank, points } = computeRankPoints(placement, tierDist);
+		const { applicableRank, points } = computeRankPoints(placement, tierDist, maxPlacement);
 
 		// Exact match check (case-insensitive against raw or cleaned)
 		const exact = playersList.find(
@@ -185,46 +236,61 @@ export function matchPlayers(rawNames, dbPlayers, tierDist = null, threshold = 0
 			.sort((a, b) => b.score - a.score);
 
 		const suggestions = scored.slice(0, 5);
+		return { placement, raw, cleaned, applicableRank, points, exact, suggestions };
+	});
 
-		if (exact) {
+	/** @type {Set<string>} */
+	const claimedNames = new Set();
+	for (const item of prepared) {
+		if (item.exact) {
+			claimedNames.add(item.exact.name.toLowerCase());
+		}
+	}
+
+	return prepared.map((item) => {
+		if (item.exact) {
 			return {
-				placement,
-				raw,
-				cleaned,
+				placement: item.placement,
+				raw: item.raw,
+				cleaned: item.cleaned,
 				status: 'exact',
-				matchedName: exact.name,
+				matchedName: item.exact.name,
 				score: 1,
-				suggestions,
-				applicableRank,
-				points,
+				suggestions: item.suggestions,
+				applicableRank: item.applicableRank,
+				points: item.points,
 			};
 		}
 
-		const best = suggestions[0];
-		if (best && best.score >= threshold) {
+		const bestUnclaimed = item.suggestions.find(
+			(s) => !claimedNames.has(s.name.toLowerCase()) && s.score >= threshold,
+		);
+		if (bestUnclaimed) {
+			claimedNames.add(bestUnclaimed.name.toLowerCase());
 			return {
-				placement,
-				raw,
-				cleaned,
+				placement: item.placement,
+				raw: item.raw,
+				cleaned: item.cleaned,
 				status: 'fuzzy',
-				matchedName: best.name,
-				score: best.score,
-				suggestions,
-				applicableRank,
-				points,
+				matchedName: bestUnclaimed.name,
+				score: bestUnclaimed.score,
+				suggestions: item.suggestions,
+				applicableRank: item.applicableRank,
+				points: item.points,
 			};
 		}
 
+		const topSuggestion = item.suggestions[0];
 		return {
-			placement,
-			raw,
-			cleaned,
+			placement: item.placement,
+			raw: item.raw,
+			cleaned: item.cleaned,
 			status: 'new',
-			matchedName: cleaned,
-			score: best ? best.score : 0,
-			suggestions,
-			applicableRank,
-			points,
+			matchedName: item.cleaned,
+			score: topSuggestion ? topSuggestion.score : 0,
+			suggestions: item.suggestions,
+			applicableRank: item.applicableRank,
+			points: item.points,
 		};
 	});
 }

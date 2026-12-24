@@ -1,4 +1,10 @@
-import { computeRankPoints, matchPlayers, parsePlayerInput } from '../lib/fuzzyMatcher.js';
+import {
+	computeRankPoints,
+	inferMaxPlacement,
+	matchPlayers,
+	parsePlayerInput,
+	TIER_MAX_PLACEMENT,
+} from '../lib/fuzzyMatcher.js';
 
 /**
  * @param {import('@supabase/supabase-js').SupabaseClient} client
@@ -68,7 +74,7 @@ async function getEventAndDistribution(client, eventId) {
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  * @param {{ eventId?: number | string, rawText?: string }} params
- * @returns {Promise<{ event: { id: number, name: string, tier: number, complete: boolean }, alreadyScored: boolean, totalInput: number, matches: import('../lib/fuzzyMatcher.js').PlayerMatchRow[] }>}
+ * @returns {Promise<{ event: { id: number, name: string, tier: number, complete: boolean }, alreadyScored: boolean, totalInput: number, tierDist: Record<string, number>, maxPlacement: number | null, matches: import('../lib/fuzzyMatcher.js').PlayerMatchRow[] }>}
  */
 export async function previewScores(client, { eventId, rawText }) {
 	const parsedNames = parsePlayerInput(rawText);
@@ -77,13 +83,16 @@ export async function previewScores(client, { eventId, rawText }) {
 	}
 
 	const { event, alreadyScored, tierDist } = await getEventAndDistribution(client, eventId);
+	const maxPlacement = TIER_MAX_PLACEMENT[event.tier] ?? inferMaxPlacement(tierDist, event.tier);
 	const dbPlayers = await listPlayers(client);
-	const matches = matchPlayers(parsedNames, dbPlayers, tierDist);
+	const matches = matchPlayers(parsedNames, dbPlayers, tierDist, 0.65, maxPlacement);
 
 	return {
 		event,
 		alreadyScored,
 		totalInput: parsedNames.length,
+		tierDist,
+		maxPlacement,
 		matches,
 	};
 }
@@ -93,7 +102,7 @@ export async function previewScores(client, { eventId, rawText }) {
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  * @param {{ eventId?: number | string, entries?: { player?: string, placement?: number }[], publishBanner?: boolean }} params
- * @returns {Promise<{ eventId: number, eventName: string, insertedCount: number, bannerPublished: boolean, rows: { player: string, event: number, rank: number, points: number }[] }>}
+ * @returns {Promise<{ eventId: number, eventName: string, insertedCount: number, skippedOutOfCutCount: number, bannerPublished: boolean, rows: { player: string, event: number, rank: number, points: number }[] }>}
  */
 export async function submitScores(client, { eventId, entries, publishBanner = false }) {
 	if (!Array.isArray(entries) || entries.length === 0) {
@@ -107,15 +116,20 @@ export async function submitScores(client, { eventId, entries, publishBanner = f
 		);
 	}
 
+	const dbPlayers = await listPlayers(client);
+	const canonicalMap = new Map(dbPlayers.map((p) => [p.name.toLowerCase(), p.name]));
+
 	const cleanedEntries = entries.map((entry, idx) => {
-		const player = String(entry?.player ?? '').trim();
+		const rawPlayer = String(entry?.player ?? '').trim();
 		const placement = Number(entry?.placement ?? idx + 1);
-		if (!player) {
+		if (!rawPlayer) {
 			throw new Error(`Row #${idx + 1} has an empty player name.`);
 		}
 		if (!Number.isInteger(placement) || placement <= 0) {
 			throw new Error(`Row #${idx + 1} has an invalid placement.`);
 		}
+		// Canonicalize case against players.name so score_history always matches teams/players FKs & joins.
+		const player = canonicalMap.get(rawPlayer.toLowerCase()) || rawPlayer;
 		return { player, placement };
 	});
 
@@ -129,8 +143,9 @@ export async function submitScores(client, { eventId, entries, publishBanner = f
 		seen.add(key);
 	}
 
-	const rowsToInsert = cleanedEntries.map(({ player, placement }) => {
-		const { applicableRank, points } = computeRankPoints(placement, tierDist);
+	const maxPlacement = TIER_MAX_PLACEMENT[event.tier] ?? inferMaxPlacement(tierDist, event.tier);
+	const computedRows = cleanedEntries.map(({ player, placement }) => {
+		const { applicableRank, points } = computeRankPoints(placement, tierDist, maxPlacement);
 		return {
 			player,
 			event: event.id,
@@ -138,6 +153,12 @@ export async function submitScores(client, { eventId, entries, publishBanner = f
 			points,
 		};
 	});
+
+	const rowsToInsert = computedRows.filter((row) => row.points > 0);
+	const skippedOutOfCutCount = computedRows.length - rowsToInsert.length;
+	if (rowsToInsert.length === 0) {
+		throw new Error('No scoring rows remain within this tier cutoff.');
+	}
 
 	const rpcRows = rowsToInsert.map(({ player, rank, points }) => ({ player, rank, points }));
 	const { error: rpcErr } = await client.rpc('submit_event_scores', {
@@ -171,6 +192,7 @@ export async function submitScores(client, { eventId, entries, publishBanner = f
 		eventId: event.id,
 		eventName: event.name,
 		insertedCount: rowsToInsert.length,
+		skippedOutOfCutCount,
 		bannerPublished,
 		rows: rowsToInsert,
 	};

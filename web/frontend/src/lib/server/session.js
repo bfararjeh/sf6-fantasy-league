@@ -114,8 +114,21 @@ export async function resolveServerSession(cookies) {
 			const refreshed = await api.refreshSession(raw.refresh_token);
 			setSessionCookies(cookies, refreshed);
 			return refreshed;
-		} catch {
-			clearSessionCookies(cookies);
+		} catch (err) {
+			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
+			if (status === 400 || status === 401 || status === 403) {
+				clearSessionCookies(cookies);
+				return null;
+			}
+			// Keep session cookies intact on transient 5xx/network hiccups so the next load recovers.
+			if (raw.access_token && raw.user_id && raw.username) {
+				return {
+					access_token: raw.access_token,
+					refresh_token: raw.refresh_token || undefined,
+					user_id: raw.user_id,
+					username: raw.username,
+				};
+			}
 			return null;
 		}
 	}

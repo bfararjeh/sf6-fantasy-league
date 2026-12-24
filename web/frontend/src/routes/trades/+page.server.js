@@ -13,14 +13,19 @@ export async function load({ locals }) {
 		requests: [],
 		pool_players: [],
 	};
+	/** @type {string | null} */
+	let loadError = null;
 
 	if (session?.access_token) {
 		try {
 			bundle = await api.getTradesBundle(session.access_token, session.refresh_token);
-		} catch {
-			// handled by UI
+		} catch (err) {
+			loadError = err instanceof Error ? err.message : 'Failed to load trades data.';
 		}
 	}
 
-	return bundle;
+	return {
+		...bundle,
+		loadError,
+	};
 }

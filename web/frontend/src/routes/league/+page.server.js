@@ -7,6 +7,8 @@ export async function load({ locals }) {
 	let leagueBundle = { league: null, team: null, history: [], chat: [], taken_players: [] };
 	/** @type {import('$lib/types.js').PlayerRow[]} */
 	let players = [];
+	/** @type {string | null} */
+	let loadError = null;
 
 	if (session?.access_token) {
 		try {
@@ -16,13 +18,14 @@ export async function load({ locals }) {
 			]);
 			leagueBundle = lRes;
 			players = pRes.players || [];
-		} catch {
-			// handled by UI
+		} catch (err) {
+			loadError = err instanceof Error ? err.message : 'Failed to load league data.';
 		}
 	}
 
 	return {
 		...leagueBundle,
 		players,
+		loadError,
 	};
 }

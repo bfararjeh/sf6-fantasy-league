@@ -68,6 +68,7 @@ export class LeagueService {
 				Object.assign(result, {
 					draft_order: data.draft_order.map((uid) => managerMap[uid]),
 					next_pick: managerMap[data.pick_turn],
+					next_pick_user_id: data.pick_turn,
 					pick_direction: data.pick_direction,
 					draft_complete: data.draft_complete,
 				});

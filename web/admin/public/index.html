@@ -641,6 +641,8 @@
 				playerNameSet: new Set(),
 				previewRows: [],
 				previewEvent: null,
+				previewTierDist: null,
+				previewMaxPlacement: null,
 				alreadyScored: false,
 			};
 
@@ -765,7 +767,19 @@
 				}`;
 			}
 
-			eventSelect.addEventListener('change', updateSelectedEventMeta);
+			function handleEventSelectionChange() {
+				updateSelectedEventMeta();
+				if (state.previewEvent && Number(eventSelect.value) !== state.previewEvent.id) {
+					state.previewEvent = null;
+					state.previewRows = [];
+					state.previewTierDist = null;
+					state.previewMaxPlacement = null;
+					state.alreadyScored = false;
+					previewCard.classList.add('hidden');
+				}
+			}
+
+			eventSelect.addEventListener('change', handleEventSelectionChange);
 
 			function renderDistributions() {
 				eventTierSelect.innerHTML = '';
@@ -839,11 +853,18 @@
 					btn.addEventListener('click', async () => {
 						showBanner('', '');
 						try {
-							await api(`/api/players/${encodeURIComponent(p.name)}/qualified`, {
-								method: 'PATCH',
-								body: JSON.stringify({ qualified: !p.qualified }),
-							});
-							await loadAllData();
+							const { player: updated } = await api(
+								`/api/players/${encodeURIComponent(p.name)}/qualified`,
+								{
+									method: 'PATCH',
+									body: JSON.stringify({ qualified: !p.qualified }),
+								},
+							);
+							showBanner(
+								'success',
+								`${updated.name} marked as ${updated.qualified ? 'Qualified' : 'Not Qualified'}.`,
+							);
+							await loadAllData({ preserveBanner: true });
 						} catch (err) {
 							showBanner('error', err.message);
 						}
@@ -899,7 +920,7 @@
 						try {
 							await api(`/api/trade-windows/${w.id}`, { method: 'DELETE' });
 							showBanner('success', `Deleted trade window #${w.id}.`);
-							await loadAllData();
+							await loadAllData({ preserveBanner: true });
 						} catch (err) {
 							showBanner('error', err.message);
 						}
@@ -943,6 +964,39 @@
 						: { label: 'EXACT DB', cls: 'exact' };
 				}
 				return { label: 'NEW / UNMATCHED', cls: 'new' };
+			}
+
+			function computeClientRankPoints(placement, tierDist, maxPlacement) {
+				if (!tierDist || typeof tierDist !== 'object') {
+					return { applicableRank: placement, points: 0 };
+				}
+				if (typeof maxPlacement === 'number' && placement > maxPlacement) {
+					return { applicableRank: placement, points: 0 };
+				}
+				const sortedRanks = Object.keys(tierDist)
+					.map((k) => Number(k))
+					.filter((r) => Number.isFinite(r))
+					.sort((a, b) => a - b);
+				const eligible = sortedRanks.filter((r) => r <= placement);
+				if (eligible.length === 0) return { applicableRank: placement, points: 0 };
+				const applicableRank = eligible[eligible.length - 1];
+				return {
+					applicableRank,
+					points: Number(tierDist[String(applicableRank)] ?? 0),
+				};
+			}
+
+			function recalcPreviewPlacements() {
+				state.previewRows.forEach((row, idx) => {
+					row.placement = idx + 1;
+					const { applicableRank, points } = computeClientRankPoints(
+						row.placement,
+						state.previewTierDist,
+						state.previewMaxPlacement,
+					);
+					row.applicableRank = applicableRank;
+					row.points = points;
+				});
 			}
 
 			function renderPreviewTable() {
@@ -1017,7 +1071,11 @@
 					tr.appendChild(tdInput);
 
 					const tdPts = document.createElement('td');
-					tdPts.textContent = `Rank ${row.applicableRank} • ${row.points} pts`;
+					if (row.points > 0) {
+						tdPts.textContent = `Rank ${row.applicableRank} • ${row.points} pts`;
+					} else {
+						tdPts.innerHTML = `<span class="muted">Out of cut (#${row.placement}) • 0 pts</span>`;
+					}
 					tr.appendChild(tdPts);
 
 					const tdRemove = document.createElement('td');
@@ -1029,6 +1087,7 @@
 					rmBtn.title = 'Remove row';
 					rmBtn.addEventListener('click', () => {
 						state.previewRows.splice(index, 1);
+						recalcPreviewPlacements();
 						renderPreviewTable();
 					});
 					tdRemove.appendChild(rmBtn);
@@ -1080,19 +1139,27 @@
 					summaryBar.appendChild(span);
 				}
 
-				const blocked = state.alreadyScored || dupCount > 0 || state.previewRows.length === 0;
+				const scoringCount = state.previewRows.filter((r) => r.points > 0).length;
+				const outOfCutCount = state.previewRows.length - scoringCount;
+				const blocked = state.alreadyScored || dupCount > 0 || scoringCount === 0;
 				submitScoresBtn.disabled = blocked;
 				if (state.alreadyScored) {
 					submitHint.textContent = 'Disabled: this event already has score_history rows.';
 				} else if (dupCount > 0) {
 					submitHint.textContent = 'Resolve duplicate or empty player names before submitting.';
+				} else if (scoringCount === 0) {
+					submitHint.textContent = 'No scoring rows fall within this tier cutoff.';
+				} else if (outOfCutCount > 0) {
+					submitHint.textContent = `Ready to insert ${scoringCount} scoring rows (${outOfCutCount} out-of-cut rows will be skipped).`;
 				} else {
-					submitHint.textContent = `Ready to insert ${state.previewRows.length} rows into score_history.`;
+					submitHint.textContent = `Ready to insert ${scoringCount} rows into score_history.`;
 				}
 			}
 
-			async function loadAllData() {
-				showBanner('', '');
+			async function loadAllData({ preserveBanner = false } = {}) {
+				if (!preserveBanner) {
+					showBanner('', '');
+				}
 				try {
 					const health = await api('/api/health');
 					if (!health.configured) {
@@ -1139,6 +1206,9 @@
 						}),
 					});
 					state.previewEvent = data.event;
+					state.previewTierDist = data.tierDist || null;
+					state.previewMaxPlacement =
+						typeof data.maxPlacement === 'number' ? data.maxPlacement : null;
 					state.alreadyScored = Boolean(data.alreadyScored);
 					state.previewRows = data.matches || [];
 
@@ -1157,8 +1227,9 @@
 
 			submitScoresBtn.addEventListener('click', async () => {
 				if (!state.previewEvent) return;
+				const scoringCount = state.previewRows.filter((r) => r.points > 0).length;
 				const confirmed = window.confirm(
-					`Submit ${state.previewRows.length} score rows for "${state.previewEvent.name}", run master_update(), and mark the event complete?`,
+					`Submit ${scoringCount} scoring rows for "${state.previewEvent.name}", run master_update(), and mark the event complete?`,
 				);
 				if (!confirmed) return;
 
@@ -1176,13 +1247,17 @@
 							})),
 						}),
 					});
+					const skippedNote =
+						result.skippedOutOfCutCount > 0
+							? ` (${result.skippedOutOfCutCount} out-of-cut skipped)`
+							: '';
 					showBanner(
 						'success',
-						`Inserted ${result.insertedCount} rows for "${result.eventName}", ran master_update(), and marked event complete.`,
+						`Inserted ${result.insertedCount} rows${skippedNote} for "${result.eventName}", ran master_update(), and marked event complete.`,
 					);
 					previewCard.classList.add('hidden');
 					rawStandings.value = '';
-					await loadAllData();
+					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);
 					submitScoresBtn.disabled = false;
@@ -1203,7 +1278,7 @@
 					});
 					showBanner('success', `Added player "${player.name}" (${player.region}).`);
 					addPlayerForm.reset();
-					await loadAllData();
+					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);
 				}
@@ -1224,7 +1299,7 @@
 					showBanner('success', `Created trade window #${win.id}.`);
 					addWindowForm.reset();
 					document.getElementById('window-offset').value = '+00:00';
-					await loadAllData();
+					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);
 				}
@@ -1242,7 +1317,7 @@
 						}),
 					});
 					showBanner('success', `Published system_state (Season ${s.season}).`);
-					await loadAllData();
+					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);
 				}
@@ -1254,7 +1329,7 @@
 				try {
 					await api('/api/maintenance/master-update', { method: 'POST' });
 					showBanner('success', 'master_update() completed.');
-					await loadAllData();
+					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);
 				}
@@ -1288,13 +1363,13 @@
 					showBanner('success', `Created event "${event.name}" (Tier ${event.tier}).`);
 					addEventForm.reset();
 					document.getElementById('event-offset').value = '+00:00';
-					await loadAllData();
+					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);
 				}
 			});
 
-			refreshDataBtn.addEventListener('click', loadAllData);
+			refreshDataBtn.addEventListener('click', () => loadAllData());
 
 			loadAllData();
 		</script>

@@ -59,8 +59,9 @@ export function createAdminApp(clientProvider = getAdminClient) {
 	const app = express();
 	app.use(express.json({ limit: '1mb' }));
 
-	// Localhost-only guard against DNS rebinding and cross-site requests
+	// Localhost-only guard against DNS rebinding, framing, and cross-site requests
 	app.use((req, res, next) => {
+		res.setHeader('X-Frame-Options', 'DENY');
 		if (!isAllowedLocalHost(req.headers.host)) {
 			return res.status(403).json({ error: 'Forbidden host' });
 		}
@@ -174,7 +175,7 @@ export function createAdminApp(clientProvider = getAdminClient) {
 	app.patch('/api/players/:name/qualified', async (req, res) => {
 		try {
 			const player = await setPlayerQualified(clientProvider(), {
-				name: decodeURIComponent(req.params.name),
+				name: req.params.name,
 				qualified: req.body?.qualified,
 			});
 			return res.json({ player });

@@ -7,14 +7,13 @@ router.use(requireAuth);
 
 router.get('/', async (req, res, next) => {
 	try {
-		const service = new LeaderboardService(getBaseService(req));
-		/** @type {import('../types.js').StandingEntry[]} */
-		let standings = [];
-		try {
-			standings = await service.getLeaguemateStandings();
-		} catch {
-			standings = [];
+		const base = getBaseService(req);
+		const myLeagueId = await base.getMyLeague();
+		if (!myLeagueId) {
+			return res.json({ standings: [] });
 		}
+		const service = new LeaderboardService(base);
+		const standings = await service.getLeaguemateStandings();
 		res.json({ standings });
 	} catch (err) {
 		next(err);
@@ -26,7 +25,7 @@ router.get('/players', async (req, res, next) => {
 		const service = new LeaderboardService(getBaseService(req));
 		const [players, owners] = await Promise.all([
 			service.getPlayers(),
-			service.getLeaguePlayerOwners().catch(() => /** @type {Record<string, string>} */ ({})),
+			service.getLeaguePlayerOwners(),
 		]);
 		res.json({ players, owners });
 	} catch (err) {

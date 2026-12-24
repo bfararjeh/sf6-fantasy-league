@@ -141,11 +141,11 @@ export class EventService {
 	}
 
 	/**
-	 * Fetches tournament scores grouped by leaguemate username.
+	 * Fetches tournament scores grouped per leaguemate (keyed by `user_id` to prevent duplicate-name collisions).
 	 *
 	 * @param {string | null} leagueId
 	 * @param {string | number} eventId
-	 * @returns {Promise<Record<string, Record<string, { points: number, rank: number | null }>> | null>}
+	 * @returns {Promise<import('../types.js').LeagueEventScoreEntry[] | null>}
 	 */
 	async getLeagueEventScores(leagueId, eventId) {
 		if (!leagueId) {
@@ -188,7 +188,7 @@ export class EventService {
 		);
 		// Many-to-one PostgREST FK joins return a single object at runtime, not an array.
 		const teams =
-			/** @type {{ team_id: string, owner: { manager_name: string, user_id: string } }[]} */ (
+			/** @type {{ team_id: string, owner: { manager_name: string, user_id: string } | null }[]} */ (
 				/** @type {unknown} */ (rawTeams)
 			);
 
@@ -196,9 +196,7 @@ export class EventService {
 			return null;
 		}
 
-		/** @type {Record<string, string>} */
-		const teamToUser = Object.fromEntries(teams.map((t) => [t.team_id, t.owner.manager_name]));
-		const leaguemateIds = Object.keys(teamToUser);
+		const leaguemateIds = teams.map((t) => t.team_id);
 
 		/** @type {{ team_id: string, player_name: string, joined_at: string, left_at: string | null }[]} */
 		const allPlayers = await this.base.verifyQuery(
@@ -215,7 +213,7 @@ export class EventService {
 		});
 
 		if (activePlayers.length === 0) {
-			return {};
+			return [];
 		}
 
 		const playerNames = activePlayers.map((p) => p.player_name);
@@ -232,24 +230,28 @@ export class EventService {
 			allScores.map((sh) => [sh.player, { points: sh.points, rank: sh.rank }]),
 		);
 
-		/** @type {Record<string, Record<string, { points: number, rank: number | null }>>} */
-		const standingsByUser = {};
-		for (const [teamId, username] of Object.entries(teamToUser)) {
-			const teamPlayers = activePlayers.filter((p) => p.team_id === teamId);
-			if (teamPlayers.length > 0) {
-				standingsByUser[username] = Object.fromEntries(
-					teamPlayers.map((p) => [
-						p.player_name,
-						{
-							points: scoreLookup[p.player_name]?.points ?? 0,
-							rank: scoreLookup[p.player_name]?.rank ?? null,
-						},
-					]),
-				);
+		/** @type {import('../types.js').LeagueEventScoreEntry[]} */
+		const entries = [];
+		for (const team of teams) {
+			const teamPlayers = activePlayers.filter((p) => p.team_id === team.team_id);
+			if (teamPlayers.length > 0 && team.owner?.user_id) {
+				entries.push({
+					user_id: team.owner.user_id,
+					manager_name: team.owner.manager_name || 'Unknown',
+					players: Object.fromEntries(
+						teamPlayers.map((p) => [
+							p.player_name,
+							{
+								points: scoreLookup[p.player_name]?.points ?? 0,
+								rank: scoreLookup[p.player_name]?.rank ?? null,
+							},
+						]),
+					),
+				});
 			}
 		}
 
-		return standingsByUser;
+		return entries;
 	}
 
 	/**

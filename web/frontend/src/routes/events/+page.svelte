@@ -74,7 +74,7 @@
 	 * @typedef {Object} DetailCacheEntry
 	 * @property {import('$lib/types.js').EventStandingRow[]} [all]
 	 * @property {import('$lib/types.js').UserEventScoreRow[] | null} [me]
-	 * @property {Record<string, Record<string, { points: number, rank: number | null }>> | null} [league]
+	 * @property {import('$lib/types.js').LeagueEventScoreEntry[] | null} [league]
 	 */
 	/** @type {Record<number, DetailCacheEntry>} */
 	let detailCache = $state({});
@@ -644,24 +644,25 @@
 						</div>
 					{/if}
 				{:else if activeTab === 'league'}
-					{#if !leagueScoresData || Object.keys(leagueScoresData).length === 0}
+					{#if !leagueScoresData || leagueScoresData.length === 0}
 						<div class="flex flex-1 items-center justify-center">
 							No active teams found for this event.
 						</div>
 					{:else}
 						{const rankedMembers = $derived(
 							applyRanks(
-								Object.entries(leagueScoresData)
-									.map(([memberName, players]) => ({
-										memberName,
-										players,
-										total_points: Object.values(players).reduce((s, x) => s + x.points, 0),
+								leagueScoresData
+									.map((entry) => ({
+										user_id: entry.user_id,
+										memberName: entry.manager_name,
+										players: entry.players,
+										total_points: Object.values(entry.players).reduce((s, x) => s + x.points, 0),
 									}))
 									.sort((a, b) => b.total_points - a.total_points),
 							),
 						)}
 						<div class="flex flex-col gap-5">
-							{#each rankedMembers as entry (entry.memberName)}
+							{#each rankedMembers as entry (entry.user_id)}
 								<div
 									class="flex flex-col gap-2.5 rounded-lg border-2 border-[#444444] bg-card-bg p-3.75"
 								>

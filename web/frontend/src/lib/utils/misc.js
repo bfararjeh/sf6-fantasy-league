@@ -9,23 +9,25 @@ export const REGION_SVG_MAP = {
 	China: ['class', 'China'],
 	'Dominican Republic': ['id', 'DO'],
 	France: ['class', 'France'],
-	Italy: ['class', 'Italy'],
+	Germany: ['id', 'DE'],
 	'Hong Kong': ['class', 'China'],
+	Italy: ['class', 'Italy'],
 	Japan: ['class', 'Japan'],
+	Lebanon: ['id', 'LB'],
+	Mexico: ['id', 'MX'],
+	Netherlands: ['id', 'NL'],
 	Norway: ['class', 'Norway'],
+	Portugal: ['id', 'PT'],
 	'Saudi Arabia': ['id', 'SA'],
-	Singapore: ['id', 'MY'],
+	Singapore: ['class', 'Malaysia'],
+	'South Africa': ['id', 'ZA'],
 	'South Korea': ['id', 'KR'],
+	Spain: ['id', 'ES'],
 	Sweden: ['id', 'SE'],
 	Taiwan: ['id', 'TW'],
 	UAE: ['id', 'AE'],
 	'United Kingdom': ['class', 'United Kingdom'],
 	'United States': ['class', 'United States'],
-	Lebanon: ['id', 'LB'],
-	Germany: ['id', 'DE'],
-	'South Africa': ['id', 'ZA'],
-	Netherlands: ['id', 'NL'],
-	Portugal: ['id', 'PT'],
 };
 
 /** @type {Record<string, string>} */
@@ -218,7 +220,7 @@ export function fallbackImg(fallback = '/images/uni_placeholder.png') {
  */
 export function getPlayerUrl(name) {
 	if (!name) return '/images/uni_placeholder.png';
-	return `/players/${encodeURIComponent(name)}.jpg`;
+	return `/players/${encodeURIComponent(String(name).toLowerCase())}.jpg`;
 }
 
 /**
