@@ -64,10 +64,14 @@ DECLARE
   v_receiver_count    int;
   v_initiator_team    uuid;
   v_receiver_team     uuid;
-  v_first_player      text;
-  v_second_player     text;
-  v_lock_key_1        bigint;
-  v_lock_key_2        bigint;
+  v_first_player    text;
+  v_second_player   text;
+  v_first_mgr       uuid;
+  v_second_mgr      uuid;
+  v_lock_key_1      bigint;
+  v_lock_key_2      bigint;
+  v_mgr_lock_1      bigint;
+  v_mgr_lock_2      bigint;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
@@ -108,6 +112,16 @@ BEGIN
 
   IF NOT v_window_active THEN
     RAISE EXCEPTION 'This trade request is from a trade window that is no longer active.';
+  END IF;
+
+  v_first_mgr := LEAST(v_request.initiator_id, v_request.receiver_id);
+  v_second_mgr := GREATEST(v_request.initiator_id, v_request.receiver_id);
+  v_mgr_lock_1 := (hashtext(v_request.league_id::text || '|mgr|' || v_first_mgr::text))::bigint;
+  v_mgr_lock_2 := (hashtext(v_request.league_id::text || '|mgr|' || v_second_mgr::text))::bigint;
+
+  PERFORM pg_advisory_xact_lock(v_mgr_lock_1);
+  IF v_mgr_lock_2 <> v_mgr_lock_1 THEN
+    PERFORM pg_advisory_xact_lock(v_mgr_lock_2);
   END IF;
 
   v_first_player := LEAST(v_request.initiator_player, v_request.receiver_player);
@@ -451,7 +465,6 @@ BEGIN
     SELECT
       RANK() OVER (ORDER BY COALESCE(SUM(tp.points), 0) DESC) AS rank,
       t.team_id,
-      t.league_id,
       l.league_name,
       m.user_id,
       m.manager_name AS username,
@@ -462,7 +475,7 @@ BEGIN
     LEFT JOIN public.leagues l ON l.league_id = t.league_id
     LEFT JOIN public.team_players tp ON tp.team_id = t.team_id
     LEFT JOIN public.managers m ON m.user_id = t.team_owner
-    GROUP BY t.team_id, t.league_id, l.league_name, m.user_id, m.manager_name, t.team_name, t.created_at
+    GROUP BY t.team_id, l.league_name, m.user_id, m.manager_name, t.team_name, t.created_at
     ORDER BY total_points DESC, t.created_at ASC, t.team_name ASC
     LIMIT 50
   )
@@ -471,7 +484,6 @@ BEGIN
       jsonb_build_object(
         'rank', rank,
         'team_id', team_id,
-        'league_id', league_id,
         'league_name', league_name,
         'user_id', user_id,
         'username', username,
@@ -933,10 +945,11 @@ DECLARE
   v_trade_count     int;
   v_team_id         uuid;
   v_is_claimed      boolean;
-  v_first_player    text;
-  v_second_player   text;
-  v_lock_key_1      bigint;
-  v_lock_key_2      bigint;
+  v_first_player   text;
+  v_second_player  text;
+  v_mgr_lock       bigint;
+  v_lock_key_1     bigint;
+  v_lock_key_2     bigint;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
@@ -980,6 +993,9 @@ BEGIN
   IF p_give_player = p_receive_player THEN
     RAISE EXCEPTION 'Cannot trade a player for themselves.';
   END IF;
+
+  v_mgr_lock := (hashtext(p_league_id::text || '|mgr|' || v_uid::text))::bigint;
+  PERFORM pg_advisory_xact_lock(v_mgr_lock);
 
   v_first_player := LEAST(p_give_player, p_receive_player);
   v_second_player := GREATEST(p_give_player, p_receive_player);
@@ -1284,27 +1300,31 @@ CREATE OR REPLACE FUNCTION public.league_events_to_history()
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+DECLARE
+  v_season      bigint;
+  v_version     text;
+  v_min_version text;
 BEGIN
-  -- Only handle: events complete flips false -> true
   IF TG_TABLE_SCHEMA = 'public' AND TG_TABLE_NAME = 'events' THEN
     IF TG_OP = 'UPDATE' THEN
       IF COALESCE(OLD.complete, false) = false AND NEW.complete = true THEN
-        INSERT INTO public.system_state (banner_message, updated_at, version, min_version)
+        IF current_setting('app.skip_event_banner', true) = 'true' THEN
+          RETURN NEW;
+        END IF;
+
+        SELECT s.season, s.version, s.min_version
+        INTO v_season, v_version, v_min_version
+        FROM public.system_state AS s
+        ORDER BY s.updated_at DESC, s.id DESC
+        LIMIT 1;
+
+        INSERT INTO public.system_state (banner_message, season, updated_at, version, min_version)
         VALUES (
           format('Scores are now live for %s!', NEW.name),
+          COALESCE(v_season, 13),
           now(),
-          (
-            SELECT s.version
-            FROM public.system_state AS s
-            ORDER BY s.updated_at DESC, s.id DESC
-            LIMIT 1
-          ),
-          (
-            SELECT s.min_version
-            FROM public.system_state AS s
-            ORDER BY s.updated_at DESC, s.id DESC
-            LIMIT 1
-          )
+          COALESCE(v_version, '2.0.0'),
+          COALESCE(v_min_version, '2.0.0')
         );
       END IF;
     END IF;
@@ -1631,7 +1651,7 @@ BEGIN
   VALUES (p_league_id, v_team_id, p_player_name);
 
   UPDATE public.leagues
-  SET pick_turn = v_next_pick,
+  SET pick_turn = CASE WHEN v_complete THEN NULL ELSE v_next_pick END,
       pick_direction = v_direction,
       draft_complete = CASE WHEN v_complete THEN true ELSE draft_complete END
   WHERE league_id = p_league_id;
@@ -1898,7 +1918,6 @@ BEGIN
         jsonb_build_object(
           'rank', r.rank,
           'team_id', r.team_id,
-          'league_id', r.league_id,
           'league_name', r.league_name,
           'user_id', r.user_id,
           'username', r.username,
@@ -1949,6 +1968,7 @@ DECLARE
   v_winner         record;
 BEGIN
   PERFORM pg_advisory_xact_lock(2);
+  PERFORM set_config('app.skip_leave_history', 'true', true);
 
   SELECT COALESCE(ss.season, 13)::integer INTO v_current_season
   FROM public.system_state ss
@@ -2050,14 +2070,14 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.submit_event_scores(p_event_id bigint, p_rows jsonb)
+CREATE OR REPLACE FUNCTION public.submit_event_scores(p_event_id uuid, p_rows jsonb, p_publish_banner boolean DEFAULT true)
  RETURNS integer
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_event_id bigint;
+  v_event_id uuid;
   v_count    int;
 BEGIN
   SELECT e.id INTO v_event_id
@@ -2084,6 +2104,10 @@ BEGIN
   v_count := jsonb_array_length(p_rows);
 
   PERFORM public.master_update();
+
+  IF COALESCE(p_publish_banner, true) IS NOT TRUE THEN
+    PERFORM set_config('app.skip_event_banner', 'true', true);
+  END IF;
 
   UPDATE public.events
   SET complete = true

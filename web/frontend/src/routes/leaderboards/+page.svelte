@@ -1,4 +1,5 @@
 <script>
+	import { untrack } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import EmptyLogo from '$lib/components/EmptyLogo.svelte';
 	import ExportLeagueModal from '$lib/components/ExportLeagueModal.svelte';
@@ -23,6 +24,19 @@
 	let exportOpen = $state(false);
 	/** @type {Record<string, boolean>} */
 	let expandedFormer = $state({});
+
+	/** @type {string | null | undefined} */
+	let prevLeagueId = undefined;
+	$effect(() => {
+		const lid = sessionStore.activeLeagueId;
+		if (prevLeagueId !== undefined && prevLeagueId !== lid) {
+			untrack(() => {
+				exportOpen = false;
+				expandedFormer = {};
+			});
+		}
+		prevLeagueId = lid;
+	});
 
 	$effect(() => {
 		sessionStore.activeHelpKey = 'leaderboards';

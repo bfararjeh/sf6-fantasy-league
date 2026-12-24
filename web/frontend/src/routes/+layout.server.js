@@ -1,8 +1,8 @@
 import * as api from '$lib/server/api.js';
-import { readActiveLeagueCookie } from '$lib/server/session.js';
+import { readActiveLeagueCookie, setActiveLeagueCookie } from '$lib/server/session.js';
 
 /** @type {import('./$types').LayoutServerLoad} */
-export async function load({ locals, cookies }) {
+export async function load({ locals, cookies, url }) {
 	const session = locals.session;
 	/** @type {import('$lib/types.js').SystemState} */
 	let systemState = {
@@ -25,8 +25,14 @@ export async function load({ locals, cookies }) {
 		}
 		if (leaguesRes.status === 'fulfilled') {
 			leagues = leaguesRes.value.leagues || [];
+			const urlLid = url.searchParams.get('league_id')?.trim() || null;
+			const validUrlLid = urlLid && leagues.some((l) => l.league_id === urlLid) ? urlLid : null;
+			if (validUrlLid) {
+				setActiveLeagueCookie(cookies, validUrlLid);
+			}
 			const cookieLid = readActiveLeagueCookie(cookies);
 			activeLeagueId =
+				validUrlLid ||
 				(cookieLid && leagues.some((l) => l.league_id === cookieLid) ? cookieLid : null) ||
 				leagues[0]?.league_id ||
 				null;

@@ -25,6 +25,7 @@ Live snapshot of the Supabase database, RLS policies, triggers, storage buckets,
 - `phase5b_multi_league_and_gameplay_rpcs` — Multi-league RPCs, `kick_member`, `rename_team`, `set_trade_email_opt_in`
 - `phase5c_global_leaderboard_hof_new_season` — `hall_of_fame`, `get_global_leaderboard`, `top_teams`, `start_new_season()`
 - `phase5d_revoke_trigger_fn_execute` — Lock down trigger function execution
+- `phase5e_audit_fixes` — `submit_event_scores(uuid, jsonb, boolean)`, `app.skip_event_banner`/`app.skip_leave_history` guards, manager advisory locks on trade caps, strip `league_id` from `top_teams`, `leagues_pick_turn_fkey ON DELETE SET NULL`, `pick_turn = NULL` on draft complete
 
 ## Edge Function Secret Setup
 
@@ -32,4 +33,4 @@ Live snapshot of the Supabase database, RLS policies, triggers, storage buckets,
    - In **Supabase Dashboard → Edge Functions → Secrets**, add `GLOBAL_STATS_CRON_SECRET`.
    - In **GitHub Repository → Settings → Secrets and variables → Actions**, add `SUPABASE_ANON_KEY` and `GLOBAL_STATS_CRON_SECRET`.
 2. **`send-trade-email`**: Optional Resend transactional trade alerts:
-   - In **Supabase Dashboard → Edge Functions → Secrets**, add `RESEND_API_KEY` (and optional `TRADE_EMAIL_FROM`). Without `RESEND_API_KEY`, it safely skips sending with `{ sent: false, skipped: "unconfigured" }`.
+   - In **Supabase Dashboard → Edge Functions → Secrets**, add `RESEND_API_KEY` (and optional `TRADE_EMAIL_FROM`, `TRADE_EMAIL_SECRET` if enforced). Without `RESEND_API_KEY`, it safely skips sending with `{ sent: false, skipped: "unconfigured" }`.

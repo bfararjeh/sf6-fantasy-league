@@ -15,7 +15,6 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 function extractRequestedLeagueId(req) {
 	const raw =
 		(typeof req.query?.league_id === 'string' && req.query.league_id) ||
-		(typeof req.body?.league_id === 'string' && req.body.league_id) ||
 		(typeof req.headers['x-league-id'] === 'string' && req.headers['x-league-id']) ||
 		'';
 	const trimmed = raw.trim();

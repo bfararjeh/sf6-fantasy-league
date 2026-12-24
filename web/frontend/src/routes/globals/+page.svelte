@@ -1,5 +1,5 @@
 <script>
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import EmptyLogo from '$lib/components/EmptyLogo.svelte';
 	import HoverImage from '$lib/components/HoverImage.svelte';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
@@ -25,6 +25,7 @@
 	let bestTeam = $derived(stats?.best_scoring_team || null);
 	let leaderboard = $derived(data.leaderboard || { total_teams: 0, top_teams: [], my_ranks: [] });
 	let hallOfFame = $derived(data.hallOfFame || []);
+	let loadError = $derived(data.loadError || null);
 
 	let regionsSorted = $derived.by(() => {
 		const list = [...(stats?.players_by_region || [])];
@@ -101,9 +102,23 @@
 			Global stats are updated every 24 hours.
 		</p>
 
-		{#if stats}
+		{#if loadError}
+			<div class="flex flex-col items-center gap-4 pt-20 text-center">
+				<p class="max-w-120 text-[16px] text-[#FFD700]">{loadError}</p>
+				<button
+					type="button"
+					class="btn-a px-5"
+					onclick={() => {
+						SoundManager.play('button');
+						invalidateAll();
+					}}
+				>
+					Retry
+				</button>
+			</div>
+		{:else}
 			<div class="flex w-full flex-col items-center gap-7.5">
-				{#if bestTeam && Object.keys(bestTeam).length > 0}
+				{#if stats && bestTeam && Object.keys(bestTeam).length > 0}
 					<div class="flex w-full flex-col items-center gap-2.5">
 						<h2 class="text-center text-[24px] font-bold sm:text-[32px]">Global Best Team:</h2>
 						<div
@@ -135,20 +150,22 @@
 					</div>
 				{/if}
 
-				<!-- main stats grid -->
-				<div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[14px] sm:gap-x-5 sm:text-[16px]">
-					<span class="text-right font-bold">Total Number of Managers:</span>
-					<span class="text-left">{stats.managers_count ?? 0}</span>
+				{#if stats}
+					<!-- main stats grid -->
+					<div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[14px] sm:gap-x-5 sm:text-[16px]">
+						<span class="text-right font-bold">Total Number of Managers:</span>
+						<span class="text-left">{stats.managers_count ?? 0}</span>
 
-					<span class="text-right font-bold">Total Number of Leagues:</span>
-					<span class="text-left">{stats.leagues_count ?? 0}</span>
+						<span class="text-right font-bold">Total Number of Leagues:</span>
+						<span class="text-left">{stats.leagues_count ?? 0}</span>
 
-					<span class="text-right font-bold">Total Number of Trades:</span>
-					<span class="text-left">{stats.trades_count ?? 0}</span>
+						<span class="text-right font-bold">Total Number of Trades:</span>
+						<span class="text-left">{stats.trades_count ?? 0}</span>
 
-					<span class="text-right font-bold">Unique Players Picked:</span>
-					<span class="text-left">{stats.unique_players_picked ?? 0}</span>
-				</div>
+						<span class="text-right font-bold">Unique Players Picked:</span>
+						<span class="text-left">{stats.unique_players_picked ?? 0}</span>
+					</div>
+				{/if}
 
 				{#if leaderboard.my_ranks?.length}
 					<div class="flex w-full max-w-170 flex-col gap-2">
@@ -262,7 +279,7 @@
 										{/if}
 										{#if champ.roster_snapshot?.length}
 											<div class="flex flex-wrap gap-1.5 pt-1">
-												{#each champ.roster_snapshot as p (`${p.player_name}-${p.active}`)}
+												{#each champ.roster_snapshot as p, i (`${p.player_name}-${p.active}-${i}`)}
 													<span
 														class="rounded-sm border border-[#333] bg-[#0d122d] px-2 py-0.5 text-[11px] {p.active
 															? 'text-white'
@@ -285,114 +302,116 @@
 					{/if}
 				</div>
 
-				<!-- Points by Region -->
-				<div class="flex w-full flex-col gap-6.25">
-					<button
-						type="button"
-						class="btn-a w-full"
-						onclick={() => {
-							showRegions = !showRegions;
-							SoundManager.play('button');
-						}}
-					>
-						Points by Region
-					</button>
+				{#if stats}
+					<!-- Points by Region -->
+					<div class="flex w-full flex-col gap-6.25">
+						<button
+							type="button"
+							class="btn-a w-full"
+							onclick={() => {
+								showRegions = !showRegions;
+								SoundManager.play('button');
+							}}
+						>
+							Points by Region
+						</button>
 
-					{#if showRegions}
-						<div class="grid grid-cols-1 gap-x-5 gap-y-3.75 px-2.5 py-1.25 sm:grid-cols-3">
-							{#each regionsSorted as r (r.region)}
-								<div class="flex flex-col items-center gap-1.25 p-1.25">
-									<div class="flex items-center gap-1.25">
-										<span class="text-[20px] font-bold">{r.region || 'Unknown'}</span>
-										<img
-											src={getFlagUrl(r.region)}
-											alt={r.region}
-											onerror={fallbackImg('/icons/flags/placeholder.png')}
-											class="h-4.5 w-6 object-contain"
-										/>
+						{#if showRegions}
+							<div class="grid grid-cols-1 gap-x-5 gap-y-3.75 px-2.5 py-1.25 sm:grid-cols-3">
+								{#each regionsSorted as r (r.region)}
+									<div class="flex flex-col items-center gap-1.25 p-1.25">
+										<div class="flex items-center gap-1.25">
+											<span class="text-[20px] font-bold">{r.region || 'Unknown'}</span>
+											<img
+												src={getFlagUrl(r.region)}
+												alt={r.region}
+												onerror={fallbackImg('/icons/flags/placeholder.png')}
+												class="h-4.5 w-6 object-contain"
+											/>
+										</div>
+										<span class="text-center text-[16px]">{r.total_points ?? 0} pts</span>
 									</div>
-									<span class="text-center text-[16px]">{r.total_points ?? 0} pts</span>
-								</div>
-							{/each}
-						</div>
-					{/if}
-				</div>
+								{/each}
+							</div>
+						{/if}
+					</div>
 
-				<!-- Most Picked Players -->
-				<div class="flex w-full flex-col gap-6.25">
-					<button
-						type="button"
-						class="btn-a w-full"
-						onclick={() => {
-							showMostPicked = !showMostPicked;
-							SoundManager.play('button');
-						}}
-					>
-						Most Picked Players
-					</button>
+					<!-- Most Picked Players -->
+					<div class="flex w-full flex-col gap-6.25">
+						<button
+							type="button"
+							class="btn-a w-full"
+							onclick={() => {
+								showMostPicked = !showMostPicked;
+								SoundManager.play('button');
+							}}
+						>
+							Most Picked Players
+						</button>
 
-					{#if showMostPicked}
-						<div class="flex flex-col gap-3.75 px-2.5 py-1.25">
-							{#each chunkFive(stats.most_picked_players || []) as batch, bi (bi)}
-								<div class="flex flex-wrap items-center justify-center gap-5">
-									{#each batch as player (player.player_name)}
-										<div class="flex flex-col items-center gap-1.25">
-											<HoverImage
-												src={getPlayerUrl(player.player_name)}
-												alt={player.player_name}
-												size={160}
-												borderColor="#BBBBBB"
-												borderWidth={2}
-											/>
-											<span class="text-center text-[20px] font-bold">{player.player_name}</span>
-											<span class="text-center text-[20px] font-bold">{player.pick_count}</span>
-										</div>
-									{/each}
-								</div>
-							{/each}
-						</div>
-					{/if}
-				</div>
+						{#if showMostPicked}
+							<div class="flex flex-col gap-3.75 px-2.5 py-1.25">
+								{#each chunkFive(stats.most_picked_players || []) as batch, bi (bi)}
+									<div class="flex flex-wrap items-center justify-center gap-5">
+										{#each batch as player (player.player_name)}
+											<div class="flex flex-col items-center gap-1.25">
+												<HoverImage
+													src={getPlayerUrl(player.player_name)}
+													alt={player.player_name}
+													size={160}
+													borderColor="#BBBBBB"
+													borderWidth={2}
+												/>
+												<span class="text-center text-[20px] font-bold">{player.player_name}</span>
+												<span class="text-center text-[20px] font-bold">{player.pick_count}</span>
+											</div>
+										{/each}
+									</div>
+								{/each}
+							</div>
+						{/if}
+					</div>
 
-				<!-- Least Picked Players -->
-				<div class="flex w-full flex-col gap-6.25">
-					<button
-						type="button"
-						class="btn-a w-full"
-						onclick={() => {
-							showLeastPicked = !showLeastPicked;
-							SoundManager.play('button');
-						}}
-					>
-						Least Picked Players
-					</button>
+					<!-- Least Picked Players -->
+					<div class="flex w-full flex-col gap-6.25">
+						<button
+							type="button"
+							class="btn-a w-full"
+							onclick={() => {
+								showLeastPicked = !showLeastPicked;
+								SoundManager.play('button');
+							}}
+						>
+							Least Picked Players
+						</button>
 
-					{#if showLeastPicked}
-						<div class="flex flex-col gap-3.75 px-2.5 py-1.25">
-							{#each chunkFive(stats.least_picked_players || []) as batch, bi (bi)}
-								<div class="flex flex-wrap items-center justify-center gap-5">
-									{#each batch as player (player.player_name)}
-										<div class="flex flex-col items-center gap-1.25">
-											<HoverImage
-												src={getPlayerUrl(player.player_name)}
-												alt={player.player_name}
-												size={160}
-												borderColor="#BBBBBB"
-												borderWidth={2}
-											/>
-											<span class="text-center text-[20px] font-bold">{player.player_name}</span>
-											<span class="text-center text-[20px] font-bold">{player.pick_count}</span>
-										</div>
-									{/each}
-								</div>
-							{/each}
-						</div>
-					{/if}
-				</div>
-			</div>
-		{:else}
-			<div class="pt-20">
-				<EmptyLogo />
+						{#if showLeastPicked}
+							<div class="flex flex-col gap-3.75 px-2.5 py-1.25">
+								{#each chunkFive(stats.least_picked_players || []) as batch, bi (bi)}
+									<div class="flex flex-wrap items-center justify-center gap-5">
+										{#each batch as player (player.player_name)}
+											<div class="flex flex-col items-center gap-1.25">
+												<HoverImage
+													src={getPlayerUrl(player.player_name)}
+													alt={player.player_name}
+													size={160}
+													borderColor="#BBBBBB"
+													borderWidth={2}
+												/>
+												<span class="text-center text-[20px] font-bold">{player.player_name}</span>
+												<span class="text-center text-[20px] font-bold">{player.pick_count}</span>
+											</div>
+										{/each}
+									</div>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				{:else if !leaderboard.top_teams?.length && !leaderboard.my_ranks?.length && !hallOfFame.length}
+					<div class="pt-6">
+						<EmptyLogo />
+					</div>
+				{/if}
 			</div>
 		{/if}
 	</div>

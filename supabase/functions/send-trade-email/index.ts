@@ -1,5 +1,19 @@
 import { createClient } from "npm:@supabase/supabase-js@2.33.0";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const bytesA = enc.encode(a);
+  const bytesB = enc.encode(b);
+  if (bytesA.length !== bytesB.length) return false;
+  let diff = 0;
+  for (let i = 0; i < bytesA.length; i++) {
+    diff |= bytesA[i] ^ bytesB[i];
+  }
+  return diff === 0;
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -25,6 +39,17 @@ Deno.serve(async (req: Request) => {
         status: 405,
         headers: { "Content-Type": "application/json" },
       });
+    }
+
+    const expectedSecret = Deno.env.get("TRADE_EMAIL_SECRET");
+    if (expectedSecret) {
+      const provided = req.headers.get("x-trade-email-secret") || "";
+      if (!provided || !timingSafeEqual(provided, expectedSecret)) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
     }
 
     const authHeader = req.headers.get("Authorization") || "";
@@ -67,16 +92,22 @@ Deno.serve(async (req: Request) => {
       recipient_id: recipientId,
       initiator_player: initiatorPlayer,
       receiver_player: receiverPlayer,
-      note,
     } = body;
 
     if (
       !type ||
       !["request", "accepted", "rejected"].includes(type) ||
-      !leagueId ||
-      !recipientId ||
-      !initiatorPlayer ||
-      !receiverPlayer
+      typeof leagueId !== "string" ||
+      !UUID_RE.test(leagueId) ||
+      typeof recipientId !== "string" ||
+      !UUID_RE.test(recipientId) ||
+      typeof initiatorPlayer !== "string" ||
+      !initiatorPlayer.trim() ||
+      initiatorPlayer.length > 64 ||
+      typeof receiverPlayer !== "string" ||
+      !receiverPlayer.trim() ||
+      receiverPlayer.length > 64 ||
+      recipientId === caller.id
     ) {
       return new Response(JSON.stringify({ error: "Invalid notification payload" }), {
         status: 400,
@@ -88,7 +119,6 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false },
     });
 
-    // Verify both caller and recipient belong to the target league
     const { data: members, error: memErr } = await admin
       .from("league_members")
       .select("user_id")
@@ -96,7 +126,7 @@ Deno.serve(async (req: Request) => {
       .in("user_id", [caller.id, recipientId]);
 
     if (memErr) {
-      return new Response(JSON.stringify({ error: memErr.message }), {
+      return new Response(JSON.stringify({ error: "Failed to verify membership" }), {
         status: 500,
         headers: { "Content-Type": "application/json" },
       });
@@ -108,6 +138,80 @@ Deno.serve(async (req: Request) => {
         status: 403,
         headers: { "Content-Type": "application/json" },
       });
+    }
+
+    // Verify trade authenticity directly against DB state instead of trusting caller strings blindly
+    let verifiedNote = "";
+    if (type === "request") {
+      const { data: reqRow } = await admin
+        .from("trade_requests")
+        .select("note")
+        .eq("league_id", leagueId)
+        .eq("initiator_id", caller.id)
+        .eq("receiver_id", recipientId)
+        .eq("initiator_player", initiatorPlayer.trim())
+        .eq("receiver_player", receiverPlayer.trim())
+        .maybeSingle();
+      if (!reqRow) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      verifiedNote = reqRow.note ? String(reqRow.note).trim().slice(0, 120) : "";
+    } else if (type === "accepted") {
+      const cutoffIso = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      const { data: tradeRows } = await admin
+        .from("trades")
+        .select("note")
+        .eq("league_id", leagueId)
+        .eq("initiator_id", recipientId)
+        .eq("receiver_id", caller.id)
+        .eq("initiator_player", initiatorPlayer.trim())
+        .eq("receiver_player", receiverPlayer.trim())
+        .gte("completed_at", cutoffIso)
+        .order("completed_at", { ascending: false })
+        .limit(1);
+      if (!tradeRows || tradeRows.length === 0) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      verifiedNote = tradeRows[0].note ? String(tradeRows[0].note).trim().slice(0, 120) : "";
+    } else {
+      // For reject: request was already deleted before notifying; verify both players exist and are active in league rosters
+      const { data: teams } = await admin
+        .from("teams")
+        .select("team_id, team_owner")
+        .eq("league_id", leagueId)
+        .in("team_owner", [caller.id, recipientId]);
+      const initTeam = (teams || []).find((t) => t.team_owner === recipientId)?.team_id;
+      const recvTeam = (teams || []).find((t) => t.team_owner === caller.id)?.team_id;
+      if (!initTeam || !recvTeam) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const { data: rosterMatches } = await admin
+        .from("team_players")
+        .select("team_id, player_name")
+        .is("left_at", null)
+        .in("team_id", [initTeam, recvTeam]);
+      const hasInit = (rosterMatches || []).some(
+        (r) => r.team_id === initTeam && r.player_name === initiatorPlayer.trim(),
+      );
+      const hasRecv = (rosterMatches || []).some(
+        (r) => r.team_id === recvTeam && r.player_name === receiverPlayer.trim(),
+      );
+      if (!hasInit || !hasRecv) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      verifiedNote = body.note ? String(body.note).trim().slice(0, 120) : "";
     }
 
     const [{ data: recipientRow }, { data: callerRow }, { data: leagueRow }] =
@@ -157,23 +261,24 @@ Deno.serve(async (req: Request) => {
 
     const actorName = callerRow?.manager_name || "A leaguemate";
     const leagueName = leagueRow?.league_name || "SF6 Fantasy League";
-    const cleanNote = note ? String(note).trim().slice(0, 120) : "";
+    const cleanInit = initiatorPlayer.trim();
+    const cleanRecv = receiverPlayer.trim();
 
     let subject = "";
     let summary = "";
     if (type === "request") {
       subject = `[${leagueName}] New trade offer from ${actorName}`;
-      summary = `${actorName} offered you ${initiatorPlayer} in exchange for ${receiverPlayer}.`;
+      summary = `${actorName} offered you ${cleanInit} in exchange for ${cleanRecv}.`;
     } else if (type === "accepted") {
       subject = `[${leagueName}] ${actorName} accepted your trade!`;
-      summary = `${actorName} accepted your trade (${initiatorPlayer} for ${receiverPlayer}).`;
+      summary = `${actorName} accepted your trade (${cleanInit} for ${cleanRecv}).`;
     } else {
       subject = `[${leagueName}] ${actorName} declined your trade offer`;
-      summary = `${actorName} declined your trade (${initiatorPlayer} for ${receiverPlayer}).`;
+      summary = `${actorName} declined your trade (${cleanInit} for ${cleanRecv}).`;
     }
 
-    const text = cleanNote
-      ? `${summary}\n\nNote: "${cleanNote}"\n\nOpen SF6 Fantasy League to view details.`
+    const text = verifiedNote
+      ? `${summary}\n\nNote: "${verifiedNote}"\n\nOpen SF6 Fantasy League to view details.`
       : `${summary}\n\nOpen SF6 Fantasy League to view details.`;
 
     const html = `
@@ -181,8 +286,8 @@ Deno.serve(async (req: Request) => {
         <h2 style="margin: 0 0 12px;">${escapeHtml(leagueName)}</h2>
         <p style="margin: 0 0 12px;">${escapeHtml(summary)}</p>
         ${
-          cleanNote
-            ? `<blockquote style="margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid #6366f1; background: #f3f4f6;">"${escapeHtml(cleanNote)}"</blockquote>`
+          verifiedNote
+            ? `<blockquote style="margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid #6366f1; background: #f3f4f6;">"${escapeHtml(verifiedNote)}"</blockquote>`
             : ""
         }
         <p style="font-size: 12px; color: #6b7280;">You can manage trade email notifications in Settings inside SF6 Fantasy League.</p>
@@ -223,7 +328,7 @@ Deno.serve(async (req: Request) => {
     });
   } catch (err) {
     console.error(err);
-    return new Response(JSON.stringify({ error: String(err) }), {
+    return new Response(JSON.stringify({ error: "Internal error" }), {
       status: 500,
       headers: { "Content-Type": "application/json" },
     });

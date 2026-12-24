@@ -131,12 +131,20 @@ export class AuthService {
 		});
 
 		if (!res.ok) {
-			const data = /** @type {{ msg?: string, message?: string, error_description?: string }} */ (
-				await res.json().catch(() => ({}))
+			const data =
+				/** @type {{ msg?: string, message?: string, error_description?: string, error?: string }} */ (
+					await res.json().catch(() => ({}))
+				);
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error(
+				data.msg ||
+					data.message ||
+					data.error_description ||
+					data.error ||
+					'Failed to update password.',
 			);
-			throw new Error(
-				data.msg || data.message || data.error_description || 'Failed to update password.',
-			);
+			err.status = res.status;
+			throw err;
 		}
 
 		return true;
@@ -170,6 +178,16 @@ export class AuthService {
 			throw new Error('Invalid or expired password reset link.');
 		}
 
-		return await AuthService.updatePasswordWithToken(recoveryToken, newPassword);
+		await AuthService.updatePasswordWithToken(recoveryToken, newPassword);
+		fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/logout`, {
+			method: 'POST',
+			headers: {
+				apikey: SUPABASE_ANON_KEY,
+				Authorization: `Bearer ${recoveryToken}`,
+			},
+			signal: AbortSignal.timeout(5000),
+		}).catch(() => {});
+
+		return true;
 	}
 }

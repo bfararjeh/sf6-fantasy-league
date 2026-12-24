@@ -110,7 +110,7 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res, next) => 
 	}
 });
 
-router.post('/reset-password', async (req, res, next) => {
+router.post('/reset-password', passwordResetLimiter, async (req, res, next) => {
 	try {
 		const { access_token, token_hash, new_password } = req.body || {};
 		await AuthService.completePasswordReset({
@@ -124,7 +124,7 @@ router.post('/reset-password', async (req, res, next) => {
 	}
 });
 
-router.post('/update-password', requireAuth, async (req, res, next) => {
+router.post('/update-password', authLimiter, requireAuth, async (req, res, next) => {
 	try {
 		const base = getBaseService(req);
 		const { new_password } = req.body || {};

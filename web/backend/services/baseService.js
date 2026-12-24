@@ -317,6 +317,33 @@ export class BaseService {
 	}
 
 	/**
+	 * Resolves the user's active league ID strictly for mutations: rejects with 403 if an
+	 * explicit `requestedLeagueId` is no longer a valid membership, or 400 if in no leagues.
+	 *
+	 * @returns {Promise<string>}
+	 */
+	async requireMyLeague() {
+		const leagues = await this.getMyLeagues();
+		if (this.requestedLeagueId) {
+			if (!leagues.some((l) => l.league_id === this.requestedLeagueId)) {
+				/** @type {import('../types.js').HttpError} */
+				const err = new Error('You are no longer a member of the selected league.');
+				err.status = 403;
+				throw err;
+			}
+			return this.requestedLeagueId;
+		}
+		const fallback = leagues[0]?.league_id;
+		if (!fallback) {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('You are not currently in a league.');
+			err.status = 400;
+			throw err;
+		}
+		return fallback;
+	}
+
+	/**
 	 * @param {string | null} [overrideLeagueId]
 	 * @returns {Promise<string | null>}
 	 */

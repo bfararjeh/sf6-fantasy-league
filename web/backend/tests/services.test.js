@@ -150,6 +150,15 @@ function makeMockBase({ userId = 'u1', leagueId = 'l1', teamId = 't1', tables = 
 			)
 		);
 	base.getMyLeague = async () => leagueId;
+	base.requireMyLeague = async () => {
+		if (!leagueId) {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('You are not currently in a league.');
+			err.status = 400;
+			throw err;
+		}
+		return leagueId;
+	};
 	base.getMyTeam = async () => teamId;
 	base._updates = updates;
 	base._inserts = inserts;
@@ -837,6 +846,123 @@ test('LeaderboardService.getLeagueAnalytics computes league race, event MVPs, an
 	assert.equal(analytics.league_race.events.length, 2);
 	assert.deepEqual(analytics.league_race.teams.find((t) => t.user_id === 'u1')?.series, [100, 150]);
 	assert.equal(analytics.event_mvps[0].mvp_manager_name, 'Alice');
+	assert.deepEqual(analytics.event_mvps[1].mvp_user_ids, ['u1', 'u2']);
+	assert.equal(analytics.event_mvps[1].mvp_manager_name, 'Alice, Bob');
 	assert.equal(analytics.team_mvps.find((t) => t.user_id === 'u1')?.mvp_player, 'Tokido');
 	assert.equal(analytics.trade_value[0].receiver_name, 'Pool');
+});
+
+test('BaseService.requireMyLeague enforces membership with 403 and rejects empty membership with 400', async () => {
+	const base = makeMockBase({
+		tables: {
+			league_members: [
+				{
+					user_id: 'u1',
+					league_id: 'league-1',
+					joined_at: '2026-03-01T00:00:00Z',
+					league: {
+						league_id: 'league-1',
+						league_name: 'FGC',
+						league_owner: 'u1',
+						locked: false,
+						draft_complete: false,
+					},
+				},
+			],
+		},
+	});
+
+	const validBase = new BaseService(base.supabase, 'u1', 'tok', null, 'league-1');
+	assert.equal(await validBase.requireMyLeague(), 'league-1');
+
+	const staleBase = new BaseService(base.supabase, 'u1', 'tok', null, 'league-kicked');
+	await assert.rejects(
+		() => staleBase.requireMyLeague(),
+		(/** @type {unknown} */ err) => {
+			const httpErr = /** @type {Error & { status?: number }} */ (err);
+			assert.equal(httpErr.status, 403);
+			return true;
+		},
+	);
+
+	const emptyBase = makeMockBase({
+		tables: { league_members: [] },
+	});
+	const noLeagueBase = new BaseService(emptyBase.supabase, 'u1', 'tok', null, null);
+	await assert.rejects(
+		() => noLeagueBase.requireMyLeague(),
+		(/** @type {unknown} */ err) => {
+			const httpErr = /** @type {Error & { status?: number }} */ (err);
+			assert.equal(httpErr.status, 400);
+			return true;
+		},
+	);
+});
+
+test('LeaderboardService.getLeagueAnalytics scopes score_history to roster players and aggregates multi-stint MVPs', async () => {
+	const base = makeMockBase({
+		leagueId: 'l1',
+		tables: {
+			events: [
+				{ id: 'e1', name: 'EVO', start_weekend: '2026-05-01T00:00:00Z', tier: 1, complete: true },
+			],
+			teams: [
+				{
+					league_id: 'l1',
+					team_id: 't1',
+					team_name: 'Alpha',
+					owner: { user_id: 'u1', manager_name: 'Alice' },
+					roster: [
+						{
+							player_name: 'MenaRD',
+							points: 30,
+							joined_at: '2026-03-01T00:00:00Z',
+							left_at: '2026-04-01T00:00:00Z',
+						},
+						{
+							player_name: 'MenaRD',
+							points: 40,
+							joined_at: '2026-06-01T00:00:00Z',
+							left_at: null,
+						},
+						{
+							player_name: 'Daigo',
+							points: 60,
+							joined_at: '2026-03-01T00:00:00Z',
+							left_at: null,
+						},
+					],
+				},
+				{
+					league_id: 'l1',
+					team_id: 't2',
+					team_name: 'Zeroed',
+					owner: { user_id: 'u2', manager_name: 'Bob' },
+					roster: [
+						{
+							player_name: 'Nobody',
+							points: 0,
+							joined_at: '2026-03-01T00:00:00Z',
+							left_at: null,
+						},
+					],
+				},
+			],
+			trades: [],
+			score_history: [
+				{ event: 'e1', player: 'Daigo', points: 60 },
+				{ event: 'e1', player: 'UnpickedPlayer', points: 999 },
+			],
+		},
+	});
+
+	const lb = new LeaderboardService(base);
+	const analytics = await lb.getLeagueAnalytics();
+	const alphaMvp = analytics.team_mvps.find((t) => t.user_id === 'u1');
+	const zeroedMvp = analytics.team_mvps.find((t) => t.user_id === 'u2');
+	assert.equal(alphaMvp?.mvp_player, 'MenaRD');
+	assert.equal(alphaMvp?.mvp_points, 70);
+	assert.equal(zeroedMvp?.mvp_player, null);
+	assert.equal(zeroedMvp?.mvp_points, 0);
+	assert.equal(analytics.event_mvps[0].mvp_manager_name, 'Alice');
 });

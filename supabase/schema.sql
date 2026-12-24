@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS public.leagues (
 	forfeit text,
 	CONSTRAINT leagues_pkey PRIMARY KEY (league_id),
 	CONSTRAINT leagues_league_owner_fkey FOREIGN KEY (league_owner) REFERENCES public.managers (user_id) ON UPDATE CASCADE ON DELETE CASCADE,
-	CONSTRAINT leagues_pick_turn_fkey FOREIGN KEY (pick_turn) REFERENCES public.managers (user_id) ON UPDATE CASCADE
+	CONSTRAINT leagues_pick_turn_fkey FOREIGN KEY (pick_turn) REFERENCES public.managers (user_id) ON UPDATE CASCADE ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.league_members (

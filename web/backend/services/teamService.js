@@ -75,10 +75,7 @@ export class TeamService {
 	 */
 	async createTeam(teamName) {
 		const trimmed = validateTeamName(teamName);
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not in a league!');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const { data, error } = await this.supabase.rpc('create_team', {
 			p_league_id: leagueId,
@@ -102,10 +99,7 @@ export class TeamService {
 	 */
 	async renameTeam(teamName) {
 		const trimmed = validateTeamName(teamName);
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not in a league!');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const { error } = await this.supabase.rpc('rename_team', {
 			p_league_id: leagueId,
@@ -129,10 +123,7 @@ export class TeamService {
 		if (!playerName || !String(playerName).trim()) {
 			throw new Error('Player name must be provided.');
 		}
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not in a league!');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const { error } = await this.supabase.rpc('pick_player', {
 			p_league_id: leagueId,

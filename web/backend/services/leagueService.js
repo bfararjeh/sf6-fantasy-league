@@ -72,13 +72,18 @@ export class LeagueService {
 		};
 
 		try {
-			if (Array.isArray(data.draft_order) && data.pick_turn && managerMap[data.pick_turn]) {
+			if (Array.isArray(data.draft_order)) {
 				Object.assign(result, {
 					draft_order: data.draft_order.map((uid) => managerMap[uid]),
+					draft_order_user_ids: data.draft_order,
+					pick_direction: data.pick_direction,
+					draft_complete: Boolean(data.draft_complete),
+				});
+			}
+			if (data.pick_turn && managerMap[data.pick_turn]) {
+				Object.assign(result, {
 					next_pick: managerMap[data.pick_turn],
 					next_pick_user_id: data.pick_turn,
-					pick_direction: data.pick_direction,
-					draft_complete: data.draft_complete,
 				});
 			}
 		} catch {
@@ -190,10 +195,7 @@ export class LeagueService {
 	 * @returns {Promise<boolean>}
 	 */
 	async leaveLeague() {
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('User is not in a league.');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const { error } = await this.supabase.rpc('leave_league', {
 			p_league_id: leagueId,
@@ -219,10 +221,7 @@ export class LeagueService {
 			throw new Error('Invalid target user ID.');
 		}
 
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not currently in a league.');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const { error } = await this.supabase.rpc('kick_member', {
 			p_league_id: leagueId,
@@ -247,10 +246,7 @@ export class LeagueService {
 			throw new Error('Draft order list must consist of all managers in the league.');
 		}
 
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not currently in a league.');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const { error } = await this.supabase.rpc('assign_draft_order', {
 			p_league_id: leagueId,
@@ -270,10 +266,7 @@ export class LeagueService {
 	 * @returns {Promise<boolean>}
 	 */
 	async beginDraft() {
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not currently in a league.');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const { error } = await this.supabase.rpc('begin_draft', {
 			p_league_id: leagueId,
@@ -292,10 +285,7 @@ export class LeagueService {
 	 * @returns {Promise<boolean>}
 	 */
 	async resetDraft() {
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not currently in a league.');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const { error } = await this.supabase.rpc('reset_draft', {
 			p_league_id: leagueId,
@@ -323,10 +313,7 @@ export class LeagueService {
 			throw new Error('Forfeit contains unsupported characters.');
 		}
 
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not currently in a league.');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const { error } = await this.supabase.rpc('set_forfeit', {
 			p_league_id: leagueId,
@@ -414,10 +401,7 @@ export class LeagueService {
 		}
 		_lastChatSentByUser.set(uidKey, now);
 
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not currently in a league.');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		await this.base.verifyQuery(
 			this.supabase.from('league_chat').insert({

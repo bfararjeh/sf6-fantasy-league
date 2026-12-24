@@ -1,4 +1,5 @@
 <script>
+	import { untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
 	import EmptyLogo from '$lib/components/EmptyLogo.svelte';
@@ -52,6 +53,26 @@
 	/** @type {import('$lib/types.js').StandingPlayer | null} */
 	let utuCreateTheirPlayer = $state(null);
 	let utuNote = $state('');
+
+	/** @type {string | null | undefined} */
+	let prevLeagueId = undefined;
+	$effect(() => {
+		const lid = sessionStore.activeLeagueId;
+		if (prevLeagueId !== undefined && prevLeagueId !== lid) {
+			untrack(() => {
+				subView = 'main';
+				utuSelectedMate = null;
+				utuCreateMyPlayer = null;
+				utuCreateTheirPlayer = null;
+				utuNote = '';
+				utpSelectedPool = null;
+				utpSelectedMy = null;
+				utpHoveredPlayer = null;
+				utpSearch = '';
+			});
+		}
+		prevLeagueId = lid;
+	});
 
 	/**
 	 * @type {{
@@ -965,6 +986,7 @@
 											utuSelectedMate = mate;
 											utuCreateMyPlayer = null;
 											utuCreateTheirPlayer = null;
+											utuNote = '';
 											SoundManager.play('button');
 										}}
 										class="flex cursor-pointer flex-col items-center gap-2.5 border-0 bg-transparent p-0 text-white"
@@ -1062,6 +1084,7 @@
 									utuSelectedMate = null;
 									utuCreateMyPlayer = null;
 									utuCreateTheirPlayer = null;
+									utuNote = '';
 								} else {
 									subView = 'utu';
 								}

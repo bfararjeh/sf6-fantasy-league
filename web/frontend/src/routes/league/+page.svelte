@@ -1,4 +1,5 @@
 <script>
+	import { untrack } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
@@ -80,10 +81,14 @@
 
 	/** @type {string | null} */
 	let lastPickTurnKey = null;
+	let leagueRefreshSeq = 0;
 
 	async function refreshLeague() {
+		const seq = ++leagueRefreshSeq;
+		const reqLid = sessionStore.activeLeagueId ?? null;
 		/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history?: import('$lib/types.js').FeedEntry[], chat?: import('$lib/types.js').FeedEntry[], taken_players?: string[], draft_board?: import('$lib/types.js').DraftBoardEntry[], leagues?: import('$lib/types.js').LeagueSummary[] }} */
 		const res = await apiRequest('/api/league');
+		if (seq !== leagueRefreshSeq || (reqLid && sessionStore.activeLeagueId !== reqLid)) return;
 		loadError = null;
 		league = res.league;
 		team = res.team;
@@ -99,8 +104,43 @@
 		}
 	}
 
+	let currentLeagueId = $derived(league?.league_id ?? null);
 	let wantsNewLeague = $derived(page.url.searchParams.get('new') === '1');
 	let showingLeagueCreation = $derived(!league || wantsNewLeague || createJoinMode);
+
+	/** @type {string | null | undefined} */
+	let prevLeagueId = undefined;
+	$effect(() => {
+		const lid = sessionStore.activeLeagueId;
+		if (prevLeagueId !== undefined && prevLeagueId !== lid) {
+			untrack(() => {
+				createJoinMode = false;
+				ownerPanelOpen = false;
+				showDraftBoard = false;
+				pickerShowHistory = false;
+				mobileInfoOpen = false;
+				renameOpen = false;
+				renameInput = '';
+				selectedStatPlayer = null;
+				selectedPickName = '';
+				pickSearch = '';
+				draftOrderInput = '';
+				forfeitInput = '';
+				teamNameInput = '';
+				chatInput = '';
+				formerExpanded = false;
+				postDraftShowFeed = true;
+				lastPickTurnKey = null;
+			});
+		}
+		prevLeagueId = lid;
+	});
+
+	$effect(() => {
+		if (selectedPickName && takenPlayers.includes(selectedPickName)) {
+			selectedPickName = '';
+		}
+	});
 
 	$effect(() => {
 		sessionStore.activeHelpKey = 'league';
@@ -110,15 +150,17 @@
 
 	// realtime listener
 	$effect(() => {
-		const lid = league?.league_id;
+		const lid = currentLeagueId;
 		const token = sessionStore.accessToken;
 		if (!lid || !token) return;
 
 		const listener = new RealtimeListener(token, lid, async (topic) => {
+			if (currentLeagueId !== lid) return;
 			if (topic === 'chat') {
 				try {
 					/** @type {{ chat?: import('$lib/types.js').FeedEntry[] }} */
 					const res = await apiRequest('/api/league/chat');
+					if (currentLeagueId !== lid) return;
 					chat = res.chat || [];
 				} catch {
 					// ignore transient chat errors
@@ -180,18 +222,50 @@
 	});
 
 	let draftBoardOrdered = $derived.by(() => {
+		const orderIds = league?.draft_order_user_ids || [];
+		if (orderIds.length) {
+			const byId = new Map(draftBoard.map((entry) => [entry.user_id, entry]));
+			const ordered = orderIds
+				.map((uid) => {
+					const found = byId.get(uid);
+					if (found) return found;
+					const mate = leaguemates.find((m) => m.user_id === uid);
+					return mate
+						? { user_id: mate.user_id, manager_name: mate.manager_name, team_name: null, picks: [] }
+						: null;
+				})
+				.filter(
+					/** @param {import('$lib/types.js').DraftBoardEntry | null} e @returns {e is import('$lib/types.js').DraftBoardEntry} */
+					(e) => Boolean(e),
+				);
+			if (ordered.length) return ordered;
+		}
+
 		const orderNames = league?.draft_order || [];
 		if (!orderNames.length) return draftBoard;
-		const byName = new Map(draftBoard.map((entry) => [entry.manager_name, entry]));
+		/** @type {Record<string, boolean>} */
+		const usedUserIds = {};
 		const ordered = orderNames
 			.map((name) => {
 				if (!name) return null;
-				const found = byName.get(name);
-				if (found) return found;
-				const mate = leaguemates.find((m) => m.manager_name === name);
-				return mate
-					? { user_id: mate.user_id, manager_name: mate.manager_name, team_name: null, picks: [] }
-					: null;
+				const found = draftBoard.find(
+					(entry) => entry.manager_name === name && !usedUserIds[entry.user_id],
+				);
+				if (found) {
+					usedUserIds[found.user_id] = true;
+					return found;
+				}
+				const mate = leaguemates.find((m) => m.manager_name === name && !usedUserIds[m.user_id]);
+				if (mate) {
+					usedUserIds[mate.user_id] = true;
+					return {
+						user_id: mate.user_id,
+						manager_name: mate.manager_name,
+						team_name: null,
+						picks: [],
+					};
+				}
+				return null;
 			})
 			.filter(
 				/** @param {import('$lib/types.js').DraftBoardEntry | null} e @returns {e is import('$lib/types.js').DraftBoardEntry} */
@@ -254,7 +328,7 @@
 		try {
 			await apiRequest('/api/league/create', { method: 'POST', body: { league_name: name } });
 			createJoinMode = false;
-			if (wantsNewLeague) {
+			if (page.url.searchParams.has('new') || page.url.searchParams.has('league_id')) {
 				await goto('/league', { invalidateAll: true });
 			} else {
 				await invalidateAll();
@@ -282,7 +356,7 @@
 		try {
 			await apiRequest('/api/league/join', { method: 'POST', body: { league_id: lid } });
 			createJoinMode = false;
-			if (wantsNewLeague) {
+			if (page.url.searchParams.has('new') || page.url.searchParams.has('league_id')) {
 				await goto('/league', { invalidateAll: true });
 			} else {
 				await invalidateAll();
@@ -310,7 +384,11 @@
 				sessionStore.setStatus('Leaving League...', 0);
 				try {
 					await apiRequest('/api/league/leave', { method: 'POST' });
-					await invalidateAll();
+					if (page.url.searchParams.has('new') || page.url.searchParams.has('league_id')) {
+						await goto('/league', { invalidateAll: true });
+					} else {
+						await invalidateAll();
+					}
 					sessionStore.setStatus('League left successfully!', 1);
 				} catch (err) {
 					const msg = err instanceof Error ? err.message : String(err);

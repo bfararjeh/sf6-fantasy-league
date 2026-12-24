@@ -1,12 +1,14 @@
 <script>
 	import { onMount } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import { BANNER_FLAVOUR } from '$lib/data/texts.js';
 	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 
 	let refreshCooldown = $state(false);
+	let switching = $state(false);
 	let flavour = $state(BANNER_FLAVOUR[0]);
 
 	onMount(() => {
@@ -79,24 +81,36 @@
 	 * @param {Event & { currentTarget: HTMLSelectElement }} e
 	 */
 	async function onLeagueChange(e) {
-		const val = e.currentTarget.value;
+		const selectEl = e.currentTarget;
+		const val = selectEl.value;
 		SoundManager.play('button');
 		if (val === '__new__') {
-			e.currentTarget.value = sessionStore.activeLeagueId || '';
+			selectEl.value = sessionStore.activeLeagueId || '';
 			await goto('/league?new=1');
 			return;
 		}
-		if (!val || val === sessionStore.activeLeagueId) return;
+		if (!val || val === sessionStore.activeLeagueId || switching) return;
+		switching = true;
 		try {
 			await apiRequest('/api/active-league', {
 				method: 'POST',
 				body: { league_id: val },
 			});
 			sessionStore.activeLeagueId = val;
-			await invalidateAll();
+			if (page.url.searchParams.has('league_id') || page.url.searchParams.has('new')) {
+				const nextUrl = new URL(page.url);
+				nextUrl.searchParams.delete('league_id');
+				nextUrl.searchParams.delete('new');
+				await goto(`${nextUrl.pathname}${nextUrl.search}`, { invalidateAll: true });
+			} else {
+				await invalidateAll();
+			}
 		} catch (err) {
+			selectEl.value = sessionStore.activeLeagueId || '';
 			const msg = err instanceof Error ? err.message : String(err);
 			sessionStore.setStatus(`Failed to switch league: ${msg}`, 2);
+		} finally {
+			switching = false;
 		}
 	}
 </script>
@@ -116,6 +130,7 @@
 		<select
 			aria-label="Active league"
 			value={sessionStore.activeLeagueId || ''}
+			disabled={switching}
 			onchange={onLeagueChange}
 			class="sf-input h-8.5 max-w-36 shrink-0 cursor-pointer text-[12px] sm:h-10 sm:max-w-48 sm:text-[13px]"
 		>

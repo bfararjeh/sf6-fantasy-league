@@ -1,7 +1,9 @@
 <script>
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
+	import { page } from '$app/state';
 	import { apiRequest } from '$lib/controllers/apiClient.js';
+	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 
 	let accessToken = $state('');
@@ -13,25 +15,52 @@
 	let statusText = $state('');
 	let statusColor = $state('#FFD700');
 
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let redirectTimer = null;
+
 	onMount(() => {
 		const searchParams = new URLSearchParams(window.location.search);
 		const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
 		const hashParams = new URLSearchParams(hashRaw);
 
+		const errDesc =
+			hashParams.get('error_description') ||
+			hashParams.get('error') ||
+			searchParams.get('error_description') ||
+			searchParams.get('error') ||
+			'';
+		if (errDesc) {
+			statusText = errDesc.replace(/\+/g, ' ');
+			statusColor = '#FFD700';
+			replaceState(page.url.pathname, {});
+			return () => {
+				if (redirectTimer) clearTimeout(redirectTimer);
+			};
+		}
+
 		const tok = hashParams.get('access_token') || '';
-		const tHash = searchParams.get('token_hash') || searchParams.get('code') || '';
+		const tHash = searchParams.get('token_hash') || '';
+		const pkceCode = searchParams.get('code') || '';
 		const type = hashParams.get('type') || searchParams.get('type') || '';
 
 		if (tok && (!type || type === 'recovery')) {
 			accessToken = tok;
-			// Strip sensitive recovery token from browser URL bar cleanly
-			window.history.replaceState({}, document.title, window.location.pathname);
+			replaceState(page.url.pathname, {});
 		} else if (tHash && (!type || type === 'recovery')) {
 			tokenHash = tHash;
+			replaceState(page.url.pathname, {});
+		} else if (pkceCode) {
+			statusText =
+				'This PKCE password reset link (?code=) cannot be verified here. Please request a new reset link from Login.';
+			statusColor = '#FFD700';
 		} else {
 			statusText = 'Invalid or missing password reset token. Request a new link from Login.';
 			statusColor = '#FFD700';
 		}
+
+		return () => {
+			if (redirectTimer) clearTimeout(redirectTimer);
+		};
 	});
 
 	/** @param {SubmitEvent} [e] */
@@ -68,13 +97,14 @@
 					new_password: newPassword,
 				},
 			});
+			sessionStore.clear();
 			done = true;
 			newPassword = '';
 			confirmPassword = '';
 			SoundManager.play('success');
 			statusText = 'Password updated! Redirecting to login...';
 			statusColor = '#4ade00';
-			setTimeout(() => {
+			redirectTimer = setTimeout(() => {
 				goto('/login');
 			}, 1500);
 		} catch (err) {
@@ -82,6 +112,7 @@
 			SoundManager.play('error');
 			statusText = `Reset failed: ${msg}`;
 			statusColor = '#FFD700';
+		} finally {
 			pending = false;
 		}
 	}

@@ -51,6 +51,7 @@
  * @property {LeagueMember[]} leaguemates
  * @property {boolean} locked
  * @property {string[]} [draft_order]
+ * @property {string[]} [draft_order_user_ids]
  * @property {string} [next_pick]
  * @property {string} [next_pick_user_id]
  * @property {number} [pick_direction]

@@ -1,4 +1,5 @@
 <script>
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import EmptyLogo from '$lib/components/EmptyLogo.svelte';
 	import HoverImage from '$lib/components/HoverImage.svelte';
@@ -102,16 +103,21 @@
 		}
 	});
 
-	let lastEventLeagueId = $state(/** @type {string | null | undefined} */ (undefined));
+	/** @type {string | null | undefined} */
+	let lastEventLeagueId = undefined;
+	let scoreTabSeq = 0;
+
 	$effect(() => {
 		const lid = sessionStore.activeLeagueId;
 		if (lastEventLeagueId !== undefined && lastEventLeagueId !== lid) {
-			detailCache = {};
-			if (detailEvent && (activeTab === 'me' || activeTab === 'league')) {
-				const curTab = activeTab;
-				activeTab = null;
-				selectScoreTab(curTab);
-			}
+			untrack(() => {
+				detailCache = {};
+				if (detailEvent && (activeTab === 'me' || activeTab === 'league')) {
+					const curTab = activeTab;
+					activeTab = null;
+					selectScoreTab(curTab);
+				}
+			});
 		}
 		lastEventLeagueId = lid;
 	});
@@ -247,12 +253,14 @@
 	 */
 	async function selectScoreTab(tab) {
 		if (!detailEvent || (activeTab === tab && !tabError)) return;
+		const seq = ++scoreTabSeq;
 		activeTab = tab;
 		tabError = '';
 		SoundManager.play('button');
 
 		const eid = detailEvent.id;
 		if (detailCache[eid]?.[tab] !== undefined) {
+			tabLoading = false;
 			return;
 		}
 
@@ -271,6 +279,7 @@
 				result = res.scores;
 			}
 
+			if (seq !== scoreTabSeq || detailEvent?.id !== eid) return;
 			detailCache = {
 				...detailCache,
 				[eid]: {
@@ -279,10 +288,13 @@
 				},
 			};
 		} catch (err) {
+			if (seq !== scoreTabSeq) return;
 			const msg = err instanceof Error ? err.message : String(err);
 			tabError = `Failed to load data: ${msg}`;
 		} finally {
-			tabLoading = false;
+			if (seq === scoreTabSeq) {
+				tabLoading = false;
+			}
 		}
 	}
 

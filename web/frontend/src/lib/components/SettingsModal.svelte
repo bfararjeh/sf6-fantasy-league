@@ -7,6 +7,7 @@
 	let sfxVol = $state(Math.round(SoundManager.getEffectsVolume() * 100));
 
 	let tradeEmailOptIn = $state(true);
+	let prefsLoading = $state(false);
 	let prefsSaving = $state(false);
 	let passwordFormOpen = $state(false);
 	let newPassword = $state('');
@@ -21,14 +22,24 @@
 			sfxVol = Math.round(SoundManager.getEffectsVolume() * 100);
 			settingsFeedback = '';
 			settingsError = false;
-			if (sessionStore.userId) {
-				apiRequest('/api/auth/preferences')
-					.then((res) => {
+			if (!sessionStore.userId) return;
+			let cancelled = false;
+			prefsLoading = true;
+			apiRequest('/api/auth/preferences')
+				.then((res) => {
+					if (!cancelled) {
 						tradeEmailOptIn = res.trade_email_opt_in !== false;
-					})
-					.catch(() => {});
-			}
+					}
+				})
+				.catch(() => {})
+				.finally(() => {
+					if (!cancelled) prefsLoading = false;
+				});
+			return () => {
+				cancelled = true;
+			};
 		} else {
+			prefsLoading = false;
 			passwordFormOpen = false;
 			newPassword = '';
 			confirmPassword = '';
@@ -36,8 +47,10 @@
 	});
 
 	async function toggleTradeEmails() {
-		if (prefsSaving) return;
-		const nextVal = !tradeEmailOptIn;
+		if (prefsSaving || prefsLoading) return;
+		const prevVal = tradeEmailOptIn;
+		const nextVal = !prevVal;
+		tradeEmailOptIn = nextVal;
 		prefsSaving = true;
 		settingsFeedback = '';
 		settingsError = false;
@@ -49,8 +62,11 @@
 			tradeEmailOptIn = Boolean(res.trade_email_opt_in);
 			SoundManager.play('button');
 		} catch (err) {
-			settingsError = true;
-			settingsFeedback = err instanceof Error ? err.message : 'Failed to save preference.';
+			tradeEmailOptIn = prevVal;
+			if (sessionStore.settingsOpen) {
+				settingsError = true;
+				settingsFeedback = err instanceof Error ? err.message : 'Failed to save preference.';
+			}
 		} finally {
 			prefsSaving = false;
 		}
@@ -81,11 +97,15 @@
 			newPassword = '';
 			confirmPassword = '';
 			passwordFormOpen = false;
-			settingsFeedback = 'Password updated successfully!';
+			if (sessionStore.settingsOpen) {
+				settingsFeedback = 'Password updated successfully!';
+			}
 			SoundManager.play('success');
 		} catch (err) {
-			settingsError = true;
-			settingsFeedback = err instanceof Error ? err.message : 'Failed to update password.';
+			if (sessionStore.settingsOpen) {
+				settingsError = true;
+				settingsFeedback = err instanceof Error ? err.message : 'Failed to update password.';
+			}
 			SoundManager.play('error');
 		} finally {
 			passwordPending = false;
@@ -168,7 +188,7 @@
 					<input
 						type="checkbox"
 						checked={tradeEmailOptIn}
-						disabled={prefsSaving}
+						disabled={prefsLoading || prefsSaving}
 						onchange={toggleTradeEmails}
 						class="size-4 cursor-pointer accent-btn-primary"
 					/>
@@ -179,7 +199,12 @@
 					class="btn-a w-full text-[13px]"
 					onclick={() => {
 						passwordFormOpen = !passwordFormOpen;
+						if (!passwordFormOpen) {
+							newPassword = '';
+							confirmPassword = '';
+						}
 						settingsFeedback = '';
+						settingsError = false;
 						SoundManager.play('button');
 					}}
 				>

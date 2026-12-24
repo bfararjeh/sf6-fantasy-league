@@ -265,19 +265,24 @@ export class LeaderboardService {
 
 		const events = /** @type {AnalyticsEventRow[]} */ (eventsRaw || []);
 		const teams = /** @type {AnalyticsTeamRow[]} */ (/** @type {unknown} */ (teamsRaw || []));
+		teams.sort((a, b) => String(a.team_id).localeCompare(String(b.team_id)));
 		const trades = /** @type {AnalyticsTradeRow[]} */ (tradesRaw || []);
 
 		const eventIds = events.map((e) => e.id);
+		const rosterPlayerNames = [
+			...new Set(teams.flatMap((t) => (t.roster || []).map((r) => r.player_name))),
+		];
 		/** @type {AnalyticsScoreRow[]} */
 		let scoreRows = [];
-		if (eventIds.length > 0) {
+		if (eventIds.length > 0 && rosterPlayerNames.length > 0) {
 			scoreRows =
 				/** @type {AnalyticsScoreRow[]} */ (
 					await this.base.verifyQuery(
 						this.supabase
 							.from('score_history')
 							.select('event, player, points')
-							.in('event', eventIds),
+							.in('event', eventIds)
+							.in('player', rosterPlayerNames),
 					)
 				) || [];
 		}
@@ -311,9 +316,11 @@ export class LeaderboardService {
 		for (const ev of events) {
 			const evMs = new Date(ev.start_weekend).getTime();
 			const scoresMap = eventPlayerPoints.get(ev.id) || new Map();
-			let bestUserId = /** @type {string | null} */ (null);
-			let bestName = /** @type {string | null} */ (null);
-			let bestPts = -1;
+			/** @type {string[]} */
+			let bestUserIds = [];
+			/** @type {string[]} */
+			let bestNames = [];
+			let bestPts = 0;
 
 			for (const team of teams) {
 				let teamEventPts = 0;
@@ -328,10 +335,16 @@ export class LeaderboardService {
 				runningByTeam.set(team.team_id, nextTotal);
 				seriesByTeam.get(team.team_id)?.push(nextTotal);
 
-				if (teamEventPts > bestPts && team.owner?.user_id) {
-					bestPts = teamEventPts;
-					bestUserId = team.owner.user_id;
-					bestName = team.owner.manager_name || 'Unknown';
+				if (teamEventPts > 0 && team.owner?.user_id) {
+					const mgrName = team.owner.manager_name || 'Unknown';
+					if (teamEventPts > bestPts) {
+						bestPts = teamEventPts;
+						bestUserIds = [team.owner.user_id];
+						bestNames = [mgrName];
+					} else if (teamEventPts === bestPts) {
+						bestUserIds.push(team.owner.user_id);
+						bestNames.push(mgrName);
+					}
 				}
 			}
 
@@ -340,30 +353,37 @@ export class LeaderboardService {
 				event_name: ev.name,
 				start_weekend: ev.start_weekend,
 				tier: ev.tier,
-				mvp_user_id: bestPts > 0 ? bestUserId : null,
-				mvp_manager_name: bestPts > 0 ? bestName : null,
-				points: Math.max(0, bestPts),
+				mvp_user_id: bestPts > 0 ? bestUserIds[0] : null,
+				mvp_manager_name: bestPts > 0 ? bestNames.join(', ') : null,
+				mvp_user_ids: bestPts > 0 ? bestUserIds : [],
+				mvp_manager_names: bestPts > 0 ? bestNames : [],
+				points: bestPts,
 			});
 		}
 
 		const teamMvps = teams.map((team) => {
-			let topPlayer = /** @type {string | null} */ (null);
-			let topPts = -1;
+			/** @type {Map<string, number>} */
+			const pointsByPlayer = new Map();
 			let totalPts = 0;
 			for (const r of team.roster || []) {
 				const pts = Number(r.points || 0);
 				totalPts += pts;
+				pointsByPlayer.set(r.player_name, (pointsByPlayer.get(r.player_name) || 0) + pts);
+			}
+			let topPlayer = /** @type {string | null} */ (null);
+			let topPts = 0;
+			for (const [playerName, pts] of pointsByPlayer) {
 				if (pts > topPts) {
 					topPts = pts;
-					topPlayer = r.player_name;
+					topPlayer = playerName;
 				}
 			}
 			return {
 				user_id: team.owner?.user_id || '',
 				manager_name: team.owner?.manager_name || 'Unknown',
 				team_name: team.team_name,
-				mvp_player: topPts >= 0 ? topPlayer : null,
-				mvp_points: Math.max(0, topPts),
+				mvp_player: topPts > 0 ? topPlayer : null,
+				mvp_points: topPts,
 				total_points: totalPts,
 			};
 		});

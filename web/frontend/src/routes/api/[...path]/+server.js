@@ -271,9 +271,11 @@ async function handleProxy(event) {
 			'league_id' in body &&
 			typeof body.league_id === 'string'
 		) {
-			setActiveLeagueCookie(event.cookies, body.league_id);
+			setActiveLeagueCookie(event.cookies, body.league_id.trim());
 		} else if (normalizedSubpath === 'league/leave') {
 			clearActiveLeagueCookie(event.cookies);
+		} else if (normalizedSubpath === 'auth/reset-password') {
+			clearSessionCookies(event.cookies);
 		}
 	}
 	return json(data, {

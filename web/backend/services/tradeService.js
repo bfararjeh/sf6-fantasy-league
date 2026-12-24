@@ -165,10 +165,7 @@ export class TradeService {
 			throw new Error('Trade note contains unsupported characters.');
 		}
 
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not in a league.');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const cleanNote = trimmedNote || null;
 		const { error } = await this.supabase.rpc('create_player_request', {
@@ -308,10 +305,7 @@ export class TradeService {
 		}
 		const windowId = activeWindow.id;
 
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not in a league.');
-		}
+		const leagueId = await this.base.requireMyLeague();
 
 		const { error } = await this.supabase.rpc('execute_pool_trade', {
 			p_initiator_id: this.userId,
