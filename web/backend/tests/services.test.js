@@ -604,7 +604,7 @@ test('EventService.getPlayerPointsTimeline reads active season from system_state
 					player: 'Tokido',
 					rank: 2,
 					points: 80,
-					events: { name: 'Season 14 Opener', start_weekend: '2027-04-01T00:00:00Z' },
+					events: { name: 'Season 14 Opener', start_weekend: '2027-03-01T00:00:00Z' },
 				},
 			],
 		},
@@ -618,6 +618,42 @@ test('EventService.getPlayerPointsTimeline reads active season from system_state
 		assert.equal(timeline[0].points_after, 80);
 	} finally {
 		globalCache.delete('system_state');
+	}
+});
+
+test('EventService.getEvents builds direct Supabase Storage CDN URLs for valid .webp logos', async () => {
+	globalCache.delete('events');
+	const base = makeMockBase({
+		tables: {
+			events: [
+				{ id: 'e1', name: 'EVO', start_weekend: '2026-08-01T00:00:00Z', image: 'evo.webp' },
+				{ id: 'e2', name: 'Missing', start_weekend: '2026-07-01T00:00:00Z', image: null },
+			],
+		},
+	});
+	base.supabase.storage = /** @type {import('../types.js').SupabaseClient['storage']} */ (
+		/** @type {unknown} */ ({
+			from: () => ({
+				/** @param {string} name */
+				getPublicUrl: (name) => ({
+					data: {
+						publicUrl: `https://example.supabase.co/storage/v1/object/public/events/${name}`,
+					},
+				}),
+			}),
+		})
+	);
+
+	try {
+		const es = new EventService(base);
+		const events = await es.getEvents();
+		assert.equal(events[0].image_url, '/images/event_placeholder.png');
+		assert.equal(
+			events[1].image_url,
+			'https://example.supabase.co/storage/v1/object/public/events/evo.webp',
+		);
+	} finally {
+		globalCache.delete('events');
 	}
 });
 

@@ -42,10 +42,11 @@ export async function createPlayer(client, { name, region, qualified = false }) 
 		throw new Error(`Region "${trimmedRegion}" does not exist.`);
 	}
 
+	const escapedName = trimmedName.replace(/[\\%_]/g, '\\$&');
 	const { data: existing, error: existErr } = await client
 		.from('players')
 		.select('name')
-		.ilike('name', trimmedName)
+		.ilike('name', escapedName)
 		.limit(1);
 
 	if (existErr) throw new Error(existErr.message);

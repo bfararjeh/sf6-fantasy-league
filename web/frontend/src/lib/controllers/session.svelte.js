@@ -69,6 +69,9 @@ class SessionStore {
 		this.showRefreshButton = false;
 		this.refreshHandler = null;
 		this.activeHelpKey = null;
+		this.settingsOpen = false;
+		this.creditsOpen = false;
+		this.helpOpen = false;
 		this.statusMessage = '';
 	}
 

@@ -756,8 +756,8 @@
 			}
 
 			function updateSelectedEventMeta() {
-				const id = Number(eventSelect.value);
-				const ev = state.events.find((e) => e.id === id);
+				const id = eventSelect.value;
+				const ev = state.events.find((e) => String(e.id) === id);
 				if (!ev) {
 					eventMeta.textContent = '';
 					return;
@@ -769,7 +769,7 @@
 
 			function handleEventSelectionChange() {
 				updateSelectedEventMeta();
-				if (state.previewEvent && Number(eventSelect.value) !== state.previewEvent.id) {
+				if (state.previewEvent && eventSelect.value !== String(state.previewEvent.id)) {
 					state.previewEvent = null;
 					state.previewRows = [];
 					state.previewTierDist = null;
@@ -1201,7 +1201,7 @@
 					const data = await api('/api/scores/preview', {
 						method: 'POST',
 						body: JSON.stringify({
-							eventId: Number(eventSelect.value),
+							eventId: eventSelect.value,
 							rawText: rawStandings.value,
 						}),
 					});

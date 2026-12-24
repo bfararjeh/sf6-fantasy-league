@@ -27,12 +27,13 @@ export class EventService {
 			const formatted = (events || []).map((event) => {
 				const imageName = event.image;
 				const hasValidImage = typeof imageName === 'string' && imageName.endsWith('.webp');
+				const publicUrl = hasValidImage
+					? this.supabase.storage?.from?.('events')?.getPublicUrl?.(imageName)?.data?.publicUrl
+					: null;
 
 				return {
 					...event,
-					image_url: hasValidImage
-						? `/api/images/events/${encodeURIComponent(imageName)}`
-						: '/images/event_placeholder.png',
+					image_url: publicUrl || '/images/event_placeholder.png',
 				};
 			});
 
@@ -300,7 +301,8 @@ export class EventService {
 			.filter((sh) => {
 				if (!sh.events?.start_weekend) return false;
 				const eventMs = new Date(sh.events.start_weekend).getTime();
-				return joinedMs < eventMs && eventMs <= leftMs;
+				const startsInWindow = joinedAt ? joinedMs < eventMs : defaultJoined <= eventMs;
+				return startsInWindow && eventMs <= leftMs;
 			})
 			.sort(
 				(a, b) =>

@@ -9,6 +9,7 @@ const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3001';
  * @param {unknown} [opts.body]
  * @param {string | null} [opts.accessToken]
  * @param {string | null} [opts.refreshToken]
+ * @param {string | null} [opts.clientIp]
  * @param {boolean} [opts.isFormData]
  * @returns {Promise<Response>}
  */
@@ -19,6 +20,7 @@ export async function backendFetch(
 		body = undefined,
 		accessToken = null,
 		refreshToken = null,
+		clientIp = null,
 		isFormData = false,
 	} = {},
 ) {
@@ -29,6 +31,9 @@ export async function backendFetch(
 	}
 	if (refreshToken) {
 		headers['x-refresh-token'] = refreshToken;
+	}
+	if (clientIp) {
+		headers['x-forwarded-for'] = clientIp;
 	}
 	if (body !== undefined && !isFormData) {
 		headers['Content-Type'] = 'application/json';
@@ -58,6 +63,7 @@ export async function backendFetch(
  * @param {unknown} [opts.body]
  * @param {string | null} [opts.accessToken]
  * @param {string | null} [opts.refreshToken]
+ * @param {string | null} [opts.clientIp]
  * @param {boolean} [opts.isFormData]
  * @returns {Promise<T>}
  */

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import multer from 'multer';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../db/supabaseClient.js';
 import { evictAuthToken, getBaseService, requireAuth } from '../middleware/auth.js';
@@ -8,6 +9,28 @@ import { ImageCacheService } from '../services/imageCacheService.js';
 import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
+
+/**
+ * Creates a standard JSON IP rate limiter that skips automated test runs.
+ *
+ * @param {number} windowMs
+ * @param {number} max
+ */
+function createLimiter(windowMs, max) {
+	return rateLimit({
+		windowMs,
+		max,
+		standardHeaders: true,
+		legacyHeaders: false,
+		skip: () => process.env.NODE_ENV === 'test',
+		message: { error: 'Too many requests. Please wait a few minutes and try again.' },
+	});
+}
+
+const authLimiter = createLimiter(15 * 60 * 1000, 20);
+const passwordResetLimiter = createLimiter(15 * 60 * 1000, 5);
+const avatarLimiter = createLimiter(15 * 60 * 1000, 10);
+
 const upload = multer({
 	storage: multer.memoryStorage(),
 	limits: { fileSize: 10 * 1024 * 1024 },
@@ -37,7 +60,7 @@ function uploadAvatarMiddleware(req, res, next) {
 	});
 }
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', authLimiter, async (req, res, next) => {
 	try {
 		const { email, password } = req.body || {};
 		const session = await AuthService.login(email, password);
@@ -47,7 +70,7 @@ router.post('/login', async (req, res, next) => {
 	}
 });
 
-router.post('/signup', async (req, res, next) => {
+router.post('/signup', authLimiter, async (req, res, next) => {
 	try {
 		const { email, password, manager_name } = req.body || {};
 		const service = new SignupService();
@@ -72,7 +95,7 @@ router.post('/refresh', async (req, res, next) => {
 	}
 });
 
-router.post('/forgot-password', async (req, res, next) => {
+router.post('/forgot-password', passwordResetLimiter, async (req, res, next) => {
 	try {
 		const { email } = req.body || {};
 		const frontendOrigin = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
@@ -127,21 +150,27 @@ router.get('/me', requireAuth, async (req, res, next) => {
 	}
 });
 
-router.post('/avatar', requireAuth, uploadAvatarMiddleware, async (req, res, next) => {
-	try {
-		const base = getBaseService(req);
-		if (!req.file?.buffer) {
-			/** @type {import('../types.js').HttpError} */
-			const err = new Error('No avatar image file provided.');
-			err.status = 400;
-			throw err;
+router.post(
+	'/avatar',
+	avatarLimiter,
+	requireAuth,
+	uploadAvatarMiddleware,
+	async (req, res, next) => {
+		try {
+			const base = getBaseService(req);
+			if (!req.file?.buffer) {
+				/** @type {import('../types.js').HttpError} */
+				const err = new Error('No avatar image file provided.');
+				err.status = 400;
+				throw err;
+			}
+			await base.assignAvatar(req.file.buffer);
+			ImageCacheService.invalidate('avatars', `${base.userId}.webp`);
+			res.json({ success: true });
+		} catch (err) {
+			next(toClientError(err, 400));
 		}
-		await base.assignAvatar(req.file.buffer);
-		ImageCacheService.invalidate('avatars', `${base.userId}.webp`);
-		res.json({ success: true });
-	} catch (err) {
-		next(toClientError(err, 400));
-	}
-});
+	},
+);
 
 export default router;

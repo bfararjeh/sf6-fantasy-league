@@ -55,6 +55,7 @@ export class RealtimeListener {
 		this.ws = ws;
 
 		ws.onopen = () => {
+			if (this.stopped) return;
 			this.reconnectAttempts = 0;
 			for (const topic of Object.keys(topics)) {
 				ws.send(
@@ -85,6 +86,7 @@ export class RealtimeListener {
 		};
 
 		ws.onmessage = (evt) => {
+			if (this.stopped) return;
 			try {
 				/** @type {{ event?: string, topic?: string }} */
 				const msg = JSON.parse(String(evt.data));
@@ -125,6 +127,9 @@ export class RealtimeListener {
 			this.reconnectTimer = null;
 		}
 		if (this.ws) {
+			this.ws.onopen = null;
+			this.ws.onmessage = null;
+			this.ws.onerror = null;
 			this.ws.onclose = null;
 			this.ws.close();
 			this.ws = null;

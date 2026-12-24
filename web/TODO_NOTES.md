@@ -12,10 +12,8 @@ Everything remaining before/during the UI overhaul and production launch lives i
   - Replace the bottom footer with a **collapsible left sidebar** (collapses cleanly on mobile) and tighten content max-width (`~1024px–1120px` centered).
   - Slim down the top header banner (keep the flavour quotes + announcement banner, just smaller).
   - Consolidate the 11 routes into **5 clean hubs**: **Dashboard** (overview of most important info), **League** (all league/team/draft/standings/trades/chat), **Events** (schedule + qualified), **Players**, and **Global** (all global stats + Hall of Fame).
-- [ ] **Event Image Flicking & Load Speed**:
-  - Serve public event `.webp` logos directly from Supabase Storage's public CDN URL instead of double-proxying through SvelteKit -> Express.
-  - Wrap the carousel `<img>` in `{#key currentEvent.id}` so the previous tournament's logo never lingers while a new image loads.
-  - Preload neighboring (or all season) event logos on `/events` mount for instant flicking.
+- [ ] **Multi-Event Month Switching (`/events`)**:
+  - Allow the 13-month timeline dots to cycle through or list all events when a month has multiple tournaments (currently jumps to the first event in that month).
 - [ ] **Interactive Draft Order & Lobby Invite Flow**:
   - Replace manual CSV username entry (`"Alice, Bob, Charlie"`) with click-to-reorder / drag cards + a **Randomize Order** button.
   - Add a **Copy Invite Link** button and support `/league?join=<uuid>` auto-fill/join links.
@@ -108,7 +106,6 @@ Everything remaining before/during the UI overhaul and production launch lives i
 - [ ] **Configure `update-global-stats` Cron Secrets (`SEC-05`)**: Add `GLOBAL_STATS_CRON_SECRET` in Supabase Edge Function Secrets, and add `SUPABASE_ANON_KEY` + `GLOBAL_STATS_CRON_SECRET` in GitHub Repo Actions Secrets (see [supabase/README.md](../supabase/README.md)).
 - [ ] **Set `BODY_SIZE_LIMIT=5M` on Railway (`XLR-01`)**: Add `BODY_SIZE_LIMIT=5M` to the Railway Frontend Service environment variables when deploying so avatars > 512 KB upload cleanly.
 - [ ] **Move Hosting Notes (Section 5 below) into personal/internal docs** outside this public repository when ready.
-- [ ] **API Rate Limiting**: Add `express-rate-limit` on `/api/auth/login`, `/api/auth/signup`, `/api/auth/forgot-password`, and `/api/auth/avatar`.
 - [ ] **Server-Side Realtime Relay (Optional)**: Move browser WebSocket subscriptions in `realtimeListener.js` behind a backend SSE endpoint (`/api/league/stream`) so `access_token` stays strictly inside `httpOnly` cookies.
 - [ ] **Static Asset Optimization (Optional)**: Convert static `frontend/static/players/*.jpg` portraits to lowercase `.webp` for faster mobile loads (or optionally move them to a public Supabase Storage `players` bucket if you want to upload new player photos from `npm run admin` without redeploying).
 - [ ] **Full Live E2E Walkthrough**: Sign in locally and test the complete flow (`signup` -> `create/join league` -> `draft` -> `reset draft` -> `events` -> `U2P / U2U trades` -> `Export League PNG` -> `admin score submit` -> `forgot password`) before deploying.

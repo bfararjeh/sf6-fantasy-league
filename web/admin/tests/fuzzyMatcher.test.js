@@ -23,8 +23,8 @@ test('stripSponsorPrefix removes common FGC team tags', () => {
 });
 
 test('parsePlayerInput parses lines and strips leading placement numbers', () => {
-	const parsed = parsePlayerInput('1. REJECT | AngryBird\n2) MenaRD\n\n3 - Punk\n4 Tokido');
-	assert.deepEqual(parsed, ['REJECT | AngryBird', 'MenaRD', 'Punk', 'Tokido']);
+	const parsed = parsePlayerInput('1. REJECT | AngryBird\n2) MenaRD\n\n3 - Punk\n4. 801 Strider');
+	assert.deepEqual(parsed, ['REJECT | AngryBird', 'MenaRD', 'Punk', '801 Strider']);
 });
 
 test('computeRankPoints maps placement to nearest lower/equal tier cutoff', () => {
@@ -33,7 +33,8 @@ test('computeRankPoints maps placement to nearest lower/equal tier cutoff', () =
 	assert.deepEqual(computeRankPoints(1, dist), { applicableRank: 1, points: 1000 });
 	assert.deepEqual(computeRankPoints(4, dist), { applicableRank: 3, points: 500 });
 	assert.deepEqual(computeRankPoints(7, dist), { applicableRank: 5, points: 350 });
-	assert.deepEqual(computeRankPoints(12, dist), { applicableRank: 9, points: 200 });
+	assert.deepEqual(computeRankPoints(12, dist, 16), { applicableRank: 9, points: 200 });
+	assert.deepEqual(computeRankPoints(17, dist, 16), { applicableRank: 17, points: 0 });
 });
 
 test('matchPlayers distinguishes exact, fuzzy, and new players', () => {
@@ -141,6 +142,7 @@ test('adminToolsHandler validates inputs before touching Supabase', async () => 
 });
 
 test('submitScores delegates atomically to submit_event_scores RPC', async () => {
+	const eventUuid = '55555555-5555-5555-5555-555555555555';
 	/** @type {{ name: string, params: unknown }[]} */
 	const rpcCalls = [];
 	const mockClient = /** @type {import('@supabase/supabase-js').SupabaseClient} */ (
@@ -151,9 +153,16 @@ test('submitScores delegates atomically to submit_event_scores RPC', async () =>
 					select: () => chain,
 					eq: () => chain,
 					limit: () => chain,
+					order: async () =>
+						table === 'players'
+							? { data: [{ name: 'Tokido' }, { name: 'Punk' }], error: null }
+							: { data: [], error: null },
 					maybeSingle: async () => {
 						if (table === 'events') {
-							return { data: { id: 5, name: 'EVO 2026', tier: 1, complete: false }, error: null };
+							return {
+								data: { id: eventUuid, name: 'EVO 2026', tier: 1, complete: false },
+								error: null,
+							};
 						}
 						if (table === 'distributions') {
 							return { data: { dist: { 1: 1000, 2: 700 } }, error: null };
@@ -174,7 +183,7 @@ test('submitScores delegates atomically to submit_event_scores RPC', async () =>
 	);
 
 	const res = await submitScores(mockClient, {
-		eventId: 5,
+		eventId: eventUuid,
 		entries: [
 			{ player: 'Tokido', placement: 1 },
 			{ player: 'Punk', placement: 2 },
@@ -186,11 +195,12 @@ test('submitScores delegates atomically to submit_event_scores RPC', async () =>
 		{
 			name: 'submit_event_scores',
 			params: {
-				p_event_id: 5,
+				p_event_id: eventUuid,
 				p_rows: [
 					{ player: 'Tokido', rank: 1, points: 1000 },
 					{ player: 'Punk', rank: 2, points: 700 },
 				],
+				p_publish_banner: false,
 			},
 		},
 	]);

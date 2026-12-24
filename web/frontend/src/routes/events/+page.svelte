@@ -81,10 +81,25 @@
 	let tabLoading = $state(false);
 	let tabError = $state('');
 
+	/** @type {Record<string, boolean>} */
+	const preloadedEventUrls = {};
+
 	$effect(() => {
 		sessionStore.activeHelpKey = 'events';
 		sessionStore.showRefreshButton = false;
 		sessionStore.refreshHandler = null;
+	});
+
+	$effect(() => {
+		if (typeof Image === 'undefined') return;
+		for (const ev of events) {
+			const url = ev.image_url;
+			if (url && !url.startsWith('/images/') && !preloadedEventUrls[url]) {
+				preloadedEventUrls[url] = true;
+				const img = new Image();
+				img.src = url;
+			}
+		}
 	});
 
 	let currentEvent = $derived(events[currentEventIdx] || null);
@@ -217,7 +232,7 @@
 	 * @param {'all' | 'me' | 'league'} tab
 	 */
 	async function selectScoreTab(tab) {
-		if (!detailEvent || activeTab === tab) return;
+		if (!detailEvent || (activeTab === tab && !tabError)) return;
 		activeTab = tab;
 		tabError = '';
 		SoundManager.play('button');
@@ -422,12 +437,14 @@
 							<span class="text-[13px] text-white">Click to view details →</span>
 						</div>
 
-						<img
-							src={currentEvent.image_url}
-							alt={currentEvent.name}
-							onerror={fallbackImg('/images/event_placeholder.png')}
-							class="size-37.5 shrink-0 object-contain sm:size-55 md:size-65"
-						/>
+						{#key currentEvent.id}
+							<img
+								src={currentEvent.image_url}
+								alt={currentEvent.name}
+								onerror={fallbackImg('/images/event_placeholder.png')}
+								class="size-37.5 shrink-0 object-contain sm:size-55 md:size-65"
+							/>
+						{/key}
 					</button>
 				{/if}
 			</div>

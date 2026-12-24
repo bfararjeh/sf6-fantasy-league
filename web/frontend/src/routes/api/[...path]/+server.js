@@ -85,6 +85,12 @@ async function handleProxy(event) {
 	}
 
 	const path = `/api/${rawSubpath}${event.url.search}`;
+	let clientIp = null;
+	try {
+		clientIp = event.getClientAddress();
+	} catch {
+		clientIp = null;
+	}
 
 	// local logout clears httpOnly cookies, evicts cached JWT, and revokes Supabase session
 	if (normalizedSubpath === 'auth/logout' && method === 'POST') {
@@ -108,6 +114,7 @@ async function handleProxy(event) {
 			res = await backendFetch('/api/auth/login', {
 				method: 'POST',
 				body,
+				clientIp,
 			});
 		} catch {
 			return backendUnreachableResponse();
@@ -161,6 +168,7 @@ async function handleProxy(event) {
 			body,
 			accessToken,
 			refreshToken,
+			clientIp,
 			isFormData,
 		});
 
@@ -177,6 +185,7 @@ async function handleProxy(event) {
 					body,
 					accessToken,
 					refreshToken,
+					clientIp,
 					isFormData,
 				});
 			} catch (refreshErr) {

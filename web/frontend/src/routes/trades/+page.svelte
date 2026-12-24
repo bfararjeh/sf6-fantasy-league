@@ -398,16 +398,18 @@
 				Trades
 			</h1>
 			<div class="flex justify-center md:justify-end md:pr-2.5">
-				<button
-					type="button"
-					class="btn-a"
-					onclick={() => {
-						SoundManager.play('button');
-						subView = subView === 'history' ? 'main' : 'history';
-					}}
-				>
-					{subView === 'history' ? 'Trade Page' : 'Trade History'}
-				</button>
+				{#if !loadError && inLeague && draftComplete}
+					<button
+						type="button"
+						class="btn-a"
+						onclick={() => {
+							SoundManager.play('button');
+							subView = subView === 'history' ? 'main' : 'history';
+						}}
+					>
+						{subView === 'history' ? 'Trade Page' : 'Trade History'}
+					</button>
+				{/if}
 			</div>
 		</div>
 
@@ -819,6 +821,7 @@
 													</button>
 													<button
 														type="button"
+														disabled={busy}
 														class="btn-e flex size-8.75 items-center justify-center p-0"
 														onclick={() => rejectRequest(r)}
 													>
@@ -890,6 +893,7 @@
 												</div>
 												<button
 													type="button"
+													disabled={busy}
 													class="btn-e flex size-8.75 items-center justify-center p-0"
 													onclick={() => cancelRequest(r)}
 												>

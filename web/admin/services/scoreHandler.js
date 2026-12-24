@@ -20,14 +20,16 @@ export async function listPlayers(client) {
 	return data ?? [];
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  * @param {number | string | undefined} eventId
- * @returns {Promise<{ event: { id: number, name: string, tier: number, complete: boolean }, alreadyScored: boolean, tierDist: Record<string, number> }>}
+ * @returns {Promise<{ event: { id: string, name: string, tier: number, complete: boolean }, alreadyScored: boolean, tierDist: Record<string, number> }>}
  */
 async function getEventAndDistribution(client, eventId) {
-	const id = Number(eventId);
-	if (!Number.isInteger(id) || id <= 0) {
+	const id = String(eventId ?? '').trim();
+	if (!UUID_REGEX.test(id)) {
 		throw new Error('Valid eventId is required.');
 	}
 
@@ -74,7 +76,7 @@ async function getEventAndDistribution(client, eventId) {
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  * @param {{ eventId?: number | string, rawText?: string }} params
- * @returns {Promise<{ event: { id: number, name: string, tier: number, complete: boolean }, alreadyScored: boolean, totalInput: number, tierDist: Record<string, number>, maxPlacement: number | null, matches: import('../lib/fuzzyMatcher.js').PlayerMatchRow[] }>}
+ * @returns {Promise<{ event: { id: string, name: string, tier: number, complete: boolean }, alreadyScored: boolean, totalInput: number, tierDist: Record<string, number>, maxPlacement: number | null, matches: import('../lib/fuzzyMatcher.js').PlayerMatchRow[] }>}
  */
 export async function previewScores(client, { eventId, rawText }) {
 	const parsedNames = parsePlayerInput(rawText);
@@ -102,7 +104,7 @@ export async function previewScores(client, { eventId, rawText }) {
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  * @param {{ eventId?: number | string, entries?: { player?: string, placement?: number }[], publishBanner?: boolean }} params
- * @returns {Promise<{ eventId: number, eventName: string, insertedCount: number, skippedOutOfCutCount: number, bannerPublished: boolean, rows: { player: string, event: number, rank: number, points: number }[] }>}
+ * @returns {Promise<{ eventId: string, eventName: string, insertedCount: number, skippedOutOfCutCount: number, bannerPublished: boolean, rows: { player: string, event: string, rank: number, points: number }[] }>}
  */
 export async function submitScores(client, { eventId, entries, publishBanner = false }) {
 	if (!Array.isArray(entries) || entries.length === 0) {
@@ -164,36 +166,16 @@ export async function submitScores(client, { eventId, entries, publishBanner = f
 	const { error: rpcErr } = await client.rpc('submit_event_scores', {
 		p_event_id: event.id,
 		p_rows: rpcRows,
+		p_publish_banner: Boolean(publishBanner),
 	});
 	if (rpcErr) throw new Error(`submit_event_scores RPC failed: ${rpcErr.message}`);
-
-	let bannerPublished = false;
-	if (publishBanner) {
-		const { data: latestState } = await client
-			.from('system_state')
-			.select('season')
-			.order('updated_at', { ascending: false })
-			.limit(1)
-			.maybeSingle();
-
-		const { error: bannerErr } = await client.from('system_state').insert({
-			banner_message: `Scores are now live for ${event.name}!`,
-			season: typeof latestState?.season === 'number' ? latestState.season : 13,
-			version: '2.0.0',
-			min_version: '2.0.0',
-		});
-		if (bannerErr) {
-			throw new Error(`Scores saved, but banner publish failed: ${bannerErr.message}`);
-		}
-		bannerPublished = true;
-	}
 
 	return {
 		eventId: event.id,
 		eventName: event.name,
 		insertedCount: rowsToInsert.length,
 		skippedOutOfCutCount,
-		bannerPublished,
+		bannerPublished: Boolean(publishBanner),
 		rows: rowsToInsert,
 	};
 }

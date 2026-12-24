@@ -21,6 +21,7 @@ import imagesRoutes from './routes/images.js';
 export function createApp() {
 	const app = express();
 	app.set('case sensitive routing', true);
+	app.set('trust proxy', 1);
 
 	const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
 		.split(',')
