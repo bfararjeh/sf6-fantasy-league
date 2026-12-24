@@ -2,7 +2,13 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import multer from 'multer';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../db/supabaseClient.js';
-import { evictAuthToken, getBaseService, requireAuth } from '../middleware/auth.js';
+import {
+	evictAuthToken,
+	evictUserTokens,
+	getBaseService,
+	getCachedTokenUserId,
+	requireAuth,
+} from '../middleware/auth.js';
 import { AuthService } from '../services/authService.js';
 import { SignupService } from '../services/signupService.js';
 import { ImageCacheService } from '../services/imageCacheService.js';
@@ -30,10 +36,11 @@ function createLimiter(windowMs, max) {
 const authLimiter = createLimiter(15 * 60 * 1000, 20);
 const passwordResetLimiter = createLimiter(15 * 60 * 1000, 5);
 const avatarLimiter = createLimiter(15 * 60 * 1000, 10);
+const sessionLimiter = createLimiter(15 * 60 * 1000, 60);
 
 const upload = multer({
 	storage: multer.memoryStorage(),
-	limits: { fileSize: 10 * 1024 * 1024 },
+	limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0, parts: 1 },
 });
 
 /**
@@ -81,7 +88,7 @@ router.post('/signup', authLimiter, async (req, res, next) => {
 	}
 });
 
-router.post('/refresh', async (req, res, next) => {
+router.post('/refresh', sessionLimiter, async (req, res, next) => {
 	try {
 		const { refresh_token } = req.body || {};
 		const session = await AuthService.loginWithToken(refresh_token);
@@ -113,11 +120,17 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res, next) => 
 router.post('/reset-password', passwordResetLimiter, async (req, res, next) => {
 	try {
 		const { access_token, token_hash, new_password } = req.body || {};
-		await AuthService.completePasswordReset({
+		const result = await AuthService.completePasswordReset({
 			accessToken: access_token ?? null,
 			tokenHash: token_hash ?? null,
 			newPassword: new_password,
 		});
+		if (typeof access_token === 'string' && access_token.trim()) {
+			evictAuthToken(access_token.trim());
+		}
+		if (result?.userId) {
+			evictUserTokens(result.userId);
+		}
 		res.json({ success: true });
 	} catch (err) {
 		next(toClientError(err, 400));
@@ -127,8 +140,13 @@ router.post('/reset-password', passwordResetLimiter, async (req, res, next) => {
 router.post('/update-password', authLimiter, requireAuth, async (req, res, next) => {
 	try {
 		const base = getBaseService(req);
-		const { new_password } = req.body || {};
-		await AuthService.updatePasswordWithToken(base.accessToken || '', new_password);
+		const { current_password, new_password } = req.body || {};
+		await AuthService.verifyCurrentPasswordAndUpdate(
+			base.accessToken || '',
+			current_password,
+			new_password,
+		);
+		evictUserTokens(base.userId);
 		res.json({ success: true });
 	} catch (err) {
 		next(toClientError(err, 400));
@@ -159,13 +177,17 @@ router.patch('/preferences', requireAuth, async (req, res, next) => {
 	}
 });
 
-router.post('/logout', async (req, res) => {
+router.post('/logout', sessionLimiter, async (req, res) => {
 	const authHeader = req.headers.authorization || '';
 	const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 	if (accessToken) {
+		const cachedUserId = getCachedTokenUserId(accessToken);
 		evictAuthToken(accessToken);
+		if (cachedUserId) {
+			evictUserTokens(cachedUserId);
+		}
 		try {
-			await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/auth/v1/logout`, {
+			const upstreamRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/auth/v1/logout`, {
 				method: 'POST',
 				headers: {
 					apikey: SUPABASE_ANON_KEY,
@@ -173,6 +195,10 @@ router.post('/logout', async (req, res) => {
 				},
 				signal: AbortSignal.timeout(5000),
 			});
+			if (upstreamRes.ok) {
+				const sub = AuthService.extractJwtSubject(accessToken);
+				if (sub) evictUserTokens(sub);
+			}
 		} catch {
 			// Still return success after local eviction if upstream logout fails or times out.
 		}

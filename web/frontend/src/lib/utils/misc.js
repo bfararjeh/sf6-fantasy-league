@@ -190,7 +190,7 @@ export function highlightWorldSvg(svgText, region) {
 		.replace(/\bwidth="2000"/i, 'width="100%"')
 		.replace(/\bheight="857"/i, 'height="100%"');
 
-	const mapping = REGION_SVG_MAP[region];
+	const mapping = Object.hasOwn(REGION_SVG_MAP, region) ? REGION_SVG_MAP[region] : null;
 	if (!mapping) return out;
 
 	const [attr, value] = mapping;

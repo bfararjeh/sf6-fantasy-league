@@ -21,6 +21,22 @@
 	let dragDelta = $state(0);
 	/** @type {number | null} */
 	let animId = null;
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let selectTimer = null;
+	let suppressClick = false;
+
+	$effect(() => {
+		return () => {
+			if (animId !== null) {
+				cancelAnimationFrame(animId);
+				animId = null;
+			}
+			if (selectTimer !== null) {
+				clearTimeout(selectTimer);
+				selectTimer = null;
+			}
+		};
+	});
 
 	let frozen = $derived(selected !== null);
 	let visibleSlots = $derived(containerW < 480 ? 3 : containerW < 720 ? 5 : 7);
@@ -115,18 +131,23 @@
 		if (frozen) return;
 		dragStartX = e.clientX;
 		dragDelta = 0;
+		suppressClick = false;
 	}
 
 	/** @param {PointerEvent} e */
 	function handlePointerMove(e) {
 		if (frozen || dragStartX === null) return;
 		dragDelta = e.clientX - dragStartX;
+		if (Math.abs(dragDelta) >= 8) {
+			suppressClick = true;
+		}
 		currentIndex = targetIndex - dragDelta / cardW;
 	}
 
 	function handlePointerUp() {
 		if (frozen || dragStartX === null) return;
 		if (Math.abs(dragDelta) >= 8) {
+			suppressClick = true;
 			snapTo(Math.round(currentIndex));
 		}
 		dragStartX = null;
@@ -149,16 +170,26 @@
 	 * @param {import('$lib/types.js').PlayerRow} player
 	 */
 	function handleCardClick(rawIdx, player) {
+		if (suppressClick) {
+			suppressClick = false;
+			return;
+		}
 		if (frozen) {
 			if (selected && player.name === selected.name) {
 				onSelect(player);
 			}
 			return;
 		}
+		if (selectTimer !== null) {
+			clearTimeout(selectTimer);
+		}
 		const n = players.length;
 		const resolved = n > visibleSlots ? ((rawIdx % n) + n) % n : rawIdx;
 		snapTo(resolved);
-		setTimeout(() => onSelect(player), 180);
+		selectTimer = setTimeout(() => {
+			selectTimer = null;
+			onSelect(player);
+		}, 180);
 	}
 
 	let visibleCards = $derived.by(() => {

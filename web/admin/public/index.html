@@ -745,6 +745,7 @@
 			});
 
 			function renderEvents() {
+				const prevSelected = eventSelect.value;
 				eventSelect.innerHTML = '';
 				const sorted = [...state.events].sort((a, b) => Number(a.complete) - Number(b.complete));
 				if (sorted.length === 0) {
@@ -759,6 +760,9 @@
 						const tag = ev.complete ? '[Complete]' : '[Pending]';
 						opt.textContent = `${tag} #${ev.id} — ${ev.name} (Tier ${ev.tier})`;
 						eventSelect.appendChild(opt);
+					}
+					if (prevSelected && sorted.some((ev) => String(ev.id) === prevSelected)) {
+						eventSelect.value = prevSelected;
 					}
 				}
 				updateSelectedEventMeta();
@@ -1134,14 +1138,17 @@
 				let exactCount = 0;
 				let fuzzyCount = 0;
 				let newCount = 0;
+				let unmatchedScoringCount = 0;
 				let dupCount = 0;
 
 				state.previewRows.forEach((row, idx) => {
 					const badge = computeRowStatus(row, dupKeys);
 					if (badge.cls === 'exact') exactCount++;
 					else if (badge.cls === 'fuzzy') fuzzyCount++;
-					else if (badge.cls === 'new') newCount++;
-					else if (badge.cls === 'dup') dupCount++;
+					else if (badge.cls === 'new') {
+						newCount++;
+						if (row.points > 0) unmatchedScoringCount++;
+					} else if (badge.cls === 'dup') dupCount++;
 
 					const pill = rows[idx]?.querySelector('.pill');
 					if (pill) {
@@ -1150,10 +1157,16 @@
 					}
 				});
 
-				renderSummary(exactCount, fuzzyCount, newCount, dupCount);
+				renderSummary(exactCount, fuzzyCount, newCount, dupCount, unmatchedScoringCount);
 			}
 
-			function renderSummary(exactCount, fuzzyCount, newCount, dupCount) {
+			function renderSummary(
+				exactCount,
+				fuzzyCount,
+				newCount,
+				dupCount,
+				unmatchedScoringCount = 0,
+			) {
 				summaryBar.innerHTML = '';
 				const items = [
 					{ text: `Exact: ${exactCount}`, cls: 'exact' },
@@ -1170,12 +1183,16 @@
 
 				const scoringCount = state.previewRows.filter((r) => r.points > 0).length;
 				const outOfCutCount = state.previewRows.length - scoringCount;
-				const blocked = state.alreadyScored || dupCount > 0 || scoringCount === 0;
+				const blocked =
+					state.alreadyScored || dupCount > 0 || unmatchedScoringCount > 0 || scoringCount === 0;
 				submitScoresBtn.disabled = blocked;
 				if (state.alreadyScored) {
 					submitHint.textContent = 'Disabled: this event already has score_history rows.';
 				} else if (dupCount > 0) {
 					submitHint.textContent = 'Resolve duplicate or empty player names before submitting.';
+				} else if (unmatchedScoringCount > 0) {
+					submitHint.textContent =
+						'Add or match all scoring NEW/UNMATCHED players before submitting.';
 				} else if (scoringCount === 0) {
 					submitHint.textContent = 'No scoring rows fall within this tier cutoff.';
 				} else if (outOfCutCount > 0) {
@@ -1219,6 +1236,9 @@
 					renderPlayersTable();
 					renderTradeWindows();
 					renderSystemState();
+					if (state.previewRows.length > 0) {
+						updateSummaryAndBadges();
+					}
 				} catch (err) {
 					showBanner('error', err.message);
 				}
@@ -1315,6 +1335,9 @@
 
 			addWindowForm.addEventListener('submit', async (e) => {
 				e.preventDefault();
+				const btn = addWindowForm.querySelector('button[type="submit"]');
+				if (btn?.disabled) return;
+				if (btn) btn.disabled = true;
 				showBanner('', '');
 				try {
 					const { window: win } = await api('/api/trade-windows', {
@@ -1331,6 +1354,8 @@
 					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);
+				} finally {
+					if (btn) btn.disabled = false;
 				}
 			});
 
@@ -1353,7 +1378,9 @@
 			});
 
 			runMasterUpdateBtn.addEventListener('click', async () => {
+				if (runMasterUpdateBtn.disabled) return;
 				if (!window.confirm('Run master_update() across all players and teams?')) return;
+				runMasterUpdateBtn.disabled = true;
 				showBanner('', '');
 				try {
 					await api('/api/maintenance/master-update', { method: 'POST' });
@@ -1361,17 +1388,23 @@
 					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);
+				} finally {
+					runMasterUpdateBtn.disabled = false;
 				}
 			});
 
 			runGlobalStatsBtn.addEventListener('click', async () => {
+				if (runGlobalStatsBtn.disabled) return;
 				if (!window.confirm('Recompute global_stats snapshot now?')) return;
+				runGlobalStatsBtn.disabled = true;
 				showBanner('', '');
 				try {
 					await api('/api/maintenance/global-stats', { method: 'POST' });
 					showBanner('success', 'compute_global_stats() completed.');
 				} catch (err) {
 					showBanner('error', err.message);
+				} finally {
+					runGlobalStatsBtn.disabled = false;
 				}
 			});
 
@@ -1413,6 +1446,9 @@
 
 			addEventForm.addEventListener('submit', async (e) => {
 				e.preventDefault();
+				const btn = addEventForm.querySelector('button[type="submit"]');
+				if (btn?.disabled) return;
+				if (btn) btn.disabled = true;
 				showBanner('', '');
 				try {
 					const { event } = await api('/api/events', {
@@ -1431,6 +1467,8 @@
 					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);
+				} finally {
+					if (btn) btn.disabled = false;
 				}
 			});
 

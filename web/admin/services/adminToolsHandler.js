@@ -1,4 +1,5 @@
 import { buildEventTimestamps } from './eventHandler.js';
+import { listPlayers } from './scoreHandler.js';
 
 /**
  * @param {import('@supabase/supabase-js').SupabaseClient} client
@@ -30,6 +31,9 @@ export async function createPlayer(client, { name, region, qualified = false }) 
 	if (!trimmedRegion) {
 		throw new Error('Region is required.');
 	}
+	if (typeof qualified !== 'boolean') {
+		throw new Error('Qualified must be a boolean.');
+	}
 
 	const { data: regionRow, error: regionErr } = await client
 		.from('regions')
@@ -42,16 +46,10 @@ export async function createPlayer(client, { name, region, qualified = false }) 
 		throw new Error(`Region "${trimmedRegion}" does not exist.`);
 	}
 
-	const escapedName = trimmedName.replace(/[\\%_]/g, '\\$&');
-	const { data: existing, error: existErr } = await client
-		.from('players')
-		.select('name')
-		.ilike('name', escapedName)
-		.limit(1);
-
-	if (existErr) throw new Error(existErr.message);
-	if ((existing ?? []).length > 0) {
-		throw new Error(`Player "${existing?.[0]?.name || trimmedName}" already exists.`);
+	const existingPlayers = await listPlayers(client);
+	const duplicate = existingPlayers.find((p) => p.name.toLowerCase() === trimmedName.toLowerCase());
+	if (duplicate) {
+		throw new Error(`Player "${duplicate.name}" already exists.`);
 	}
 
 	const { data, error } = await client
@@ -60,7 +58,7 @@ export async function createPlayer(client, { name, region, qualified = false }) 
 			name: trimmedName,
 			region: trimmedRegion,
 			cum_points: 0,
-			qualified: Boolean(qualified),
+			qualified,
 		})
 		.select('name, region, cum_points, qualified')
 		.single();
@@ -197,13 +195,20 @@ export async function publishSystemState(client, { bannerMessage, season }) {
 	}
 	const trimmedBanner = String(bannerMessage ?? '').trim() || null;
 
+	const { data: latestRow } = await client
+		.from('system_state')
+		.select('version, min_version')
+		.order('updated_at', { ascending: false })
+		.limit(1)
+		.maybeSingle();
+
 	const { data, error } = await client
 		.from('system_state')
 		.insert({
 			banner_message: trimmedBanner,
 			season: numericSeason,
-			version: '2.0.0',
-			min_version: '2.0.0',
+			version: latestRow?.version || '2.0.0',
+			min_version: latestRow?.min_version || '2.0.0',
 		})
 		.select('banner_message, season, updated_at')
 		.single();

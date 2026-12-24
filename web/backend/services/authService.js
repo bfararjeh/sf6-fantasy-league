@@ -105,6 +105,24 @@ export class AuthService {
 	}
 
 	/**
+	 * Decodes the `sub` UUID from a JWT payload without trusting signature claims independently.
+	 *
+	 * @param {string} jwt
+	 * @returns {string | null}
+	 */
+	static extractJwtSubject(jwt) {
+		try {
+			const parts = String(jwt || '').split('.');
+			if (parts.length !== 3) return null;
+			/** @type {{ sub?: string }} */
+			const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+			return typeof payload.sub === 'string' && payload.sub ? payload.sub : null;
+		} catch {
+			return null;
+		}
+	}
+
+	/**
 	 * Updates a user's password via Supabase Auth's `/auth/v1/user` endpoint using a verified bearer token.
 	 *
 	 * @param {string} accessToken
@@ -112,10 +130,10 @@ export class AuthService {
 	 * @returns {Promise<boolean>}
 	 */
 	static async updatePasswordWithToken(accessToken, newPassword) {
-		if (!accessToken) {
+		if (typeof accessToken !== 'string' || !accessToken.trim()) {
 			throw new Error('Missing recovery or session token.');
 		}
-		if (!newPassword || String(newPassword).length < 8) {
+		if (typeof newPassword !== 'string' || newPassword.length < 8) {
 			throw new Error('Password must be at least 8 characters.');
 		}
 
@@ -126,7 +144,7 @@ export class AuthService {
 				Authorization: `Bearer ${accessToken}`,
 				'Content-Type': 'application/json',
 			},
-			body: JSON.stringify({ password: String(newPassword) }),
+			body: JSON.stringify({ password: newPassword }),
 			signal: AbortSignal.timeout(10000),
 		});
 
@@ -151,43 +169,112 @@ export class AuthService {
 	}
 
 	/**
+	 * Re-authenticates the user with their current password before applying a password change.
+	 *
+	 * @param {string} accessToken
+	 * @param {string} currentPassword
+	 * @param {string} newPassword
+	 * @returns {Promise<boolean>}
+	 */
+	static async verifyCurrentPasswordAndUpdate(accessToken, currentPassword, newPassword) {
+		if (typeof currentPassword !== 'string' || !currentPassword) {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('Current password must be provided.');
+			err.status = 400;
+			throw err;
+		}
+		if (typeof newPassword !== 'string' || newPassword.length < 8) {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('Password must be at least 8 characters.');
+			err.status = 400;
+			throw err;
+		}
+
+		const userClient = getSupabaseClient(accessToken);
+		const { data: userData, error: userErr } = await userClient.auth.getUser(accessToken);
+		const email = userData?.user?.email;
+		if (userErr || !email) {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('Unable to verify account email.');
+			err.status = 401;
+			throw err;
+		}
+
+		const verifyClient = getSupabaseClient();
+		const { data: checkData, error: checkErr } = await verifyClient.auth.signInWithPassword({
+			email,
+			password: currentPassword,
+		});
+		if (checkErr || !checkData?.session?.access_token) {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('Current password is incorrect.');
+			err.status = 401;
+			throw err;
+		}
+
+		const ephemeralToken = checkData.session.access_token;
+		try {
+			return await AuthService.updatePasswordWithToken(accessToken, newPassword);
+		} finally {
+			fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/logout`, {
+				method: 'POST',
+				headers: {
+					apikey: SUPABASE_ANON_KEY,
+					Authorization: `Bearer ${ephemeralToken}`,
+				},
+				signal: AbortSignal.timeout(5000),
+			}).catch(() => {});
+		}
+	}
+
+	/**
 	 * Completes a password recovery link using either an implicit recovery `accessToken` or PKCE `tokenHash`.
 	 *
 	 * @param {{ accessToken?: string | null, tokenHash?: string | null, newPassword: string }} params
-	 * @returns {Promise<boolean>}
+	 * @returns {Promise<{ success: true, userId: string | null }>}
 	 */
 	static async completePasswordReset({ accessToken = null, tokenHash = null, newPassword }) {
-		if (!newPassword || String(newPassword).length < 8) {
+		if (typeof newPassword !== 'string' || newPassword.length < 8) {
 			throw new Error('Password must be at least 8 characters.');
 		}
 
-		let recoveryToken = accessToken ? String(accessToken).trim() : '';
-		if (!recoveryToken && tokenHash) {
+		let recoveryToken = typeof accessToken === 'string' ? accessToken.trim() : '';
+		/** @type {string | null} */
+		let userId = null;
+
+		if (!recoveryToken && typeof tokenHash === 'string' && tokenHash.trim()) {
 			const supabase = getSupabaseClient();
 			const { data, error } = await supabase.auth.verifyOtp({
-				token_hash: String(tokenHash).trim(),
+				token_hash: tokenHash.trim(),
 				type: 'recovery',
 			});
 			if (error || !data?.session?.access_token) {
 				throw new Error(error?.message || 'Invalid or expired password reset link.');
 			}
 			recoveryToken = data.session.access_token;
+			userId = data.user?.id || null;
 		}
 
 		if (!recoveryToken) {
 			throw new Error('Invalid or expired password reset link.');
 		}
+		if (!userId) {
+			userId = AuthService.extractJwtSubject(recoveryToken);
+		}
 
-		await AuthService.updatePasswordWithToken(recoveryToken, newPassword);
-		fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/logout`, {
-			method: 'POST',
-			headers: {
-				apikey: SUPABASE_ANON_KEY,
-				Authorization: `Bearer ${recoveryToken}`,
-			},
-			signal: AbortSignal.timeout(5000),
-		}).catch(() => {});
+		try {
+			await AuthService.updatePasswordWithToken(recoveryToken, newPassword);
+		} finally {
+			await fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/logout`, {
+				method: 'POST',
+				headers: {
+					apikey: SUPABASE_ANON_KEY,
+					Authorization: `Bearer ${recoveryToken}`,
+				},
+				signal: AbortSignal.timeout(5000),
+			}).catch(() => {});
+		}
 
-		return true;
+		return { success: true, userId };
 	}
 }

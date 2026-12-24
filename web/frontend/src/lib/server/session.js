@@ -1,13 +1,69 @@
 import * as api from './api.js';
 
-/** @type {import('cookie').CookieSerializeOptions & { path: string }} */
-const COOKIE_OPTS = {
-	path: '/',
-	httpOnly: true,
-	sameSite: 'lax',
-	secure: process.env.NODE_ENV === 'production',
-	maxAge: 60 * 60 * 24 * 30,
-};
+/**
+ * Builds cookie serialization options, enabling `Secure` in production or over HTTPS.
+ *
+ * @param {boolean} [isHttps]
+ * @returns {import('cookie').CookieSerializeOptions & { path: string }}
+ */
+function buildCookieOpts(isHttps = false) {
+	return {
+		path: '/',
+		httpOnly: true,
+		sameSite: 'lax',
+		secure: process.env.NODE_ENV === 'production' || isHttps,
+		maxAge: 60 * 60 * 24 * 30,
+	};
+}
+
+/** @type {Map<string, Promise<import('$lib/types.js').Session & { refresh_token: string }>>} */
+const inFlightRefreshes = new Map();
+/** @type {Map<string, { session: import('$lib/types.js').Session & { refresh_token: string }, expiresAt: number }>} */
+const recentRefreshes = new Map();
+const RECENT_REFRESH_TTL_MS = 10 * 1000;
+
+/**
+ * Deduplicates concurrent session refreshes sharing the same rotated refresh token so parallel
+ * SSR/asset requests never trip Supabase's refresh-token reuse detection.
+ *
+ * @param {string} refreshToken
+ * @returns {Promise<import('$lib/types.js').Session & { refresh_token: string }>}
+ */
+export async function refreshSessionSingleFlight(refreshToken) {
+	const now = Date.now();
+	const recent = recentRefreshes.get(refreshToken);
+	if (recent && recent.expiresAt > now) {
+		return recent.session;
+	}
+	if (recent) {
+		recentRefreshes.delete(refreshToken);
+	}
+
+	const existing = inFlightRefreshes.get(refreshToken);
+	if (existing) {
+		return await existing;
+	}
+
+	const promise = api
+		.refreshSession(refreshToken)
+		.then((session) => {
+			if (recentRefreshes.size >= 500) {
+				const oldestKey = recentRefreshes.keys().next().value;
+				if (oldestKey !== undefined) recentRefreshes.delete(oldestKey);
+			}
+			recentRefreshes.set(refreshToken, {
+				session,
+				expiresAt: Date.now() + RECENT_REFRESH_TTL_MS,
+			});
+			return session;
+		})
+		.finally(() => {
+			inFlightRefreshes.delete(refreshToken);
+		});
+
+	inFlightRefreshes.set(refreshToken, promise);
+	return await promise;
+}
 
 /**
  * Reads `httpOnly` session cookies from SvelteKit's `Cookies` helper.
@@ -30,13 +86,14 @@ export function readSessionCookies(cookies) {
  * @param {import('@sveltejs/kit').Cookies} cookies
  * @param {import('$lib/types.js').Session & { refresh_token?: string }} session
  */
-export function setSessionCookies(cookies, session) {
-	cookies.set('sf6_access_token', session.access_token, COOKIE_OPTS);
+export function setSessionCookies(cookies, session, isHttps = false) {
+	const opts = buildCookieOpts(isHttps);
+	cookies.set('sf6_access_token', session.access_token, opts);
 	if (session.refresh_token) {
-		cookies.set('sf6_refresh_token', session.refresh_token, COOKIE_OPTS);
+		cookies.set('sf6_refresh_token', session.refresh_token, opts);
 	}
-	cookies.set('sf6_user_id', session.user_id, COOKIE_OPTS);
-	cookies.set('sf6_username', session.username, COOKIE_OPTS);
+	cookies.set('sf6_user_id', session.user_id, opts);
+	cookies.set('sf6_username', session.username, opts);
 }
 
 const ACTIVE_LEAGUE_COOKIE = 'sf6_active_league';
@@ -59,9 +116,9 @@ export function readActiveLeagueCookie(cookies) {
  * @param {import('@sveltejs/kit').Cookies} cookies
  * @param {string} leagueId
  */
-export function setActiveLeagueCookie(cookies, leagueId) {
+export function setActiveLeagueCookie(cookies, leagueId, isHttps = false) {
 	if (UUID_REGEX.test(String(leagueId || ''))) {
-		cookies.set(ACTIVE_LEAGUE_COOKIE, String(leagueId), COOKIE_OPTS);
+		cookies.set(ACTIVE_LEAGUE_COOKIE, String(leagueId), buildCookieOpts(isHttps));
 	}
 }
 
@@ -147,7 +204,7 @@ export async function resolveServerSession(cookies) {
 
 	if (raw.refresh_token) {
 		try {
-			const refreshed = await api.refreshSession(raw.refresh_token);
+			const refreshed = await refreshSessionSingleFlight(raw.refresh_token);
 			setSessionCookies(cookies, refreshed);
 			return refreshed;
 		} catch (err) {

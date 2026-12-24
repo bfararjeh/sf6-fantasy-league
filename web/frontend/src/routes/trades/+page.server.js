@@ -1,10 +1,22 @@
+import { redirect } from '@sveltejs/kit';
 import * as api from '$lib/server/api.js';
-import { readActiveLeagueCookie } from '$lib/server/session.js';
+import { clearSessionCookies } from '$lib/server/session.js';
 
-/** @type {import('./$types').PageServerLoad} */
-export async function load({ locals, cookies, url }) {
+/**
+ * `/trades` loader providing:
+ * - `data.in_league` / `data.draft_complete`: booleans gating trade UI
+ * - `data.standings`: league teams & rosters (`StandingEntry[]`)
+ * - `data.windows`: scheduled trade windows (`{ id, start_date, end_date }[]`)
+ * - `data.history`: completed league trades (`TradeRow[]`)
+ * - `data.requests`: open incoming/outgoing U2U trade offers (`TradeRequest[]`)
+ * - `data.pool_players`: unclaimed free agents (`PlayerRow[]`)
+ * - `data.loadError`: error string or `null`
+ *
+ * @type {import('./$types').PageServerLoad}
+ */
+export async function load({ locals, cookies, parent }) {
 	const session = locals.session;
-	const leagueId = url.searchParams.get('league_id') || readActiveLeagueCookie(cookies);
+	const { activeLeagueId: leagueId } = await parent();
 	/** @type {{ in_league: boolean, draft_complete: boolean, standings: import('$lib/types.js').StandingEntry[], windows: import('$lib/types.js').TradeWindow[], history: import('$lib/types.js').TradeRow[], requests: import('$lib/types.js').TradeRequest[], pool_players: import('$lib/types.js').PlayerRow[] }} */
 	let bundle = {
 		in_league: false,
@@ -22,6 +34,11 @@ export async function load({ locals, cookies, url }) {
 		try {
 			bundle = await api.getTradesBundle(session.access_token, session.refresh_token, leagueId);
 		} catch (err) {
+			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
+			if (status === 401) {
+				clearSessionCookies(cookies);
+				throw redirect(302, '/login');
+			}
 			loadError = err instanceof Error ? err.message : 'Failed to load trades data.';
 		}
 	}

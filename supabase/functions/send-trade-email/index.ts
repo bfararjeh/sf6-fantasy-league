@@ -1,6 +1,25 @@
 import { createClient } from "npm:@supabase/supabase-js@2.33.0";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEDUPE_WINDOW_MS = 60 * 1000;
+const RATE_WINDOW_MS = 5 * 60 * 1000;
+const MAX_EMAILS_PER_WINDOW = 5;
+
+const recentDedupe = new Map<string, number>();
+const callerBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function pruneCaches(now: number): void {
+  if (recentDedupe.size > 500) {
+    for (const [key, expiresAt] of recentDedupe) {
+      if (expiresAt <= now) recentDedupe.delete(key);
+    }
+  }
+  if (callerBuckets.size > 500) {
+    for (const [key, bucket] of callerBuckets) {
+      if (bucket.resetAt <= now) callerBuckets.delete(key);
+    }
+  }
+}
 
 function timingSafeEqual(a: string, b: string): boolean {
   const enc = new TextEncoder();
@@ -115,15 +134,55 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const now = Date.now();
+    pruneCaches(now);
+
+    const cleanInit = initiatorPlayer.trim();
+    const cleanRecv = receiverPlayer.trim();
+    const dedupeKey = `${caller.id}:${recipientId}:${type}:${cleanInit}:${cleanRecv}`;
+    const existingExpiry = recentDedupe.get(dedupeKey) || 0;
+    if (existingExpiry > now) {
+      return new Response(JSON.stringify({ sent: false, skipped: "duplicate" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    let bucket = callerBuckets.get(caller.id);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + RATE_WINDOW_MS };
+    }
+    if (bucket.count >= MAX_EMAILS_PER_WINDOW) {
+      return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
+        status: 429,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     const admin = createClient(supabaseUrl, serviceRole, {
       auth: { persistSession: false },
     });
 
-    const { data: members, error: memErr } = await admin
-      .from("league_members")
-      .select("user_id")
-      .eq("league_id", leagueId)
-      .in("user_id", [caller.id, recipientId]);
+    const nowIso = new Date(now).toISOString();
+    const [{ data: members, error: memErr }, { data: leagueState }, { data: activeWindows }] =
+      await Promise.all([
+        admin
+          .from("league_members")
+          .select("user_id")
+          .eq("league_id", leagueId)
+          .in("user_id", [caller.id, recipientId]),
+        admin
+          .from("leagues")
+          .select("league_name, draft_complete")
+          .eq("league_id", leagueId)
+          .maybeSingle(),
+        admin
+          .from("trade_windows")
+          .select("id")
+          .lte("start_date", nowIso)
+          .gte("end_date", nowIso)
+          .limit(1),
+      ]);
 
     if (memErr) {
       return new Response(JSON.stringify({ error: "Failed to verify membership" }), {
@@ -133,7 +192,13 @@ Deno.serve(async (req: Request) => {
     }
 
     const memberSet = new Set((members || []).map((m) => m.user_id));
-    if (!memberSet.has(caller.id) || !memberSet.has(recipientId)) {
+    if (
+      !memberSet.has(caller.id) ||
+      !memberSet.has(recipientId) ||
+      !leagueState?.draft_complete ||
+      !activeWindows ||
+      activeWindows.length === 0
+    ) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
         headers: { "Content-Type": "application/json" },
@@ -149,8 +214,8 @@ Deno.serve(async (req: Request) => {
         .eq("league_id", leagueId)
         .eq("initiator_id", caller.id)
         .eq("receiver_id", recipientId)
-        .eq("initiator_player", initiatorPlayer.trim())
-        .eq("receiver_player", receiverPlayer.trim())
+        .eq("initiator_player", cleanInit)
+        .eq("receiver_player", cleanRecv)
         .maybeSingle();
       if (!reqRow) {
         return new Response(JSON.stringify({ error: "Forbidden" }), {
@@ -160,15 +225,15 @@ Deno.serve(async (req: Request) => {
       }
       verifiedNote = reqRow.note ? String(reqRow.note).trim().slice(0, 120) : "";
     } else if (type === "accepted") {
-      const cutoffIso = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      const cutoffIso = new Date(now - 5 * 60 * 1000).toISOString();
       const { data: tradeRows } = await admin
         .from("trades")
         .select("note")
         .eq("league_id", leagueId)
         .eq("initiator_id", recipientId)
         .eq("receiver_id", caller.id)
-        .eq("initiator_player", initiatorPlayer.trim())
-        .eq("receiver_player", receiverPlayer.trim())
+        .eq("initiator_player", cleanInit)
+        .eq("receiver_player", cleanRecv)
         .gte("completed_at", cutoffIso)
         .order("completed_at", { ascending: false })
         .limit(1);
@@ -180,7 +245,7 @@ Deno.serve(async (req: Request) => {
       }
       verifiedNote = tradeRows[0].note ? String(tradeRows[0].note).trim().slice(0, 120) : "";
     } else {
-      // For reject: request was already deleted before notifying; verify both players exist and are active in league rosters
+      // For reject: request was already deleted before notifying; verify rosters and never echo arbitrary body.note
       const { data: teams } = await admin
         .from("teams")
         .select("team_id, team_owner")
@@ -200,10 +265,10 @@ Deno.serve(async (req: Request) => {
         .is("left_at", null)
         .in("team_id", [initTeam, recvTeam]);
       const hasInit = (rosterMatches || []).some(
-        (r) => r.team_id === initTeam && r.player_name === initiatorPlayer.trim(),
+        (r) => r.team_id === initTeam && r.player_name === cleanInit,
       );
       const hasRecv = (rosterMatches || []).some(
-        (r) => r.team_id === recvTeam && r.player_name === receiverPlayer.trim(),
+        (r) => r.team_id === recvTeam && r.player_name === cleanRecv,
       );
       if (!hasInit || !hasRecv) {
         return new Response(JSON.stringify({ error: "Forbidden" }), {
@@ -211,27 +276,21 @@ Deno.serve(async (req: Request) => {
           headers: { "Content-Type": "application/json" },
         });
       }
-      verifiedNote = body.note ? String(body.note).trim().slice(0, 120) : "";
+      verifiedNote = "";
     }
 
-    const [{ data: recipientRow }, { data: callerRow }, { data: leagueRow }] =
-      await Promise.all([
-        admin
-          .from("managers")
-          .select("manager_name, trade_email_opt_in")
-          .eq("user_id", recipientId)
-          .maybeSingle(),
-        admin
-          .from("managers")
-          .select("manager_name")
-          .eq("user_id", caller.id)
-          .maybeSingle(),
-        admin
-          .from("leagues")
-          .select("league_name")
-          .eq("league_id", leagueId)
-          .maybeSingle(),
-      ]);
+    const [{ data: recipientRow }, { data: callerRow }] = await Promise.all([
+      admin
+        .from("managers")
+        .select("manager_name, trade_email_opt_in")
+        .eq("user_id", recipientId)
+        .maybeSingle(),
+      admin
+        .from("managers")
+        .select("manager_name")
+        .eq("user_id", caller.id)
+        .maybeSingle(),
+    ]);
 
     if (recipientRow?.trade_email_opt_in === false) {
       return new Response(JSON.stringify({ sent: false, skipped: "opted_out" }), {
@@ -259,10 +318,12 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    recentDedupe.set(dedupeKey, now + DEDUPE_WINDOW_MS);
+    bucket.count += 1;
+    callerBuckets.set(caller.id, bucket);
+
     const actorName = callerRow?.manager_name || "A leaguemate";
-    const leagueName = leagueRow?.league_name || "SF6 Fantasy League";
-    const cleanInit = initiatorPlayer.trim();
-    const cleanRecv = receiverPlayer.trim();
+    const leagueName = leagueState.league_name || "SF6 Fantasy League";
 
     let subject = "";
     let summary = "";

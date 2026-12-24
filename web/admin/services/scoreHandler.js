@@ -11,13 +11,22 @@ import {
  * @returns {Promise<import('../lib/fuzzyMatcher.js').DbPlayerInput[]>}
  */
 export async function listPlayers(client) {
-	const { data, error } = await client
-		.from('players')
-		.select('name, region, cum_points, qualified')
-		.order('name', { ascending: true });
+	/** @type {import('../lib/fuzzyMatcher.js').DbPlayerInput[]} */
+	const all = [];
+	const pageSize = 1000;
+	for (let from = 0; ; from += pageSize) {
+		const { data, error } = await client
+			.from('players')
+			.select('name, region, cum_points, qualified')
+			.order('name', { ascending: true })
+			.range(from, from + pageSize - 1);
 
-	if (error) throw new Error(error.message);
-	return data ?? [];
+		if (error) throw new Error(error.message);
+		const batch = data ?? [];
+		all.push(...batch);
+		if (batch.length < pageSize) break;
+	}
+	return all;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -131,23 +140,34 @@ export async function submitScores(client, { eventId, entries, publishBanner = f
 			throw new Error(`Row #${idx + 1} has an invalid placement.`);
 		}
 		// Canonicalize case against players.name so score_history always matches teams/players FKs & joins.
-		const player = canonicalMap.get(rawPlayer.toLowerCase()) || rawPlayer;
-		return { player, placement };
+		const canonical = canonicalMap.get(rawPlayer.toLowerCase()) || null;
+		return { player: canonical || rawPlayer, placement, existsInDb: Boolean(canonical) };
 	});
 
-	// Guard against duplicate confirmed player names in the same event submission
-	const seen = new Set();
+	// Guard against duplicate confirmed player names and duplicate placements in the same submission
+	const seenPlayers = new Set();
+	const seenPlacements = new Set();
 	for (const item of cleanedEntries) {
 		const key = item.player.toLowerCase();
-		if (seen.has(key)) {
+		if (seenPlayers.has(key)) {
 			throw new Error(`Duplicate player "${item.player}" in submission list.`);
 		}
-		seen.add(key);
+		seenPlayers.add(key);
+
+		if (seenPlacements.has(item.placement)) {
+			throw new Error(`Duplicate placement #${item.placement} in submission list.`);
+		}
+		seenPlacements.add(item.placement);
 	}
 
 	const maxPlacement = TIER_MAX_PLACEMENT[event.tier] ?? inferMaxPlacement(tierDist, event.tier);
-	const computedRows = cleanedEntries.map(({ player, placement }) => {
+	const computedRows = cleanedEntries.map(({ player, placement, existsInDb }) => {
 		const { applicableRank, points } = computeRankPoints(placement, tierDist, maxPlacement);
+		if (points > 0 && !existsInDb) {
+			throw new Error(
+				`Player "${player}" does not exist in the players table. Add or match them before submitting.`,
+			);
+		}
 		return {
 			player,
 			event: event.id,

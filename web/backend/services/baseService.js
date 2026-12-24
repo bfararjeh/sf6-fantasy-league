@@ -182,6 +182,7 @@ export class BaseService {
 	 * @returns {Promise<import('../types.js').CachedImageResult | null>}
 	 */
 	async getImage(bucket, filename) {
+		const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 		try {
 			const { data } = this.supabase.storage.from(bucket).getPublicUrl(filename);
 			const url = data?.publicUrl;
@@ -190,9 +191,17 @@ export class BaseService {
 			const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
 			if (!res.ok) return null;
 
+			const contentLength = Number(res.headers.get('content-length') || 0);
+			if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_BYTES) {
+				return null;
+			}
+
 			const etag = res.headers.get('etag') || '';
 			const contentType = res.headers.get('content-type') || 'image/webp';
 			const buffer = Buffer.from(await res.arrayBuffer());
+			if (buffer.length > MAX_IMAGE_BYTES) {
+				return null;
+			}
 			return { buffer, etag, contentType };
 		} catch {
 			return null;

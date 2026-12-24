@@ -10,6 +10,7 @@
 	let prefsLoading = $state(false);
 	let prefsSaving = $state(false);
 	let passwordFormOpen = $state(false);
+	let currentPassword = $state('');
 	let newPassword = $state('');
 	let confirmPassword = $state('');
 	let passwordPending = $state(false);
@@ -41,6 +42,7 @@
 		} else {
 			prefsLoading = false;
 			passwordFormOpen = false;
+			currentPassword = '';
 			newPassword = '';
 			confirmPassword = '';
 		}
@@ -78,6 +80,11 @@
 		if (passwordPending) return;
 		settingsFeedback = '';
 		settingsError = false;
+		if (!currentPassword) {
+			settingsError = true;
+			settingsFeedback = 'Current password must be provided.';
+			return;
+		}
 		if (newPassword.length < 8) {
 			settingsError = true;
 			settingsFeedback = 'Password must be at least 8 characters.';
@@ -92,8 +99,9 @@
 		try {
 			await apiRequest('/api/auth/update-password', {
 				method: 'POST',
-				body: { new_password: newPassword },
+				body: { current_password: currentPassword, new_password: newPassword },
 			});
+			currentPassword = '';
 			newPassword = '';
 			confirmPassword = '';
 			passwordFormOpen = false;
@@ -200,6 +208,7 @@
 					onclick={() => {
 						passwordFormOpen = !passwordFormOpen;
 						if (!passwordFormOpen) {
+							currentPassword = '';
 							newPassword = '';
 							confirmPassword = '';
 						}
@@ -213,6 +222,13 @@
 
 				{#if passwordFormOpen}
 					<form onsubmit={submitPasswordChange} class="flex flex-col gap-2">
+						<input
+							type="password"
+							placeholder="Current password"
+							bind:value={currentPassword}
+							disabled={passwordPending}
+							class="sf-input h-8 w-full"
+						/>
 						<input
 							type="password"
 							placeholder="New password (min 8 chars)"

@@ -1,7 +1,23 @@
+import { redirect } from '@sveltejs/kit';
 import * as api from '$lib/server/api.js';
-import { readActiveLeagueCookie, setActiveLeagueCookie } from '$lib/server/session.js';
+import {
+	clearActiveLeagueCookie,
+	clearSessionCookies,
+	readActiveLeagueCookie,
+	setActiveLeagueCookie,
+} from '$lib/server/session.js';
 
-/** @type {import('./$types').LayoutServerLoad} */
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Root layout loader providing:
+ * - `data.session`: `{ user_id, username, access_token } | null`
+ * - `data.systemState`: `{ banner_message, season, updated_at }`
+ * - `data.leagues`: `{ league_id, league_name, league_owner, locked, draft_complete }[]`
+ * - `data.activeLeagueId`: resolved league UUID cookie (`string | null`)
+ *
+ * @type {import('./$types').LayoutServerLoad}
+ */
 export async function load({ locals, cookies, url }) {
 	const session = locals.session;
 	/** @type {import('$lib/types.js').SystemState} */
@@ -25,17 +41,28 @@ export async function load({ locals, cookies, url }) {
 		}
 		if (leaguesRes.status === 'fulfilled') {
 			leagues = leaguesRes.value.leagues || [];
-			const urlLid = url.searchParams.get('league_id')?.trim() || null;
-			const validUrlLid = urlLid && leagues.some((l) => l.league_id === urlLid) ? urlLid : null;
-			if (validUrlLid) {
-				setActiveLeagueCookie(cookies, validUrlLid);
-			}
+			const rawUrlLid = url.searchParams.get('league_id')?.trim() || '';
+			const validUrlLid =
+				UUID_REGEX.test(rawUrlLid) && leagues.some((l) => l.league_id === rawUrlLid)
+					? rawUrlLid
+					: null;
 			const cookieLid = readActiveLeagueCookie(cookies);
-			activeLeagueId =
-				validUrlLid ||
-				(cookieLid && leagues.some((l) => l.league_id === cookieLid) ? cookieLid : null) ||
-				leagues[0]?.league_id ||
-				null;
+			const validCookieLid =
+				cookieLid && leagues.some((l) => l.league_id === cookieLid) ? cookieLid : null;
+
+			activeLeagueId = validUrlLid || validCookieLid || leagues[0]?.league_id || null;
+			if (activeLeagueId && activeLeagueId !== cookieLid) {
+				setActiveLeagueCookie(cookies, activeLeagueId, url.protocol === 'https:');
+			} else if (!activeLeagueId && cookieLid) {
+				clearActiveLeagueCookie(cookies);
+			}
+		} else if (leaguesRes.status === 'rejected') {
+			const err = leaguesRes.reason;
+			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
+			if (status === 401) {
+				clearSessionCookies(cookies);
+				throw redirect(302, '/login');
+			}
 		}
 	}
 

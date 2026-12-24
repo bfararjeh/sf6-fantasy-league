@@ -1,5 +1,5 @@
 <script>
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import HoverImage from '$lib/components/HoverImage.svelte';
 	import PlayerStatCard from '$lib/components/PlayerStatCard.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
@@ -60,15 +60,19 @@
 		SoundManager.play('button');
 	}
 
+	let playerDetailSeq = 0;
+
 	/**
 	 * @param {import('$lib/types.js').PlayerRow} player
 	 */
 	async function openPlayerDetail(player) {
+		const seq = ++playerDetailSeq;
 		selectedPlayer = player;
 		detailError = '';
 		const name = player.name;
 
 		if (name in timelineCache) {
+			detailLoading = false;
 			SoundManager.play('button');
 			return;
 		}
@@ -77,16 +81,20 @@
 		try {
 			/** @type {{ timeline?: import('$lib/types.js').TimelineEntry[] }} */
 			const res = await apiRequest(`/api/events/player-timeline/${encodeURIComponent(name)}`);
+			if (seq !== playerDetailSeq) return;
 			timelineCache = {
 				...timelineCache,
 				[name]: res.timeline || [],
 			};
 			SoundManager.play('button');
 		} catch (err) {
+			if (seq !== playerDetailSeq) return;
 			const msg = err instanceof Error ? err.message : String(err);
 			detailError = `Failed to load history: ${msg}`;
 		} finally {
-			detailLoading = false;
+			if (seq === playerDetailSeq) {
+				detailLoading = false;
+			}
 		}
 	}
 
@@ -94,7 +102,21 @@
 </script>
 
 <!-- markup -->
-{#if !selectedPlayer}
+{#if data.loadError}
+	<div class="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
+		<p class="max-w-120 text-[16px] text-[#FFD700]">{data.loadError}</p>
+		<button
+			type="button"
+			class="btn-a px-5"
+			onclick={() => {
+				SoundManager.play('button');
+				invalidateAll();
+			}}
+		>
+			Retry
+		</button>
+	</div>
+{:else if !selectedPlayer}
 	<div class="flex-1 overflow-y-auto px-4 py-3.75 sm:px-12.5">
 		<div class="mx-auto flex max-w-275 flex-col items-center gap-6 sm:gap-12.5">
 			<!-- header + controls -->

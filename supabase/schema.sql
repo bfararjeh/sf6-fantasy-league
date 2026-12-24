@@ -164,7 +164,8 @@ CREATE TABLE IF NOT EXISTS public.teams (
 	CONSTRAINT teams_pkey PRIMARY KEY (team_id),
 	CONSTRAINT teams_league_id_team_owner_key UNIQUE (league_id, team_owner),
 	CONSTRAINT teams_league_id_fkey FOREIGN KEY (league_id) REFERENCES public.leagues (league_id) ON UPDATE CASCADE ON DELETE CASCADE,
-	CONSTRAINT teams_team_owner_fkey FOREIGN KEY (team_owner) REFERENCES public.managers (user_id) ON UPDATE CASCADE ON DELETE CASCADE
+	CONSTRAINT teams_team_owner_fkey FOREIGN KEY (team_owner) REFERENCES public.managers (user_id) ON UPDATE CASCADE ON DELETE CASCADE,
+	CONSTRAINT teams_league_member_fkey FOREIGN KEY (league_id, team_owner) REFERENCES public.league_members (league_id, user_id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS public.team_players (
@@ -252,6 +253,7 @@ CREATE INDEX IF NOT EXISTS idx_trade_requests_league_initiator_receiver ON publi
 CREATE INDEX IF NOT EXISTS idx_trade_requests_receiver_id ON public.trade_requests USING btree (receiver_id);
 CREATE INDEX IF NOT EXISTS idx_trade_requests_receiver_player ON public.trade_requests USING btree (receiver_player);
 CREATE INDEX IF NOT EXISTS idx_trade_requests_trade_window_id ON public.trade_requests USING btree (trade_window_id);
+CREATE UNIQUE INDEX IF NOT EXISTS trade_requests_unique_pending_idx ON public.trade_requests USING btree (league_id, trade_window_id, initiator_id, receiver_id, initiator_player, receiver_player);
 CREATE INDEX IF NOT EXISTS idx_trades_initiator_id ON public.trades USING btree (initiator_id);
 CREATE INDEX IF NOT EXISTS idx_trades_initiator_player ON public.trades USING btree (initiator_player);
 CREATE INDEX IF NOT EXISTS idx_trades_league_id ON public.trades USING btree (league_id);

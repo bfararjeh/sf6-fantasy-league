@@ -13,6 +13,11 @@ CREATE TRIGGER trg_event_complete_to_true
 	EXECUTE FUNCTION public.league_events_to_history();
 
 -- public.league_chat
+CREATE TRIGGER trg_force_league_chat_created_at
+	BEFORE INSERT ON public.league_chat
+	FOR EACH ROW
+	EXECUTE FUNCTION public.force_league_chat_created_at();
+
 CREATE TRIGGER league_chat_after_insert_broadcast
 	AFTER INSERT ON public.league_chat
 	FOR EACH ROW

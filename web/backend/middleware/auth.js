@@ -7,18 +7,24 @@ const MAX_AUTH_CACHE_ENTRIES = 500;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Extracts an optional requested league UUID from query, body, or `x-league-id` header.
+ * Extracts an optional requested league UUID from query or `x-league-id` header.
+ * Distinguishes "not supplied" from "supplied with malformed syntax".
  *
  * @param {import('express').Request} req
- * @returns {string | null}
+ * @returns {{ leagueId: string | null, invalid: boolean }}
  */
-function extractRequestedLeagueId(req) {
-	const raw =
-		(typeof req.query?.league_id === 'string' && req.query.league_id) ||
-		(typeof req.headers['x-league-id'] === 'string' && req.headers['x-league-id']) ||
-		'';
-	const trimmed = raw.trim();
-	return UUID_REGEX.test(trimmed) ? trimmed : null;
+export function extractRequestedLeagueId(req) {
+	const rawQuery = typeof req.query?.league_id === 'string' ? req.query.league_id.trim() : '';
+	const rawHeader =
+		typeof req.headers['x-league-id'] === 'string' ? req.headers['x-league-id'].trim() : '';
+	const raw = rawQuery || rawHeader;
+	if (!raw) {
+		return { leagueId: null, invalid: false };
+	}
+	if (!UUID_REGEX.test(raw)) {
+		return { leagueId: null, invalid: true };
+	}
+	return { leagueId: raw, invalid: false };
 }
 
 /**
@@ -57,6 +63,31 @@ export function evictAuthToken(accessToken) {
 	if (accessToken) {
 		verifiedTokenCache.delete(accessToken);
 	}
+}
+
+/**
+ * Removes all cached tokens belonging to a user (e.g. global logout or password change).
+ *
+ * @param {string | null | undefined} userId
+ */
+export function evictUserTokens(userId) {
+	if (!userId) return;
+	for (const [token, entry] of verifiedTokenCache) {
+		if (entry.userId === userId) {
+			verifiedTokenCache.delete(token);
+		}
+	}
+}
+
+/**
+ * Returns the cached `userId` for an already-verified token if present, without extending TTL.
+ *
+ * @param {string} accessToken
+ * @returns {string | null}
+ */
+export function getCachedTokenUserId(accessToken) {
+	if (!accessToken) return null;
+	return verifiedTokenCache.get(accessToken)?.userId ?? null;
 }
 
 /**
@@ -174,8 +205,11 @@ export async function requireAuth(req, res, next) {
 		}
 
 		// Still create a fresh per-request Supabase client so Postgres RLS always runs under this user's real JWT.
+		const { leagueId: requestedLeagueId, invalid } = extractRequestedLeagueId(req);
+		if (invalid) {
+			return res.status(400).json({ error: 'Invalid league_id format.' });
+		}
 		const supabase = getSupabaseClient(accessToken);
-		const requestedLeagueId = extractRequestedLeagueId(req);
 		req.baseService = new BaseService(
 			supabase,
 			userId,

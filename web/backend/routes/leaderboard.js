@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getBaseService, requireAuth } from '../middleware/auth.js';
 import { LeaderboardService } from '../services/leaderboardService.js';
+import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -43,7 +44,7 @@ router.get('/global', async (req, res, next) => {
 		]);
 		res.json({ global_stats, leaderboard, hall_of_fame });
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 

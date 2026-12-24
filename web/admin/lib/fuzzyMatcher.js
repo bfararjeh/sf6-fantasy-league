@@ -22,13 +22,18 @@ export function stripSponsorPrefix(name) {
 	if (!name) return '';
 	let cleaned = String(name).trim();
 
-	// Strip leading bracketed tags like "[DFM] Fuudo" or "(REJECT) Tokido"
-	cleaned = cleaned.replace(/^[[(][^\])]+[\])]\s*/, '');
+	// Strip all leading bracketed/parenthesized tags like "[DFM] (REJECT) Fuudo"
+	while (/^[[(][^\])]+[\])]\s*/.test(cleaned)) {
+		cleaned = cleaned.replace(/^[[(][^\])]+[\])]\s*/, '');
+	}
 
-	// Strip sponsor delimiter prefixes like "REJECT | AngryBird" or "DFM/Itabashi"
-	const pipeMatch = cleaned.match(/^[^|/]{1,20}\s*[|/]\s*(.+)$/);
-	if (pipeMatch && pipeMatch[1].trim().length > 0) {
-		cleaned = pipeMatch[1].trim();
+	// Strip single, multi-sponsor, and long pro team prefixes like "Bandits | Red Bull | MenaRD" or "DFM/Itabashi"
+	const segments = cleaned
+		.split(/[|/]/)
+		.map((s) => s.trim())
+		.filter(Boolean);
+	if (segments.length > 1) {
+		cleaned = segments[segments.length - 1];
 	}
 
 	return cleaned.trim();
@@ -57,9 +62,11 @@ export function parsePlayerInput(rawText) {
 		.map((line) => line.trim())
 		.filter((line) => line.length > 0)
 		.map((line) => {
-			// Strip optional leading placement prefixes like "1. Tokido", "2) MenaRD", "3 - Punk", "4\tBig Bird"
-			// without chopping numeric tags such as "801 Strider".
-			const stripped = line.replace(/^#?\d{1,2}\s*(?:[.):-]|\t)\s*/, '').trim();
+			// Strip optional leading placement/range prefixes like "1. Tokido", "5-6. Big Bird", "3 - Punk", "4\tBig Bird"
+			// without chopping numeric/hyphenated tags such as "801 Strider" or "7-Eleven".
+			const stripped = line
+				.replace(/^#?\d{1,3}(?:\s*[-–]\s*\d{1,3})?(?:st|nd|rd|th)?\s*(?:[.):]|\t|-\s)\s*/i, '')
+				.trim();
 			return stripped || line;
 		});
 }
@@ -148,8 +155,13 @@ export function inferMaxPlacement(tierDist, tier = null) {
 
 	if (scoringRanks.length === 0) return 0;
 	const maxStart = scoringRanks[scoringRanks.length - 1];
+	if (maxStart >= 65) return 128;
 	if (maxStart >= 49) return 64;
+	if (maxStart >= 33) return 48;
 	if (maxStart >= 25) return 32;
+	if (maxStart >= 17) return 24;
+	if (maxStart >= 13) return 16;
+	if (maxStart >= 9) return 12;
 	if (maxStart >= 7) return 8;
 	return maxStart;
 }

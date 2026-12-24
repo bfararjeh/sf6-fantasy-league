@@ -739,6 +739,8 @@ BEGIN
     RAISE EXCEPTION 'Receiver does not own %!', p_receiver_player;
   END IF;
 
+  PERFORM pg_advisory_xact_lock((hashtext(p_league_id::text || '|req|' || v_uid::text))::bigint);
+
   SELECT COUNT(*) INTO v_init_trades
   FROM public.trades tr
   WHERE tr.league_id = p_league_id
@@ -810,10 +812,7 @@ BEGIN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  IF p_league_id IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.league_members lm
-    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
-  ) THEN
+  IF p_league_id IS NULL THEN
     RAISE EXCEPTION 'You are not in this league!';
   END IF;
 
@@ -821,6 +820,17 @@ BEGIN
   FROM public.leagues l
   WHERE l.league_id = p_league_id
   FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'You are not in this league!';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are not in this league!';
+  END IF;
 
   IF COALESCE(v_draft_complete, false) IS TRUE THEN
     RAISE EXCEPTION 'Cannot create a team after the draft is complete.';
@@ -1418,10 +1428,7 @@ BEGIN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  IF p_league_id IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.league_members lm
-    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
-  ) THEN
+  IF p_league_id IS NULL THEN
     RAISE EXCEPTION 'User is not in this league.';
   END IF;
 
@@ -1431,7 +1438,18 @@ BEGIN
   WHERE l.league_id = p_league_id
   FOR UPDATE;
 
-  IF NOT FOUND OR v_locked THEN
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'User is not in this league.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'User is not in this league.';
+  END IF;
+
+  IF v_locked THEN
     RAISE EXCEPTION 'You cannot leave a league once the draft has begun.';
   END IF;
 
@@ -1676,10 +1694,7 @@ BEGIN
     RAISE EXCEPTION 'Unauthorized';
   END IF;
 
-  IF p_league_id IS NULL OR NOT EXISTS (
-    SELECT 1 FROM public.league_members lm
-    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
-  ) THEN
+  IF p_league_id IS NULL THEN
     RAISE EXCEPTION 'You are not in this league!';
   END IF;
 
@@ -1687,6 +1702,17 @@ BEGIN
   FROM public.leagues l
   WHERE l.league_id = p_league_id
   FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'You are not in this league!';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.league_members lm
+    WHERE lm.league_id = p_league_id AND lm.user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'You are not in this league!';
+  END IF;
 
   IF COALESCE(v_draft_complete, false) IS TRUE THEN
     RAISE EXCEPTION 'Cannot rename your team after the draft is complete.';
@@ -2259,3 +2285,38 @@ BEGIN
     AND tp.player_name = pt.player_name;
 END;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.force_league_chat_created_at()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+BEGIN
+  NEW.created_at := now();
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.start_new_season() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.start_new_season() TO service_role;
+
+REVOKE ALL ON FUNCTION public.submit_event_scores(uuid, jsonb, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_event_scores(uuid, jsonb, boolean) TO service_role;
+
+REVOKE ALL ON FUNCTION public.master_update() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.master_update() TO service_role;
+
+REVOKE ALL ON FUNCTION public.compute_global_stats() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.compute_global_stats() TO service_role;
+
+REVOKE ALL ON FUNCTION public.append_league_history(uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.append_league_history(uuid, text) TO service_role;
+
+REVOKE ALL ON FUNCTION public.update_cum_points() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.update_cum_points() TO service_role;
+
+REVOKE ALL ON FUNCTION public.update_team_points() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.update_team_points() TO service_role;
+
+REVOKE ALL ON FUNCTION public.force_league_chat_created_at() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.force_league_chat_created_at() TO service_role;

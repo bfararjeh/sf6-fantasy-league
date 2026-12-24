@@ -195,7 +195,7 @@
  * @typedef {Object} GlobalLeaderboardTeam
  * @property {number} rank
  * @property {string} team_id
- * @property {string} league_id
+ * @property {string} [league_id]
  * @property {string | null} league_name
  * @property {string} user_id
  * @property {string} username
@@ -208,7 +208,7 @@
  * @property {number} rank
  * @property {number} total_teams
  * @property {string} team_id
- * @property {string} league_id
+ * @property {string} [league_id]
  * @property {string | null} league_name
  * @property {string} teamname
  * @property {number} total_points
@@ -259,5 +259,16 @@
  * @property {string} [message]
  * @property {string} [sender]
  */
+
+/**
+ * @typedef {Object} LeagueAnalyticsPayload
+ * @property {string} league_id
+ * @property {{ events: { id: string, name: string, start_weekend: string, tier: number }[], teams: { user_id: string, manager_name: string, team_name: string, series: number[] }[] }} league_race
+ * @property {{ event_id: string, event_name: string, start_weekend: string, tier: number, mvp_user_id: string | null, mvp_manager_name: string | null, mvp_user_ids: string[], mvp_manager_names: string[], points: number }[]} event_mvps
+ * @property {{ user_id: string, manager_name: string, team_name: string, mvp_player: string | null, mvp_points: number, total_points: number }[]} team_mvps
+ * @property {{ trade_id: string, completed_at: string, initiator_id: string, initiator_name: string, initiator_player: string, receiver_id: string | null, receiver_name: string, receiver_player: string | null, note: string | null }[]} trade_value
+ */
+
+export {};
 
 export {};

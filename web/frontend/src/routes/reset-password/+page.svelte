@@ -1,7 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
-	import { goto, replaceState } from '$app/navigation';
-	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
@@ -32,7 +31,7 @@
 		if (errDesc) {
 			statusText = errDesc.replace(/\+/g, ' ');
 			statusColor = '#FFD700';
-			replaceState(page.url.pathname, {});
+			window.history.replaceState({}, '', window.location.pathname);
 			return () => {
 				if (redirectTimer) clearTimeout(redirectTimer);
 			};
@@ -45,11 +44,12 @@
 
 		if (tok && (!type || type === 'recovery')) {
 			accessToken = tok;
-			replaceState(page.url.pathname, {});
+			window.history.replaceState({}, '', window.location.pathname);
 		} else if (tHash && (!type || type === 'recovery')) {
 			tokenHash = tHash;
-			replaceState(page.url.pathname, {});
+			window.history.replaceState({}, '', window.location.pathname);
 		} else if (pkceCode) {
+			window.history.replaceState({}, '', window.location.pathname);
 			statusText =
 				'This PKCE password reset link (?code=) cannot be verified here. Please request a new reset link from Login.';
 			statusColor = '#FFD700';

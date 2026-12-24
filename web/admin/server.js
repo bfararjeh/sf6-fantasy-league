@@ -35,15 +35,21 @@ export function isAllowedLocalHost(hostHeader) {
 
 /**
  * Blocks cross-site state-changing browser requests using `Origin` header validation.
+ * When `hostHeader` is supplied, requires exact protocol (`http:`) and `host:port` match.
  *
  * @param {string | undefined} originHeader
+ * @param {string | undefined} [hostHeader]
  * @returns {boolean}
  */
-export function isAllowedOrigin(originHeader) {
+export function isAllowedOrigin(originHeader, hostHeader = undefined) {
 	// Same-origin non-browser tools (curl / Node fetch) omit Origin; browsers include it on POST.
 	if (!originHeader) return true;
 	try {
 		const url = new URL(originHeader);
+		if (url.protocol !== 'http:') return false;
+		if (hostHeader) {
+			return url.host === hostHeader;
+		}
 		return url.hostname === '127.0.0.1' || url.hostname === 'localhost';
 	} catch {
 		return false;
@@ -58,19 +64,36 @@ export function isAllowedOrigin(originHeader) {
  */
 export function createAdminApp(clientProvider = getAdminClient) {
 	const app = express();
-	app.use(express.json({ limit: '1mb' }));
 
-	// Localhost-only guard against DNS rebinding, framing, and cross-site requests
+	// Localhost-only guard against DNS rebinding, framing, cross-port CSRF, and non-JSON mutations
 	app.use((req, res, next) => {
 		res.setHeader('X-Frame-Options', 'DENY');
 		if (!isAllowedLocalHost(req.headers.host)) {
 			return res.status(403).json({ error: 'Forbidden host' });
 		}
-		if (req.method !== 'GET' && req.method !== 'HEAD' && !isAllowedOrigin(req.headers.origin)) {
-			return res.status(403).json({ error: 'Forbidden origin' });
+		if (req.method !== 'GET' && req.method !== 'HEAD') {
+			const secFetchSite = req.headers['sec-fetch-site'];
+			if (
+				typeof secFetchSite === 'string' &&
+				secFetchSite !== 'same-origin' &&
+				secFetchSite !== 'none'
+			) {
+				return res.status(403).json({ error: 'Forbidden fetch site' });
+			}
+			if (!isAllowedOrigin(req.headers.origin, req.headers.host)) {
+				return res.status(403).json({ error: 'Forbidden origin' });
+			}
+			if (req.path.startsWith('/api/')) {
+				const contentType = req.headers['content-type'] || '';
+				if (!contentType.toLowerCase().includes('application/json')) {
+					return res.status(415).json({ error: 'Content-Type must be application/json' });
+				}
+			}
 		}
 		return next();
 	});
+
+	app.use(express.json({ limit: '1mb' }));
 
 	app.get('/api/health', (_req, res) => {
 		try {
@@ -268,6 +291,16 @@ export function createAdminApp(clientProvider = getAdminClient) {
 	});
 
 	app.use(express.static(PUBLIC_DIR));
+
+	app.use(
+		/** @param {unknown} err @param {import('express').Request} _req @param {import('express').Response} res @param {import('express').NextFunction} next */
+		(err, _req, res, next) => {
+			if (err && typeof err === 'object' && 'type' in err && err.type === 'entity.parse.failed') {
+				return res.status(400).json({ error: 'Invalid JSON request body.' });
+			}
+			return next(err);
+		},
+	);
 
 	return app;
 }

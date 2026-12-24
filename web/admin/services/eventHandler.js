@@ -6,19 +6,31 @@ function parseDateParts(dateStr) {
 	const trimmed = String(dateStr ?? '').trim();
 
 	// Accept DD-MM-YYYY (legacy CLI format) or YYYY-MM-DD (HTML <input type="date">)
+	let yyyy = '';
+	let mm = '';
+	let dd = '';
 	let match = trimmed.match(/^(\d{2})-(\d{2})-(\d{4})$/);
 	if (match) {
-		const [, dd, mm, yyyy] = match;
-		return { yyyy, mm, dd };
+		[, dd, mm, yyyy] = match;
+	} else {
+		match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+		if (match) {
+			[, yyyy, mm, dd] = match;
+		}
 	}
 
-	match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-	if (match) {
-		const [, yyyy, mm, dd] = match;
-		return { yyyy, mm, dd };
+	if (!yyyy) {
+		throw new Error('Invalid date format. Use DD-MM-YYYY or YYYY-MM-DD.');
 	}
 
-	throw new Error('Invalid date format. Use DD-MM-YYYY or YYYY-MM-DD.');
+	const y = Number(yyyy);
+	const m = Number(mm);
+	const d = Number(dd);
+	const check = new Date(Date.UTC(y, m - 1, d));
+	if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) {
+		throw new Error(`Invalid calendar date "${trimmed}".`);
+	}
+	return { yyyy, mm, dd };
 }
 
 /**
@@ -31,18 +43,33 @@ function normalizeUtcOffset(offsetStr) {
 		return '+00:00';
 	}
 
-	if (/^[+-]\d{2}:\d{2}$/.test(raw)) {
-		return raw;
+	let sign = '+';
+	let hoursNum = 0;
+	let minsNum = 0;
+	const fullMatch = raw.match(/^([+-])(\d{2}):(\d{2})$/);
+	if (fullMatch) {
+		sign = fullMatch[1];
+		hoursNum = Number(fullMatch[2]);
+		minsNum = Number(fullMatch[3]);
+	} else {
+		const intMatch = raw.match(/^([+-]?)(\d{1,2})$/);
+		if (!intMatch) {
+			throw new Error('Invalid UTC offset. Use formats like +00:00, -08:00, or +09:00.');
+		}
+		sign = intMatch[1] || '+';
+		hoursNum = Number(intMatch[2]);
 	}
 
-	const intMatch = raw.match(/^([+-]?)(\d{1,2})$/);
-	if (intMatch) {
-		const sign = intMatch[1] || '+';
-		const hours = intMatch[2].padStart(2, '0');
-		return `${sign}${hours}:00`;
+	if (
+		minsNum > 59 ||
+		hoursNum > 14 ||
+		(hoursNum === 14 && minsNum > 0) ||
+		(sign === '-' && (hoursNum > 12 || (hoursNum === 12 && minsNum > 0)))
+	) {
+		throw new Error('Invalid UTC offset. Offset must be between -12:00 and +14:00.');
 	}
 
-	throw new Error('Invalid UTC offset. Use formats like +00:00, -08:00, or +09:00.');
+	return `${sign}${String(hoursNum).padStart(2, '0')}:${String(minsNum).padStart(2, '0')}`;
 }
 
 /**
@@ -61,7 +88,12 @@ export function buildEventTimestamps(startDateStr, endDateStr, utcOffset = '+00:
 	const startWeekend = `${start.yyyy}-${start.mm}-${start.dd}T00:00:00${offset}`;
 	const endDate = `${end.yyyy}-${end.mm}-${end.dd}T23:59:59${offset}`;
 
-	if (Date.parse(endDate) < Date.parse(startWeekend)) {
+	const startMs = Date.parse(startWeekend);
+	const endMs = Date.parse(endDate);
+	if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+		throw new Error('Invalid event timestamps.');
+	}
+	if (endMs < startMs) {
 		throw new Error('End date cannot be earlier than start date.');
 	}
 
@@ -131,7 +163,8 @@ export async function appendEvent(client, { name, tier, startDate, endDate, utcO
 		utcOffset,
 	);
 
-	const image = `${trimmedName.replace(/ /g, '_')}.webp`;
+	const safeSlug = trimmedName.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'event';
+	const image = `${safeSlug}.webp`;
 
 	const { data, error } = await client
 		.from('events')

@@ -1,9 +1,14 @@
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const NOT_FOUND_TTL_MS = 30 * 1000;
 const MAX_CACHE_ENTRIES = 200;
+const MAX_CACHE_BYTES = 32 * 1024 * 1024;
 
 export class ImageCacheService {
 	/** @type {Map<string, { buffer: Buffer, etag: string, contentType: string, cachedAt: number }>} */
 	static _cache = new Map();
+	/** @type {Map<string, number>} */
+	static _notFoundCache = new Map();
+	static _totalBytes = 0;
 
 	/**
 	 * @param {string} bucket
@@ -19,7 +24,13 @@ export class ImageCacheService {
 	 * @param {string} filename
 	 */
 	static invalidate(bucket, filename) {
-		this._cache.delete(this._key(bucket, filename));
+		const key = this._key(bucket, filename);
+		const existing = this._cache.get(key);
+		if (existing) {
+			this._totalBytes = Math.max(0, this._totalBytes - existing.buffer.length);
+			this._cache.delete(key);
+		}
+		this._notFoundCache.delete(key);
 	}
 
 	/**
@@ -27,13 +38,31 @@ export class ImageCacheService {
 	 * @param {{ buffer: Buffer, etag: string, contentType: string, cachedAt: number }} value
 	 */
 	static _setEntry(key, value) {
-		if (this._cache.has(key)) {
+		const incomingBytes = value.buffer.length;
+		if (incomingBytes > MAX_CACHE_BYTES) return;
+
+		const existing = this._cache.get(key);
+		if (existing) {
+			this._totalBytes = Math.max(0, this._totalBytes - existing.buffer.length);
 			this._cache.delete(key);
-		} else if (this._cache.size >= MAX_CACHE_ENTRIES) {
-			const oldestKey = this._cache.keys().next().value;
-			if (oldestKey !== undefined) this._cache.delete(oldestKey);
 		}
+
+		while (
+			this._cache.size >= MAX_CACHE_ENTRIES ||
+			(this._cache.size > 0 && this._totalBytes + incomingBytes > MAX_CACHE_BYTES)
+		) {
+			const oldestKey = this._cache.keys().next().value;
+			if (oldestKey === undefined) break;
+			const oldest = this._cache.get(oldestKey);
+			if (oldest) {
+				this._totalBytes = Math.max(0, this._totalBytes - oldest.buffer.length);
+			}
+			this._cache.delete(oldestKey);
+		}
+
 		this._cache.set(key, value);
+		this._totalBytes += incomingBytes;
+		this._notFoundCache.delete(key);
 	}
 
 	/**
@@ -48,8 +77,16 @@ export class ImageCacheService {
 	 */
 	static async getImageWithCache(baseService, bucket, filename) {
 		const key = this._key(bucket, filename);
-		const entry = this._cache.get(key);
 		const now = Date.now();
+		const missingUntil = this._notFoundCache.get(key);
+		if (missingUntil && missingUntil > now) {
+			return null;
+		}
+		if (missingUntil) {
+			this._notFoundCache.delete(key);
+		}
+
+		const entry = this._cache.get(key);
 
 		if (entry) {
 			if (now - entry.cachedAt < CACHE_TTL_MS) {
@@ -78,6 +115,11 @@ export class ImageCacheService {
 			};
 		}
 
+		if (this._notFoundCache.size >= 500) {
+			const oldestMissing = this._notFoundCache.keys().next().value;
+			if (oldestMissing !== undefined) this._notFoundCache.delete(oldestMissing);
+		}
+		this._notFoundCache.set(key, now + NOT_FOUND_TTL_MS);
 		return null;
 	}
 }

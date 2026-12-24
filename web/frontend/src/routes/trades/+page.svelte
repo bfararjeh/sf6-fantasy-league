@@ -69,6 +69,7 @@
 				utpSelectedMy = null;
 				utpHoveredPlayer = null;
 				utpSearch = '';
+				confirmModal.open = false;
 			});
 		}
 		prevLeagueId = lid;
@@ -95,9 +96,14 @@
 		action: null,
 	});
 
+	let tradesRefreshSeq = 0;
+
 	async function refreshTrades() {
+		const seq = ++tradesRefreshSeq;
+		const reqLid = sessionStore.activeLeagueId ?? null;
 		/** @type {{ in_league?: boolean, draft_complete?: boolean, standings?: import('$lib/types.js').StandingEntry[], windows?: import('$lib/types.js').TradeWindow[], history?: import('$lib/types.js').TradeRow[], requests?: import('$lib/types.js').TradeRequest[], pool_players?: import('$lib/types.js').PlayerRow[] }} */
 		const res = await apiRequest('/api/trades');
+		if (seq !== tradesRefreshSeq || (reqLid && sessionStore.activeLeagueId !== reqLid)) return;
 		loadError = null;
 		standings = res.standings || [];
 		windows = res.windows || [];

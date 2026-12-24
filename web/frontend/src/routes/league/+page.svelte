@@ -131,6 +131,7 @@
 				formerExpanded = false;
 				postDraftShowFeed = true;
 				lastPickTurnKey = null;
+				confirmModal.open = false;
 			});
 		}
 		prevLeagueId = lid;
@@ -656,15 +657,19 @@
 		return `${player.id}|${player.joined_at}|${player.left_at || ''}`;
 	}
 
+	let statTimelineSeq = 0;
+
 	/**
 	 * @param {import('$lib/types.js').TeamPlayerSummary} player
 	 */
 	async function openPostDraftStat(player) {
+		const seq = ++statTimelineSeq;
 		postDraftShowFeed = false;
 		selectedStatPlayer = player;
 		const id = player.id;
 		const cacheKey = getStatCacheKey(player);
 		if (cacheKey in statTimelineCache) {
+			statLoading = false;
 			SoundManager.play('button');
 			return;
 		}
@@ -677,16 +682,20 @@
 			const qs = queryParts.length ? `?${queryParts.join('&')}` : '';
 			/** @type {{ timeline?: import('$lib/types.js').TimelineEntry[] }} */
 			const res = await apiRequest(`/api/events/player-timeline/${encodeURIComponent(id)}${qs}`);
+			if (seq !== statTimelineSeq) return;
 			statTimelineCache = {
 				...statTimelineCache,
 				[cacheKey]: res.timeline || [],
 			};
 			SoundManager.play('button');
 		} catch (err) {
+			if (seq !== statTimelineSeq) return;
 			const msg = err instanceof Error ? err.message : String(err);
 			sessionStore.setStatus(`Failed to load history: ${msg}`, 2);
 		} finally {
-			statLoading = false;
+			if (seq === statTimelineSeq) {
+				statLoading = false;
+			}
 		}
 	}
 </script>

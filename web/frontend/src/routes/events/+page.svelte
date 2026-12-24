@@ -1,6 +1,6 @@
 <script>
 	import { untrack } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import EmptyLogo from '$lib/components/EmptyLogo.svelte';
 	import HoverImage from '$lib/components/HoverImage.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
@@ -343,7 +343,21 @@
 </script>
 
 <!-- markup -->
-{#if !detailEvent}
+{#if data.loadError}
+	<div class="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
+		<p class="max-w-120 text-[16px] text-[#FFD700]">{data.loadError}</p>
+		<button
+			type="button"
+			class="btn-a px-5"
+			onclick={() => {
+				SoundManager.play('button');
+				invalidateAll();
+			}}
+		>
+			Retry
+		</button>
+	</div>
+{:else if !detailEvent}
 	<div
 		class="flex flex-1 flex-col items-center justify-between gap-4 overflow-y-auto px-4 py-3.75 sm:px-12.5"
 	>

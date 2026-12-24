@@ -5,23 +5,23 @@ import {
 	clearSessionCookies,
 	readActiveLeagueCookie,
 	readSessionCookies,
+	refreshSessionSingleFlight,
 	setActiveLeagueCookie,
 	setSessionCookies,
 } from '$lib/server/session.js';
-import * as api from '$lib/server/api.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const ALLOWED_PREFIXES = [
+const ALLOWED_SEGMENT_PREFIXES = [
 	'active-league',
-	'auth/',
-	'system/',
+	'auth',
+	'system',
 	'league',
-	'team/',
+	'team',
 	'leaderboard',
 	'events',
 	'trades',
-	'images/',
+	'images',
 	'health',
 ];
 
@@ -35,7 +35,7 @@ const NO_REFRESH_PATHS = new Set([
 ]);
 
 /**
- * Checks that the requested `/api/*` path stays within allowed route prefixes and avoids traversal.
+ * Checks that the requested `/api/*` path stays within allowed route segments and avoids traversal.
  *
  * @param {string} rawPath
  * @returns {boolean}
@@ -54,8 +54,11 @@ function isAllowedApiPath(rawPath) {
 	) {
 		return false;
 	}
-	const lower = rawPath.toLowerCase();
-	return ALLOWED_PREFIXES.some((prefix) => lower === prefix || lower.startsWith(prefix));
+	const lower = rawPath.replace(/\/+$/, '').toLowerCase();
+	if (!lower) return false;
+	return ALLOWED_SEGMENT_PREFIXES.some(
+		(prefix) => lower === prefix || lower.startsWith(`${prefix}/`),
+	);
 }
 
 /**
@@ -78,7 +81,7 @@ async function handleProxy(event) {
 	const rawSubpath = event.url.pathname.startsWith('/api/')
 		? event.url.pathname.slice('/api/'.length)
 		: event.params.path || '';
-	const normalizedSubpath = rawSubpath.toLowerCase();
+	const normalizedSubpath = rawSubpath.replace(/\/+$/, '').toLowerCase();
 	if (
 		!isAllowedApiPath(rawSubpath) ||
 		normalizedSubpath === 'auth/refresh' ||
@@ -87,15 +90,34 @@ async function handleProxy(event) {
 		return json({ error: 'Not found' }, { status: 404 });
 	}
 
+	const isHttps = event.url.protocol === 'https:';
 	const method = event.request.method;
 	if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {
 		const origin = event.request.headers.get('origin');
-		if (origin && origin !== event.url.origin) {
+		const secFetchSite = event.request.headers.get('sec-fetch-site');
+		const referer = event.request.headers.get('referer');
+		let sameOrigin = false;
+		if (origin) {
+			sameOrigin = origin === event.url.origin;
+		} else if (secFetchSite) {
+			sameOrigin = secFetchSite === 'same-origin';
+		} else if (referer) {
+			try {
+				sameOrigin = new URL(referer).origin === event.url.origin;
+			} catch {
+				sameOrigin = false;
+			}
+		}
+		if (!sameOrigin) {
 			return json({ error: 'Invalid origin' }, { status: 403 });
 		}
 	}
 
 	if (normalizedSubpath === 'active-league' && method === 'POST') {
+		const session = readSessionCookies(event.cookies);
+		if (!session?.access_token && !event.locals.session?.access_token) {
+			return json({ error: 'Unauthorized' }, { status: 401 });
+		}
 		const payload = /** @type {{ league_id?: string | null }} */ (
 			await event.request.json().catch(() => ({}))
 		);
@@ -104,14 +126,15 @@ async function handleProxy(event) {
 			return json({ error: 'Invalid league_id' }, { status: 400 });
 		}
 		if (lid) {
-			setActiveLeagueCookie(event.cookies, lid);
+			setActiveLeagueCookie(event.cookies, lid, isHttps);
 		} else {
 			clearActiveLeagueCookie(event.cookies);
 		}
 		return json({ active_league_id: lid });
 	}
 
-	const path = `/api/${rawSubpath}${event.url.search}`;
+	const canonicalSubpath = rawSubpath.replace(/\/+$/, '');
+	const path = `/api/${canonicalSubpath}${event.url.search}`;
 	let clientIp = null;
 	try {
 		clientIp = event.getClientAddress();
@@ -153,7 +176,7 @@ async function handleProxy(event) {
 		if (!res.ok) {
 			return json({ error: data.error || 'Login failed' }, { status: res.status });
 		}
-		setSessionCookies(event.cookies, data);
+		setSessionCookies(event.cookies, data, isHttps);
 		return json({
 			user_id: data.user_id,
 			username: data.username,
@@ -204,8 +227,8 @@ async function handleProxy(event) {
 		// attempt transparent token refresh once on 401
 		if (res.status === 401 && refreshToken && !NO_REFRESH_PATHS.has(normalizedSubpath)) {
 			try {
-				const refreshed = await api.refreshSession(refreshToken);
-				setSessionCookies(event.cookies, refreshed);
+				const refreshed = await refreshSessionSingleFlight(refreshToken);
+				setSessionCookies(event.cookies, refreshed, isHttps);
 				accessToken = refreshed.access_token;
 				refreshToken = refreshed.refresh_token;
 				refreshedAccessToken = refreshed.access_token;
@@ -234,23 +257,21 @@ async function handleProxy(event) {
 		return backendUnreachableResponse();
 	}
 
-	// binary streaming for proxied images
+	// binary streaming for proxied images (never expose refreshed JWT headers or public-cache Set-Cookie responses)
 	if (normalizedSubpath.startsWith('images/')) {
 		const buf = await res.arrayBuffer();
 		/** @type {Record<string, string>} */
 		const headers = {
 			'Content-Type': res.headers.get('content-type') || 'application/octet-stream',
-			'Cache-Control': res.ok
-				? res.headers.get('cache-control') || 'public, max-age=300'
-				: 'no-store',
+			'Cache-Control':
+				res.ok && !refreshedAccessToken
+					? res.headers.get('cache-control') || 'public, max-age=300'
+					: 'private, no-store',
 		};
 		const nosniff = res.headers.get('x-content-type-options');
 		if (nosniff) headers['X-Content-Type-Options'] = nosniff;
 		const csp = res.headers.get('content-security-policy');
 		if (csp) headers['Content-Security-Policy'] = csp;
-		if (refreshedAccessToken) {
-			headers['x-refreshed-access-token'] = refreshedAccessToken;
-		}
 		return new Response(buf, {
 			status: res.status,
 			headers,
@@ -263,7 +284,7 @@ async function handleProxy(event) {
 	}
 	if (res.ok && method === 'POST') {
 		if (normalizedSubpath === 'league/create' && typeof data?.league_id === 'string') {
-			setActiveLeagueCookie(event.cookies, data.league_id);
+			setActiveLeagueCookie(event.cookies, data.league_id, isHttps);
 		} else if (
 			normalizedSubpath === 'league/join' &&
 			body &&
@@ -271,7 +292,7 @@ async function handleProxy(event) {
 			'league_id' in body &&
 			typeof body.league_id === 'string'
 		) {
-			setActiveLeagueCookie(event.cookies, body.league_id.trim());
+			setActiveLeagueCookie(event.cookies, body.league_id.trim(), isHttps);
 		} else if (normalizedSubpath === 'league/leave') {
 			clearActiveLeagueCookie(event.cookies);
 		} else if (normalizedSubpath === 'auth/reset-password') {

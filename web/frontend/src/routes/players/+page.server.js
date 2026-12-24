@@ -1,10 +1,18 @@
+import { redirect } from '@sveltejs/kit';
 import * as api from '$lib/server/api.js';
-import { readActiveLeagueCookie } from '$lib/server/session.js';
+import { clearSessionCookies } from '$lib/server/session.js';
 
-/** @type {import('./$types').PageServerLoad} */
-export async function load({ locals, cookies, url }) {
+/**
+ * `/players` loader providing:
+ * - `data.players`: full pro player pool (`{ name, region, cum_points, qualified }[]`)
+ * - `data.owners`: active league ownership map (`Record<player_name, manager_name>`)
+ * - `data.loadError`: error string or `null`
+ *
+ * @type {import('./$types').PageServerLoad}
+ */
+export async function load({ locals, cookies, parent }) {
 	const session = locals.session;
-	const leagueId = url.searchParams.get('league_id') || readActiveLeagueCookie(cookies);
+	const { activeLeagueId: leagueId } = await parent();
 	/** @type {import('$lib/types.js').PlayerRow[]} */
 	let players = [];
 	/** @type {Record<string, string>} */
@@ -18,6 +26,11 @@ export async function load({ locals, cookies, url }) {
 			players = res.players || [];
 			owners = res.owners || {};
 		} catch (err) {
+			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
+			if (status === 401) {
+				clearSessionCookies(cookies);
+				throw redirect(302, '/login');
+			}
 			players = [];
 			owners = {};
 			loadError = err instanceof Error ? err.message : 'Failed to load players.';

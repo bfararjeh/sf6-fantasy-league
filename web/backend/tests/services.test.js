@@ -12,6 +12,12 @@ import { LeaderboardService } from '../services/leaderboardService.js';
 import { EventService } from '../services/eventService.js';
 import { getSupabaseClient } from '../db/supabaseClient.js';
 import { createApp } from '../server.js';
+import { AuthService } from '../services/authService.js';
+import {
+	evictUserTokens,
+	extractRequestedLeagueId,
+	getCachedTokenUserId,
+} from '../middleware/auth.js';
 
 /**
  * Builds an in-memory mock BaseService + PostgREST query builder for unit tests.
@@ -965,4 +971,95 @@ test('LeaderboardService.getLeagueAnalytics scopes score_history to roster playe
 	assert.equal(zeroedMvp?.mvp_player, null);
 	assert.equal(zeroedMvp?.mvp_points, 0);
 	assert.equal(analytics.event_mvps[0].mvp_manager_name, 'Alice');
+});
+
+test('red-team regression guards: strict image filenames, non-string passwords, malformed league_id, and global 401 propagation', async () => {
+	const app = createApp();
+	const server = app.listen(0);
+	const address = server.address();
+	const port = typeof address === 'object' && address ? address.port : 0;
+
+	try {
+		const queryInjectRes = await fetch(`http://127.0.0.1:${port}/api/images/events/evo.webp%3F1`);
+		assert.equal(queryInjectRes.status, 400);
+		const fragInjectRes = await fetch(`http://127.0.0.1:${port}/api/images/events/evo.webp%23x`);
+		assert.equal(fragInjectRes.status, 400);
+		const svgRes = await fetch(`http://127.0.0.1:${port}/api/images/events/evo.svg`);
+		assert.equal(svgRes.status, 400);
+	} finally {
+		server.close();
+	}
+
+	await assert.rejects(
+		() =>
+			AuthService.updatePasswordWithToken(
+				'tok',
+				/** @type {string} */ (/** @type {unknown} */ ({})),
+			),
+		/at least 8 characters/,
+	);
+	await assert.rejects(
+		() =>
+			AuthService.completePasswordReset({
+				tokenHash: 'hash',
+				newPassword: /** @type {string} */ (/** @type {unknown} */ ({})),
+			}),
+		/at least 8 characters/,
+	);
+
+	assert.deepEqual(
+		extractRequestedLeagueId(
+			/** @type {import('express').Request} */ (
+				/** @type {unknown} */ ({
+					query: {},
+					headers: { 'x-league-id': 'not-a-uuid' },
+				})
+			),
+		),
+		{ leagueId: null, invalid: true },
+	);
+	assert.deepEqual(
+		extractRequestedLeagueId(
+			/** @type {import('express').Request} */ (
+				/** @type {unknown} */ ({
+					query: { league_id: 'bad' },
+					headers: { 'x-league-id': '11111111-1111-1111-1111-111111111111' },
+				})
+			),
+		),
+		{ leagueId: null, invalid: true },
+	);
+	assert.deepEqual(
+		extractRequestedLeagueId(
+			/** @type {import('express').Request} */ (
+				/** @type {unknown} */ ({
+					query: {},
+					headers: { 'x-league-id': '11111111-1111-1111-1111-111111111111' },
+				})
+			),
+		),
+		{ leagueId: '11111111-1111-1111-1111-111111111111', invalid: false },
+	);
+
+	evictUserTokens('u1');
+	assert.equal(getCachedTokenUserId('nonexistent'), null);
+
+	const expiredBase = makeMockBase();
+	expiredBase.supabase.rpc = /** @type {import('../types.js').SupabaseClient['rpc']} */ (
+		/** @type {unknown} */ (
+			async () => ({
+				data: null,
+				error: { message: 'JWT expired', code: 'PGRST301' },
+			})
+		)
+	);
+	const lb = new LeaderboardService(expiredBase);
+	await assert.rejects(
+		() => lb.getGlobalLeaderboard(50),
+		(/** @type {unknown} */ err) => {
+			const httpErr = /** @type {Error & { status?: number }} */ (err);
+			assert.equal(httpErr.status, 401);
+			return true;
+		},
+	);
 });

@@ -189,12 +189,11 @@ export class LeaderboardService {
 	 * @returns {Promise<import('../types.js').GlobalLeaderboardPayload>}
 	 */
 	async getGlobalLeaderboard(limit = 50) {
-		const { data, error } = await this.supabase.rpc('get_global_leaderboard', {
-			p_limit: limit,
-		});
-		if (error) {
-			throw new Error(error.message);
-		}
+		const data = await this.base.verifyQuery(
+			this.supabase.rpc('get_global_leaderboard', {
+				p_limit: limit,
+			}),
+		);
 		return /** @type {import('../types.js').GlobalLeaderboardPayload} */ (
 			data || { total_teams: 0, top_teams: [], my_ranks: [] }
 		);

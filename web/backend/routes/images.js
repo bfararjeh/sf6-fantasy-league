@@ -1,10 +1,21 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { getSupabaseClient } from '../db/supabaseClient.js';
 import { BaseService } from '../services/baseService.js';
 import { ImageCacheService } from '../services/imageCacheService.js';
 
 const router = Router();
 const SAFE_IMAGE_TYPES = new Set(['image/webp', 'image/png', 'image/jpeg']);
+const EVENT_FILENAME_REGEX = /^[a-zA-Z0-9._-]+\.(webp|png|jpe?g)$/i;
+
+const imageLimiter = rateLimit({
+	windowMs: 60 * 1000,
+	max: 120,
+	standardHeaders: true,
+	legacyHeaders: false,
+	skip: () => process.env.NODE_ENV === 'test',
+	message: { error: 'Too many image requests. Please try again shortly.' },
+});
 
 /**
  * Checks RIFF/WEBP magic bytes so non-image payloads cannot be served as images.
@@ -31,13 +42,14 @@ function getImgBaseService(req) {
 	return new BaseService(getSupabaseClient(), null, null, null);
 }
 
-router.get('/avatars/:userId', async (req, res, next) => {
+router.get('/avatars/:userId', imageLimiter, async (req, res, next) => {
 	try {
 		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-		if (!uuidRegex.test(req.params.userId)) {
+		const userId = String(req.params.userId || '');
+		if (!uuidRegex.test(userId)) {
 			return res.status(400).json({ error: 'User ID is not a valid UUID.' });
 		}
-		const filename = `${req.params.userId}.webp`;
+		const filename = `${userId}.webp`;
 		const result = await ImageCacheService.getImageWithCache(
 			getImgBaseService(req),
 			'avatars',
@@ -57,10 +69,10 @@ router.get('/avatars/:userId', async (req, res, next) => {
 	}
 });
 
-router.get('/events/:filename', async (req, res, next) => {
+router.get('/events/:filename', imageLimiter, async (req, res, next) => {
 	try {
-		const filename = req.params.filename;
-		if (!filename || filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+		const filename = String(req.params.filename || '');
+		if (!filename || filename.includes('..') || !EVENT_FILENAME_REGEX.test(filename)) {
 			return res.status(400).json({ error: 'Invalid filename.' });
 		}
 		const result = await ImageCacheService.getImageWithCache(
