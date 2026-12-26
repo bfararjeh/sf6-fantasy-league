@@ -1,5 +1,5 @@
 > [!NOTE]
-> **Legacy Archive (`v1-python`)**: This branch preserves the original Python desktop version of SF6 Fantasy League and is no longer actively maintained. The current SvelteKit + Node.js web app lives on the `main` / `web-app` branches.
+> **Legacy Archive (`v1-python`)**: This branch preserves the original Python desktop version of SF6 Fantasy League and is no longer actively maintained. The current SvelteKit + Node.js web app lives on the `main` branch.
 
 # FAQs
 
