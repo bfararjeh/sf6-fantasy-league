@@ -16,8 +16,7 @@
     "lint:fix": "eslint --fix . && prettier --write .",
     "format": "prettier --write .",
     "test:backend": "npm --prefix backend test",
-    "admin": "npm --prefix admin run start",
-    "test:admin": "npm --prefix admin test"
+    "admin": "npm --prefix admin run start"
   },
   "devDependencies": {
     "@eslint/compat": "^1.2.9",

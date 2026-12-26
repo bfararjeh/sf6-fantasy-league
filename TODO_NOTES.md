@@ -1,6 +1,6 @@
 # SF6 Fantasy League — To-Do, Future Features & Hosting Notes
 
-Everything remaining before/during the UI overhaul and production launch lives in this doc. For local setup commands, see **[README.md](../README.md)**.
+Everything remaining before/during the UI overhaul and production launch lives in this doc. For local setup commands, see **[README.md](README.md)**.
 
 ---
 
@@ -103,7 +103,7 @@ Everything remaining before/during the UI overhaul and production launch lives i
 
 ## 4. Pre-Launch Hardening & Repo Housekeeping
 
-- [ ] **Configure `update-global-stats` Cron Secrets (`SEC-05`)**: Add `GLOBAL_STATS_CRON_SECRET` in Supabase Edge Function Secrets, and add `SUPABASE_ANON_KEY` + `GLOBAL_STATS_CRON_SECRET` in GitHub Repo Actions Secrets (see [supabase/README.md](../supabase/README.md)).
+- [ ] **Configure `update-global-stats` Cron Secrets (`SEC-05`)**: Add `GLOBAL_STATS_CRON_SECRET` in Supabase Edge Function Secrets, and add `SUPABASE_ANON_KEY` + `GLOBAL_STATS_CRON_SECRET` in GitHub Repo Actions Secrets (see [supabase/README.md](supabase/README.md)).
 - [ ] **Set `BODY_SIZE_LIMIT=5M` on Railway (`XLR-01`)**: Add `BODY_SIZE_LIMIT=5M` to the Railway Frontend Service environment variables when deploying so avatars > 512 KB upload cleanly.
 - [ ] **Move Hosting Notes (Section 5 below) into personal/internal docs** outside this public repository when ready.
 - [ ] **Server-Side Realtime Relay (Optional)**: Move browser WebSocket subscriptions in `realtimeListener.js` behind a backend SSE endpoint (`/api/league/stream`) so `access_token` stays strictly inside `httpOnly` cookies.

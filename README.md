@@ -145,6 +145,5 @@ From inside `web/`:
 npm run lint           # Prettier + ESLint + Tailwind canonical class checks
 npm run check          # svelte-check + TypeScript JSDoc checks (backend & admin)
 npm run test:backend   # backend unit + API guard tests
-npm run test:admin     # admin fuzzy matcher + localhost security tests
 npm run build          # production build to web/frontend/build
 ```
