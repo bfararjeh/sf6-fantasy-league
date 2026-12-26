@@ -1,6 +1,6 @@
 import { SoundManager } from '$lib/controllers/soundManager.js';
 
-const VERSION = '2.0.0';
+const VERSION = '3.0.0';
 const SEASON = 13;
 
 /** @type {ReturnType<typeof setTimeout> | null} */
@@ -15,6 +15,8 @@ class SessionStore {
 	accessToken = $state(null);
 	/** @type {import('$lib/types.js').LeagueSummary[]} */
 	leagues = $state([]);
+	/** @type {import('$lib/types.js').HomeNotification[]} */
+	notifications = $state([]);
 	/** @type {string | null} */
 	activeLeagueId = $state(null);
 	version = VERSION;
@@ -31,24 +33,12 @@ class SessionStore {
 	avatarVersion = $state(0);
 
 	// header & modal state
-	showRefreshButton = $state(false);
-	/** @type {(() => Promise<void>) | null} */
-	refreshHandler = $state(null);
-	refreshPending = $state(false);
-	/** @type {string | null} */
-	activeHelpKey = $state(null);
-
 	settingsOpen = $state(false);
 	creditsOpen = $state(false);
-	helpOpen = $state(false);
 
 	// view status bar (0 = info white, 1 = success green, 2 = error gold)
 	statusMessage = $state('');
 	statusCode = $state(0);
-
-	// bluescreen crash state
-	/** @type {string | null} */
-	crashError = $state(null);
 
 	/**
 	 * @param {import('$lib/types.js').Session | null} session
@@ -75,18 +65,22 @@ class SessionStore {
 		this.activeLeagueId = activeLeagueId ?? null;
 	}
 
+	/**
+	 * @param {import('$lib/types.js').HomeNotification[]} notifications
+	 */
+	setNotifications(notifications) {
+		this.notifications = notifications || [];
+	}
+
 	clear() {
 		this.user = null;
 		this.userId = null;
 		this.accessToken = null;
 		this.leagues = [];
+		this.notifications = [];
 		this.activeLeagueId = null;
-		this.showRefreshButton = false;
-		this.refreshHandler = null;
-		this.activeHelpKey = null;
 		this.settingsOpen = false;
 		this.creditsOpen = false;
-		this.helpOpen = false;
 		this.statusMessage = '';
 	}
 
@@ -111,15 +105,6 @@ class SessionStore {
 
 	bumpAvatarVersion() {
 		this.avatarVersion += 1;
-	}
-
-	/**
-	 * @param {unknown} err
-	 */
-	showCrash(err) {
-		const text =
-			err instanceof Error ? `${err.name}: ${err.message}\n\n${err.stack || ''}` : String(err);
-		this.crashError = text;
 	}
 }
 

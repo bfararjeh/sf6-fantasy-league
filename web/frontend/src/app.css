@@ -21,6 +21,7 @@
 
 	--color-primary-bg: #10194d;
 	--color-base: #1e2466;
+	--color-tile-bg: #0c143d;
 	--color-card-bg: #090e2b;
 	--color-card-dark: #0d0d1a;
 	--color-btn-primary: #4200ff;
@@ -31,6 +32,9 @@
 	--color-btn-confirm: #2faf15;
 	--color-badge-red: #b0131e;
 	--color-highlight: #ffd166;
+	--color-rank-gold: #d4af37;
+	--color-rank-silver: #c0c7d6;
+	--color-rank-bronze: #b87333;
 	--color-forfeit: #ff8168;
 	--color-gain: #3ea702;
 }
@@ -228,20 +232,41 @@ body {
 	cursor: default;
 }
 
-.footer-btn {
-	background-color: #4200ff;
-	color: #ffffff;
-	font-size: 14px;
-	font-weight: 700;
-	height: 48px;
-	cursor: pointer;
-	transition: background-color 120ms ease;
+.glow-rank-gold {
+	filter: drop-shadow(0 0 14px var(--color-rank-gold));
 }
 
-.footer-btn:hover {
-	background-color: #642bff;
+/* Keeps 5-player rosters on 1 row when there is room, otherwise splits 3+2 instead of 4+1 */
+.roster-five {
+	max-width: 18rem;
 }
 
-.footer-btn:active {
-	background-color: #3900d5;
+@container (min-width: 28rem) {
+	.roster-five {
+		max-width: none;
+	}
+}
+
+@media (min-width: 64rem) {
+	.roster-five {
+		max-width: 21rem;
+	}
+
+	@container (min-width: 33.5rem) {
+		.roster-five {
+			max-width: none;
+		}
+	}
+}
+
+@media (min-width: 96rem) {
+	.roster-five {
+		max-width: 27rem;
+	}
+
+	@container (min-width: 43.5rem) {
+		.roster-five {
+			max-width: none;
+		}
+	}
 }

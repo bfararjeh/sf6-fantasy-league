@@ -76,10 +76,11 @@ export class BaseService {
 	}
 
 	/**
-	 * Center-crops any valid image buffer into a <= 512x512 square WebP (<= 200KB) and uploads it to Supabase Storage.
+	 * Center-crops any valid image buffer into a <= 512x512 square WebP (<= 200KB),
+	 * uploads it to Supabase Storage, and returns the compressed buffer.
 	 *
 	 * @param {Buffer} buffer
-	 * @returns {Promise<void>}
+	 * @returns {Promise<Buffer>}
 	 */
 	async assignAvatar(buffer) {
 		let side = 512;
@@ -140,12 +141,14 @@ export class BaseService {
 				.from(AVATAR_BUCKET)
 				.upload(fileName, compressed, {
 					contentType: 'image/webp',
+					cacheControl: '60',
 					upsert: true,
 				});
 
 			if (error) {
 				throw new Error(error.message);
 			}
+			return compressed;
 		} catch (e) {
 			const msg = e instanceof Error ? e.message : String(e);
 			throw new Error(`Avatar upload failed: ${msg}`);
@@ -188,7 +191,14 @@ export class BaseService {
 			const url = data?.publicUrl;
 			if (!url) return null;
 
-			const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+			const fetchUrl =
+				bucket === AVATAR_BUCKET ? `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}` : url;
+			const res = await fetch(
+				fetchUrl,
+				bucket === AVATAR_BUCKET
+					? { cache: 'no-store', signal: AbortSignal.timeout(10000) }
+					: { signal: AbortSignal.timeout(10000) },
+			);
 			if (!res.ok) return null;
 
 			const contentLength = Number(res.headers.get('content-length') || 0);
@@ -250,7 +260,7 @@ export class BaseService {
 	 */
 	async getMyLeagues() {
 		if (!this._leaguesPromise) {
-			/** @typedef {{ league_id: string, joined_at: string, league?: { league_id: string, league_name: string, league_owner: string, locked: boolean, draft_complete: boolean } | null }} MembershipRow */
+			/** @typedef {{ league_id: string, joined_at: string, league?: { league_id: string, league_name: string, league_owner: string, locked: boolean, draft_complete: boolean, pick_turn?: string | null } | null }} MembershipRow */
 			this._leaguesPromise = this.verifyQuery(
 				this.supabase
 					.from('league_members')
@@ -263,7 +273,8 @@ export class BaseService {
 							league_name,
 							league_owner,
 							locked,
-							draft_complete
+							draft_complete,
+							pick_turn
 						)
 					`,
 					)
@@ -281,6 +292,7 @@ export class BaseService {
 							locked: Boolean(r.league?.locked),
 							draft_complete: Boolean(r.league?.draft_complete),
 							joined_at: r.joined_at,
+							pick_turn: r.league?.pick_turn ?? null,
 						}));
 				})
 				.catch((err) => {

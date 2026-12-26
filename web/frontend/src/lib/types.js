@@ -32,6 +32,54 @@
  * @property {boolean} locked
  * @property {boolean} draft_complete
  * @property {string} joined_at
+ * @property {string | null} [pick_turn]
+ */
+
+/**
+ * @typedef {Object} LeagueOverviewEntry
+ * @property {string} league_id
+ * @property {string} league_name
+ * @property {string} league_owner
+ * @property {boolean} locked
+ * @property {boolean} draft_complete
+ * @property {string} joined_at
+ * @property {number} member_count
+ * @property {number} team_count
+ * @property {string | null} team_id
+ * @property {string | null} team_name
+ * @property {StandingPlayer[]} players
+ * @property {number} total_points
+ * @property {number | null} rank
+ * @property {string | null} [pick_turn]
+ */
+
+/**
+ * @typedef {Object} HomeNotification
+ * @property {string} id
+ * @property {'draft_turn' | 'trade_request' | 'draft_ready'} kind
+ * @property {string} title
+ * @property {string} detail
+ * @property {string} href
+ */
+
+/**
+ * @typedef {Object} LastEventSummary
+ * @property {EventRow} event
+ * @property {{ player: string, rank: number, points: number }[]} standings
+ */
+
+/**
+ * @typedef {Object} HomeBundlePayload
+ * @property {LeagueOverviewEntry[]} leagues
+ * @property {string | null} active_league_id
+ * @property {'live' | 'upcoming' | 'season_over'} event_status
+ * @property {EventRow | null} next_event
+ * @property {LastEventSummary | null} last_event
+ * @property {'active' | 'upcoming' | 'none'} trade_window_status
+ * @property {TradeWindow | null} active_trade_window
+ * @property {TradeWindow | null} next_trade_window
+ * @property {GlobalLeaderboardPayload} top_worldwide
+ * @property {HomeNotification[]} notifications
  */
 
 /**
@@ -268,7 +316,5 @@
  * @property {{ user_id: string, manager_name: string, team_name: string, mvp_player: string | null, mvp_points: number, total_points: number }[]} team_mvps
  * @property {{ trade_id: string, completed_at: string, initiator_id: string, initiator_name: string, initiator_player: string, receiver_id: string | null, receiver_name: string, receiver_player: string | null, note: string | null }[]} trade_value
  */
-
-export {};
 
 export {};

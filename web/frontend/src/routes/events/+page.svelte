@@ -1,6 +1,7 @@
 <script>
 	import { untrack } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import EmptyLogo from '$lib/components/EmptyLogo.svelte';
 	import HoverImage from '$lib/components/HoverImage.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
@@ -54,7 +55,17 @@
 	let initializedIdx = false;
 	$effect(() => {
 		if (!initializedIdx && events.length > 0) {
-			currentEventIdx = nextUpIndex;
+			const rawEventId = page.url.searchParams.get('event_id');
+			const matchedIdx = rawEventId ? events.findIndex((e) => String(e.id) === rawEventId) : -1;
+			if (matchedIdx !== -1) {
+				currentEventIdx = matchedIdx;
+				if (events[matchedIdx].complete) {
+					detailEvent = events[matchedIdx];
+					selectScoreTab('all', true);
+				}
+			} else {
+				currentEventIdx = nextUpIndex;
+			}
 			initializedIdx = true;
 		}
 	});
@@ -84,12 +95,6 @@
 
 	/** @type {Record<string, boolean>} */
 	const preloadedEventUrls = {};
-
-	$effect(() => {
-		sessionStore.activeHelpKey = 'events';
-		sessionStore.showRefreshButton = false;
-		sessionStore.refreshHandler = null;
-	});
 
 	$effect(() => {
 		if (typeof Image === 'undefined') return;
@@ -250,13 +255,14 @@
 
 	/**
 	 * @param {'all' | 'me' | 'league'} tab
+	 * @param {boolean} [silent]
 	 */
-	async function selectScoreTab(tab) {
+	async function selectScoreTab(tab, silent = false) {
 		if (!detailEvent || (activeTab === tab && !tabError)) return;
 		const seq = ++scoreTabSeq;
 		activeTab = tab;
 		tabError = '';
-		SoundManager.play('button');
+		if (!silent) SoundManager.play('button');
 
 		const eid = detailEvent.id;
 		if (detailCache[eid]?.[tab] !== undefined) {

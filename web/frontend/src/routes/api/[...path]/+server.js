@@ -16,6 +16,7 @@ const ALLOWED_SEGMENT_PREFIXES = [
 	'active-league',
 	'auth',
 	'system',
+	'home',
 	'league',
 	'team',
 	'leaderboard',

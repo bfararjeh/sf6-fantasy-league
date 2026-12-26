@@ -4,6 +4,7 @@ import sharp from 'sharp';
 
 import { SignupService } from '../services/signupService.js';
 import { BaseService } from '../services/baseService.js';
+import { ImageCacheService } from '../services/imageCacheService.js';
 import { TtlCache, globalCache } from '../services/ttlCache.js';
 import { LeagueService } from '../services/leagueService.js';
 import { TeamService } from '../services/teamService.js';
@@ -451,13 +452,28 @@ test('BaseService.assignAvatar center-crops non-square images and caps size at 5
 		.png()
 		.toBuffer();
 
-	await base.assignAvatar(largePng);
+	const largeCompressed = await base.assignAvatar(largePng);
 	const largeUpload = base._getUploadedAvatar();
 	assert.ok(largeUpload);
+	assert.deepEqual(largeUpload.opts, {
+		contentType: 'image/webp',
+		cacheControl: '60',
+		upsert: true,
+	});
+	assert.deepEqual(largeCompressed, largeUpload.buf);
 	assert.ok(largeUpload.buf.length <= 200 * 1024);
 	const largeMeta = await sharp(largeUpload.buf).metadata();
 	assert.equal(largeMeta.width, 512);
 	assert.equal(largeMeta.height, 512);
+
+	// ImageCacheService.put() serves the new bytes directly without hitting getImage()
+	ImageCacheService.put('avatars', 'user-123.webp', largeCompressed, 'image/webp');
+	base.getImage = async () => {
+		throw new Error('Should not hit origin CDN after cache put');
+	};
+	const cached = await ImageCacheService.getImageWithCache(base, 'avatars', 'user-123.webp');
+	assert.deepEqual(cached?.buffer, largeCompressed);
+	ImageCacheService.invalidate('avatars', 'user-123.webp');
 });
 
 test('Express app health endpoint and auth guard work correctly', async () => {
@@ -1062,4 +1078,116 @@ test('red-team regression guards: strict image filenames, non-string passwords, 
 			return true;
 		},
 	);
+});
+
+test('LeagueService.getMyLeaguesOverview summarizes multi-league rosters, totals, tie ranks, and pre-draft leagues', async () => {
+	const base = makeMockBase({
+		userId: 'u1',
+		tables: {
+			teams: [
+				{
+					team_id: 't-alpha-1',
+					league_id: 'l-alpha',
+					team_owner: 'u1',
+					team_name: 'Shoryuken',
+					roster: [
+						{ player_name: 'Punk', points: 40, joined_at: '2026-03-10T00:00:00Z', left_at: null },
+						{
+							player_name: 'Tokido',
+							points: 20,
+							joined_at: '2026-03-01T00:00:00Z',
+							left_at: null,
+						},
+						{
+							player_name: 'FormerPick',
+							points: 15,
+							joined_at: '2026-03-01T00:00:00Z',
+							left_at: '2026-04-01T00:00:00Z',
+						},
+					],
+				},
+				{
+					team_id: 't-alpha-2',
+					league_id: 'l-alpha',
+					team_owner: 'u2',
+					team_name: 'Hadouken',
+					roster: [
+						{
+							player_name: 'MenaRD',
+							points: 90,
+							joined_at: '2026-03-01T00:00:00Z',
+							left_at: null,
+						},
+					],
+				},
+				{
+					team_id: 't-alpha-3',
+					league_id: 'l-alpha',
+					team_owner: 'u3',
+					team_name: 'Tatsumaki',
+					roster: [
+						{
+							player_name: 'kobayan',
+							points: 75,
+							joined_at: '2026-03-01T00:00:00Z',
+							left_at: null,
+						},
+					],
+				},
+			],
+			league_members: [
+				{ league_id: 'l-alpha' },
+				{ league_id: 'l-alpha' },
+				{ league_id: 'l-alpha' },
+				{ league_id: 'l-alpha' },
+				{ league_id: 'l-beta' },
+				{ league_id: 'l-beta' },
+			],
+		},
+	});
+
+	base.getMyLeagues = async () => [
+		{
+			league_id: 'l-alpha',
+			league_name: 'Alpha League',
+			league_owner: 'u1',
+			locked: true,
+			draft_complete: true,
+			joined_at: '2026-03-01T00:00:00Z',
+		},
+		{
+			league_id: 'l-beta',
+			league_name: 'Beta Lobby',
+			league_owner: 'u2',
+			locked: false,
+			draft_complete: false,
+			joined_at: '2026-04-01T00:00:00Z',
+		},
+	];
+
+	const service = new LeagueService(base);
+	const overview = await service.getMyLeaguesOverview();
+
+	assert.equal(overview.length, 2);
+
+	assert.equal(overview[0].league_id, 'l-alpha');
+	assert.equal(overview[0].member_count, 4);
+	assert.equal(overview[0].team_count, 3);
+	assert.equal(overview[0].team_id, 't-alpha-1');
+	assert.equal(overview[0].team_name, 'Shoryuken');
+	assert.equal(overview[0].total_points, 75);
+	assert.equal(overview[0].rank, 2);
+	assert.deepEqual(
+		overview[0].players.map((p) => p.player_name),
+		['Tokido', 'Punk'],
+	);
+
+	assert.equal(overview[1].league_id, 'l-beta');
+	assert.equal(overview[1].member_count, 2);
+	assert.equal(overview[1].team_count, 0);
+	assert.equal(overview[1].team_id, null);
+	assert.equal(overview[1].team_name, null);
+	assert.deepEqual(overview[1].players, []);
+	assert.equal(overview[1].total_points, 0);
+	assert.equal(overview[1].rank, null);
 });

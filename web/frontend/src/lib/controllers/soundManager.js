@@ -21,11 +21,20 @@ class _SoundManager {
 		this._bgmVolume = 0.5;
 		this._effectsVolume = 0.5;
 		this._initialized = false;
-		this._unlockBound = false;
+	}
+
+	/** @returns {boolean} */
+	isDisabled() {
+		if (typeof window === 'undefined') return true;
+		return (
+			window.matchMedia?.('(max-width: 767px)').matches ||
+			window.matchMedia?.('(pointer: coarse)').matches ||
+			/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+		);
 	}
 
 	init() {
-		if (this._initialized || typeof window === 'undefined') return;
+		if (this._initialized || this.isDisabled()) return;
 		this._initialized = true;
 
 		this.loadSettings();
@@ -38,44 +47,31 @@ class _SoundManager {
 		}
 
 		const bgm = new Audio('/sounds/bgm.mp3');
+		bgm.preload = 'none';
 		bgm.loop = true;
 		bgm.volume = this._bgmVolume;
 		this._bgm = bgm;
-
-		this._tryStartBgm();
-	}
-
-	_tryStartBgm() {
-		if (!this._bgm) return;
-		const promise = this._bgm.play();
-		if (promise && typeof promise.catch === 'function') {
-			promise.catch(() => {
-				if (this._unlockBound) return;
-				this._unlockBound = true;
-				const unlock = () => {
-					this._bgm?.play().catch(() => {});
-					window.removeEventListener('pointerdown', unlock);
-					window.removeEventListener('keydown', unlock);
-				};
-				window.addEventListener('pointerdown', unlock, { once: true });
-				window.addEventListener('keydown', unlock, { once: true });
-			});
-		}
 	}
 
 	/**
 	 * @param {string} name
 	 */
 	play(name) {
-		if (typeof window === 'undefined') return;
+		if (this.isDisabled() || this._effectsVolume <= 0) return;
 		if (!this._initialized) this.init();
 		const base = this._effects[name];
 		if (!base) return;
 
 		try {
-			const clone = /** @type {HTMLAudioElement} */ (base.cloneNode(true));
-			clone.volume = this._effectsVolume;
-			clone.play().catch(() => {});
+			if (base.paused || base.ended) {
+				base.currentTime = 0;
+				base.volume = this._effectsVolume;
+				base.play().catch(() => {});
+			} else {
+				const clone = /** @type {HTMLAudioElement} */ (base.cloneNode(true));
+				clone.volume = this._effectsVolume;
+				clone.play().catch(() => {});
+			}
 		} catch {
 			// ignore autoplay blocks
 		}
@@ -83,11 +79,21 @@ class _SoundManager {
 
 	/**
 	 * @param {number} vol
+	 * @param {boolean} [startIfPaused]
 	 */
-	setBgmVolume(vol) {
+	setBgmVolume(vol, startIfPaused = false) {
 		this._bgmVolume = Math.max(0, Math.min(1, Number(vol)));
+		if (this.isDisabled()) {
+			this._bgm?.pause();
+			return;
+		}
 		if (this._bgm) {
 			this._bgm.volume = this._bgmVolume;
+			if (this._bgmVolume === 0) {
+				this._bgm.pause();
+			} else if (startIfPaused && this._bgm.paused) {
+				this._bgm.play().catch(() => {});
+			}
 		}
 	}
 

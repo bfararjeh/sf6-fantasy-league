@@ -20,6 +20,20 @@ router.get('/list', async (req, res, next) => {
 	}
 });
 
+router.get('/overview', async (req, res, next) => {
+	try {
+		const base = getBaseService(req);
+		const service = new LeagueService(base);
+		const [leagues, active_league_id] = await Promise.all([
+			service.getMyLeaguesOverview(),
+			base.getMyLeague(),
+		]);
+		res.json({ leagues, active_league_id });
+	} catch (err) {
+		next(err);
+	}
+});
+
 router.get('/', async (req, res, next) => {
 	try {
 		const base = getBaseService(req);

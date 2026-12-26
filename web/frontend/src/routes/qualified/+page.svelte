@@ -1,18 +1,11 @@
 <script>
 	import { goto, invalidateAll } from '$app/navigation';
 	import HoverImage from '$lib/components/HoverImage.svelte';
-	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 	import { getPlayerUrl } from '$lib/utils/misc.js';
 
 	/** @type {{ data: import('./$types').PageData }} */
 	let { data } = $props();
-
-	$effect(() => {
-		sessionStore.activeHelpKey = 'qualified';
-		sessionStore.showRefreshButton = false;
-		sessionStore.refreshHandler = null;
-	});
 
 	let slots = $derived.by(() => {
 		const q = (data.players || []).filter((p) => p.qualified);

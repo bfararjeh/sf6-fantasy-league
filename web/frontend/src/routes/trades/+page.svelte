@@ -115,12 +115,6 @@
 	}
 
 	$effect(() => {
-		sessionStore.activeHelpKey = 'trades';
-		sessionStore.showRefreshButton = true;
-		sessionStore.refreshHandler = refreshTrades;
-	});
-
-	$effect(() => {
 		const id = setInterval(() => {
 			nowMs = Date.now();
 		}, 500);

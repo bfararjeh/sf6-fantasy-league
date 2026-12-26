@@ -28,12 +28,6 @@
 	let detailLoading = $state(false);
 	let detailError = $state('');
 
-	$effect(() => {
-		sessionStore.activeHelpKey = 'players';
-		sessionStore.showRefreshButton = false;
-		sessionStore.refreshHandler = null;
-	});
-
 	let currentSort = $derived(SORT_MODES[sortIdx]);
 	let owners = $derived(data.owners || {});
 	let hasLeagueOwners = $derived(Object.keys(owners).length > 0);

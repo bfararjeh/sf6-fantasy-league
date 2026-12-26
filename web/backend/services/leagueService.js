@@ -414,4 +414,122 @@ export class LeagueService {
 
 		return true;
 	}
+
+	/**
+	 * Returns all leagues the caller belongs to along with their team name, active roster,
+	 * total points, and competition rank within each league.
+	 *
+	 * @returns {Promise<import('../types.js').LeagueOverviewEntry[]>}
+	 */
+	async getMyLeaguesOverview() {
+		const leagues = await this.base.getMyLeagues();
+		if (leagues.length === 0) {
+			return [];
+		}
+
+		const leagueIds = leagues.map((l) => l.league_id);
+
+		/** @typedef {{ player_name: string, points: number | null, joined_at: string, left_at: string | null }} OverviewRosterRow */
+		/** @typedef {{ team_id: string, league_id: string, team_owner: string, team_name: string, roster?: OverviewRosterRow[] }} OverviewTeamRow */
+		const [teamsRaw, membersRaw] = await Promise.all([
+			this.base.verifyQuery(
+				this.supabase
+					.from('teams')
+					.select(
+						`
+						team_id,
+						league_id,
+						team_owner,
+						team_name,
+						roster:team_players(
+							player_name,
+							points,
+							joined_at,
+							left_at
+						)
+					`,
+					)
+					.in('league_id', leagueIds),
+			),
+			this.base.verifyQuery(
+				this.supabase.from('league_members').select('league_id').in('league_id', leagueIds),
+			),
+		]);
+
+		const teams = /** @type {OverviewTeamRow[]} */ (/** @type {unknown} */ (teamsRaw || []));
+		const members = /** @type {{ league_id: string }[]} */ (membersRaw || []);
+
+		/** @type {Map<string, number>} */
+		const memberCounts = new Map();
+		for (const m of members) {
+			memberCounts.set(m.league_id, (memberCounts.get(m.league_id) || 0) + 1);
+		}
+
+		/** @type {Map<string, OverviewTeamRow[]>} */
+		const teamsByLeague = new Map();
+		for (const t of teams) {
+			const list = teamsByLeague.get(t.league_id) || [];
+			list.push(t);
+			teamsByLeague.set(t.league_id, list);
+		}
+
+		return leagues.map((league) => {
+			const leagueTeams = teamsByLeague.get(league.league_id) || [];
+			const scoredTeams = leagueTeams
+				.map((t) => ({
+					team: t,
+					totalPoints: (t.roster || []).reduce((sum, r) => sum + (r.points || 0), 0),
+				}))
+				.sort((a, b) => b.totalPoints - a.totalPoints);
+
+			/** @type {number | null} */
+			let lastPoints = null;
+			let lastRank = 0;
+			/** @type {typeof scoredTeams[number] | null} */
+			let myEntry = null;
+			/** @type {number | null} */
+			let myRank = null;
+
+			for (let idx = 0; idx < scoredTeams.length; idx += 1) {
+				const entry = scoredTeams[idx];
+				const rank = entry.totalPoints === lastPoints ? lastRank : idx + 1;
+				lastRank = rank;
+				lastPoints = entry.totalPoints;
+				if (entry.team.team_owner === this.userId) {
+					myEntry = entry;
+					myRank = rank;
+				}
+			}
+
+			const activePlayers = myEntry
+				? (myEntry.team.roster || [])
+						.filter((p) => p.left_at === null)
+						.sort((a, b) => new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime())
+						.map((p) => ({
+							player_name: p.player_name,
+							points: p.points,
+							joined_at: p.joined_at,
+						}))
+				: [];
+
+			const memberCount = memberCounts.get(league.league_id) ?? Math.max(1, scoredTeams.length);
+
+			return {
+				league_id: league.league_id,
+				league_name: league.league_name,
+				league_owner: league.league_owner,
+				locked: league.locked,
+				draft_complete: league.draft_complete,
+				joined_at: league.joined_at,
+				member_count: memberCount,
+				team_count: scoredTeams.length,
+				team_id: myEntry ? myEntry.team.team_id : null,
+				team_name: myEntry ? myEntry.team.team_name : null,
+				players: activePlayers,
+				total_points: myEntry ? myEntry.totalPoints : 0,
+				rank: myRank,
+				pick_turn: league.pick_turn ?? null,
+			};
+		});
+	}
 }

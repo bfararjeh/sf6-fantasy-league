@@ -15,12 +15,6 @@
 	let showGlobalLeaderboard = $state(true);
 	let showHallOfFame = $state(true);
 
-	$effect(() => {
-		sessionStore.activeHelpKey = 'globals';
-		sessionStore.showRefreshButton = false;
-		sessionStore.refreshHandler = null;
-	});
-
 	let stats = $derived(data.globalStats?.[0] || null);
 	let bestTeam = $derived(stats?.best_scoring_team || null);
 	let leaderboard = $derived(data.leaderboard || { total_teams: 0, top_teams: [], my_ranks: [] });

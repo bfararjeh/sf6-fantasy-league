@@ -3,22 +3,31 @@
 	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
 	import HeaderBar from '$lib/components/HeaderBar.svelte';
-	import FooterNav from '$lib/components/FooterNav.svelte';
+	import NotificationsPanel from '$lib/components/NotificationsPanel.svelte';
+	import SideNav from '$lib/components/SideNav.svelte';
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import CreditsModal from '$lib/components/CreditsModal.svelte';
-	import HelpModal from '$lib/components/HelpModal.svelte';
-	import BlueScreen from '$lib/components/BlueScreen.svelte';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 
 	/** @type {{ data: import('./$types').LayoutData, children: import('svelte').Snippet }} */
 	let { data, children } = $props();
 
+	let mobileNavOpen = $state(false);
+	let mobileNotificationsOpen = $state(false);
+	let mobileOverlayOpen = $derived(mobileNavOpen || mobileNotificationsOpen);
+
 	let isAuthPage = $derived(
 		page.url.pathname === '/login' ||
 			page.url.pathname === '/signup' ||
 			page.url.pathname === '/reset-password',
 	);
+
+	$effect(() => {
+		void page.url.pathname;
+		mobileNavOpen = false;
+		mobileNotificationsOpen = false;
+	});
 
 	$effect(() => {
 		sessionStore.setSession(data.session, data.systemState);
@@ -32,25 +41,6 @@
 		} else {
 			SoundManager.play('loaded');
 		}
-
-		/** @param {ErrorEvent} e */
-		const onErr = (e) => {
-			if (e?.filename && !e.filename.startsWith(window.location.origin)) return;
-			if (String(e?.message || '').includes('ResizeObserver')) return;
-			if (e?.error) sessionStore.showCrash(e.error);
-		};
-		/** @param {PromiseRejectionEvent} e */
-		const onRej = (e) => {
-			if (e?.reason instanceof Error && !e.reason.message.includes('ResizeObserver')) {
-				sessionStore.showCrash(e.reason);
-			}
-		};
-		window.addEventListener('error', onErr);
-		window.addEventListener('unhandledrejection', onRej);
-		return () => {
-			window.removeEventListener('error', onErr);
-			window.removeEventListener('unhandledrejection', onRej);
-		};
 	});
 </script>
 
@@ -62,22 +52,51 @@
 	></div>
 {/if}
 
-<div class="flex h-dvh w-full flex-col overflow-hidden bg-primary-bg text-white">
+<div class="flex h-dvh w-full overflow-hidden bg-primary-bg text-white">
 	{#if !isAuthPage}
-		<HeaderBar />
+		<SideNav variant="desktop" />
 	{/if}
 
-	<main class="flex min-h-0 flex-1 flex-col overflow-hidden">
-		{@render children()}
-	</main>
+	<div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+		{#if !isAuthPage}
+			<HeaderBar
+				{mobileNavOpen}
+				onToggleMobileNav={() => {
+					mobileNotificationsOpen = false;
+					mobileNavOpen = !mobileNavOpen;
+				}}
+				{mobileNotificationsOpen}
+				onToggleMobileNotifications={() => {
+					mobileNavOpen = false;
+					mobileNotificationsOpen = !mobileNotificationsOpen;
+				}}
+			/>
+		{/if}
 
-	{#if !isAuthPage}
-		<FooterNav />
-	{/if}
+		<div class="relative flex min-h-0 flex-1 overflow-hidden">
+			{#if !isAuthPage}
+				<SideNav variant="mobile" open={mobileNavOpen} onNavigate={() => (mobileNavOpen = false)} />
+				<NotificationsPanel
+					variant="mobile"
+					open={mobileNotificationsOpen}
+					notifications={sessionStore.notifications}
+					onClose={() => (mobileNotificationsOpen = false)}
+				/>
+			{/if}
+
+			<main
+				class="min-h-0 min-w-0 flex-1 {mobileOverlayOpen
+					? 'overflow-hidden lg:overflow-y-auto'
+					: 'overflow-y-auto'}"
+			>
+				<div class="mx-auto flex min-h-full w-full max-w-300 flex-col 2xl:max-w-500">
+					{@render children()}
+				</div>
+			</main>
+		</div>
+	</div>
 </div>
 
 <SettingsModal />
 <CreditsModal />
-<HelpModal />
-<BlueScreen />
 <!-- end of markup -->

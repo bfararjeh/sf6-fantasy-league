@@ -34,6 +34,25 @@ export class ImageCacheService {
 	}
 
 	/**
+	 * Immediately warms or updates the RAM cache (e.g. right after an avatar upload)
+	 * so subsequent requests serve the fresh bytes without hitting Supabase Storage's CDN cache.
+	 *
+	 * @param {string} bucket
+	 * @param {string} filename
+	 * @param {Buffer} buffer
+	 * @param {string} [contentType]
+	 * @param {string} [etag]
+	 */
+	static put(bucket, filename, buffer, contentType = 'image/webp', etag = '') {
+		this._setEntry(this._key(bucket, filename), {
+			buffer,
+			etag,
+			contentType,
+			cachedAt: Date.now(),
+		});
+	}
+
+	/**
 	 * @param {string} key
 	 * @param {{ buffer: Buffer, etag: string, contentType: string, cachedAt: number }} value
 	 */

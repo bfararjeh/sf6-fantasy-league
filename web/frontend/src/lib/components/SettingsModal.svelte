@@ -5,10 +5,8 @@
 
 	let bgmVol = $state(Math.round(SoundManager.getBgmVolume() * 100));
 	let sfxVol = $state(Math.round(SoundManager.getEffectsVolume() * 100));
+	let audioDisabled = $state(false);
 
-	let tradeEmailOptIn = $state(true);
-	let prefsLoading = $state(false);
-	let prefsSaving = $state(false);
 	let passwordFormOpen = $state(false);
 	let currentPassword = $state('');
 	let newPassword = $state('');
@@ -19,60 +17,18 @@
 
 	$effect(() => {
 		if (sessionStore.settingsOpen) {
+			audioDisabled = SoundManager.isDisabled();
 			bgmVol = Math.round(SoundManager.getBgmVolume() * 100);
 			sfxVol = Math.round(SoundManager.getEffectsVolume() * 100);
 			settingsFeedback = '';
 			settingsError = false;
-			if (!sessionStore.userId) return;
-			let cancelled = false;
-			prefsLoading = true;
-			apiRequest('/api/auth/preferences')
-				.then((res) => {
-					if (!cancelled) {
-						tradeEmailOptIn = res.trade_email_opt_in !== false;
-					}
-				})
-				.catch(() => {})
-				.finally(() => {
-					if (!cancelled) prefsLoading = false;
-				});
-			return () => {
-				cancelled = true;
-			};
 		} else {
-			prefsLoading = false;
 			passwordFormOpen = false;
 			currentPassword = '';
 			newPassword = '';
 			confirmPassword = '';
 		}
 	});
-
-	async function toggleTradeEmails() {
-		if (prefsSaving || prefsLoading) return;
-		const prevVal = tradeEmailOptIn;
-		const nextVal = !prevVal;
-		tradeEmailOptIn = nextVal;
-		prefsSaving = true;
-		settingsFeedback = '';
-		settingsError = false;
-		try {
-			const res = await apiRequest('/api/auth/preferences', {
-				method: 'PATCH',
-				body: { trade_email_opt_in: nextVal },
-			});
-			tradeEmailOptIn = Boolean(res.trade_email_opt_in);
-			SoundManager.play('button');
-		} catch (err) {
-			tradeEmailOptIn = prevVal;
-			if (sessionStore.settingsOpen) {
-				settingsError = true;
-				settingsFeedback = err instanceof Error ? err.message : 'Failed to save preference.';
-			}
-		} finally {
-			prefsSaving = false;
-		}
-	}
 
 	/** @param {SubmitEvent} e */
 	async function submitPasswordChange(e) {
@@ -142,13 +98,13 @@
 		}}
 	>
 		<div
-			class="flex w-80 max-w-[92vw] flex-col gap-4 rounded-lg border border-[#353f8f] bg-primary-bg p-5 text-white shadow-2xl"
+			class="mx-4 flex w-full max-w-xs flex-col gap-4 rounded-xl border border-white/20 bg-primary-bg p-5 text-white shadow-2xl"
 		>
 			<div class="flex items-center justify-between">
-				<span class="text-[14px] font-bold">Settings</span>
+				<span class="text-sm font-bold">Settings</span>
 				<button
 					type="button"
-					class="cursor-pointer text-[14px] font-bold text-[#AAAAAA] hover:text-white"
+					class="cursor-pointer text-sm font-bold text-white/60 hover:text-white"
 					onclick={() => {
 						SoundManager.play('button');
 						sessionStore.settingsOpen = false;
@@ -158,53 +114,46 @@
 				</button>
 			</div>
 
-			<div class="flex items-center gap-3">
-				<img src="/icons/bgm.svg" alt="BGM" class="size-6" />
-				<input
-					type="range"
-					min="0"
-					max="100"
-					bind:value={bgmVol}
-					oninput={() => {
-						SoundManager.setBgmVolume(bgmVol / 100);
-						SoundManager.saveSettings();
-					}}
-					class="flex-1 cursor-pointer accent-btn-primary"
-				/>
-			</div>
+			{#if !audioDisabled}
+				<div class="flex items-center gap-3">
+					<img src="/icons/bgm.svg" alt="BGM" class="size-6" />
+					<input
+						type="range"
+						min="0"
+						max="100"
+						bind:value={bgmVol}
+						oninput={() => {
+							SoundManager.setBgmVolume(bgmVol / 100, true);
+							SoundManager.saveSettings();
+						}}
+						class="flex-1 cursor-pointer accent-btn-primary"
+					/>
+				</div>
 
-			<div class="flex items-center gap-3">
-				<img src="/icons/effects.svg" alt="Effects" class="size-6" />
-				<input
-					type="range"
-					min="0"
-					max="100"
-					bind:value={sfxVol}
-					oninput={() => {
-						SoundManager.setEffectsVolume(sfxVol / 100);
-						SoundManager.saveSettings();
-					}}
-					class="flex-1 cursor-pointer accent-btn-primary"
-				/>
-			</div>
+				<div class="flex items-center gap-3">
+					<img src="/icons/effects.svg" alt="Effects" class="size-6" />
+					<input
+						type="range"
+						min="0"
+						max="100"
+						bind:value={sfxVol}
+						oninput={() => {
+							SoundManager.setEffectsVolume(sfxVol / 100);
+							SoundManager.saveSettings();
+						}}
+						class="flex-1 cursor-pointer accent-btn-primary"
+					/>
+				</div>
+			{/if}
 
 			{#if sessionStore.userId}
-				<div class="h-px bg-[#2A2F5A]"></div>
-
-				<label class="flex cursor-pointer items-center justify-between gap-2 text-[13px]">
-					<span>Trade Email Alerts</span>
-					<input
-						type="checkbox"
-						checked={tradeEmailOptIn}
-						disabled={prefsLoading || prefsSaving}
-						onchange={toggleTradeEmails}
-						class="size-4 cursor-pointer accent-btn-primary"
-					/>
-				</label>
+				{#if !audioDisabled}
+					<div class="h-px bg-white/20"></div>
+				{/if}
 
 				<button
 					type="button"
-					class="btn-a w-full text-[13px]"
+					class="btn-a w-full text-sm"
 					onclick={() => {
 						passwordFormOpen = !passwordFormOpen;
 						if (!passwordFormOpen) {
@@ -243,31 +192,23 @@
 							disabled={passwordPending}
 							class="sf-input h-8 w-full"
 						/>
-						<button type="submit" disabled={passwordPending} class="btn-f w-full text-[13px]">
+						<button type="submit" disabled={passwordPending} class="btn-f w-full text-sm">
 							{passwordPending ? 'Updating...' : 'Save Password'}
 						</button>
 					</form>
 				{/if}
 
 				{#if settingsFeedback}
-					<p class="text-center text-[12px] {settingsError ? 'text-[#FFD700]' : 'text-[#4ade00]'}">
+					<p class="text-center text-xs {settingsError ? 'text-highlight' : 'text-gain'}">
 						{settingsFeedback}
 					</p>
 				{/if}
 			{/if}
 
-			<div class="flex items-center justify-around pt-1">
-				<a
-					href="https://github.com/bfararjeh/sf6-fantasy-league/blob/main/README.md#faqs"
-					target="_blank"
-					rel="noreferrer"
-					class="text-[14px] text-[#999999] underline hover:text-white"
-				>
-					FAQs
-				</a>
+			<div class="flex items-center justify-center pt-1">
 				<button
 					type="button"
-					class="cursor-pointer bg-transparent text-[14px] text-[#999999] underline hover:text-white"
+					class="cursor-pointer text-sm text-white/60 underline hover:text-white"
 					onclick={() => {
 						SoundManager.play('button');
 						sessionStore.settingsOpen = false;
@@ -278,7 +219,7 @@
 				</button>
 			</div>
 
-			<div class="text-center text-[14px] text-[#999999]">
+			<div class="text-center text-sm text-white/60">
 				Version {sessionStore.version}
 			</div>
 		</div>

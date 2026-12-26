@@ -4,7 +4,6 @@
 	import EmptyLogo from '$lib/components/EmptyLogo.svelte';
 	import ExportLeagueModal from '$lib/components/ExportLeagueModal.svelte';
 	import HoverImage from '$lib/components/HoverImage.svelte';
-	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 	import {
@@ -36,24 +35,6 @@
 			});
 		}
 		prevLeagueId = lid;
-	});
-
-	let leaderboardRefreshSeq = 0;
-
-	$effect(() => {
-		sessionStore.activeHelpKey = 'leaderboards';
-		sessionStore.showRefreshButton = true;
-		sessionStore.refreshHandler = async () => {
-			const seq = ++leaderboardRefreshSeq;
-			const reqLid = sessionStore.activeLeagueId ?? null;
-			/** @type {{ standings?: import('$lib/types.js').StandingEntry[] }} */
-			const res = await apiRequest('/api/leaderboard');
-			if (seq !== leaderboardRefreshSeq || (reqLid && sessionStore.activeLeagueId !== reqLid)) {
-				return;
-			}
-			loadError = null;
-			standings = res.standings || [];
-		};
 	});
 
 	let rankedTeams = $derived.by(() => {

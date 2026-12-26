@@ -28,14 +28,14 @@
 		}}
 	>
 		<div
-			class="flex max-h-[90dvh] min-h-0 w-200 max-w-[92vw] flex-col justify-between gap-5 overflow-y-auto rounded-lg border border-[#353f8f] bg-primary-bg px-4 py-5 shadow-2xl sm:min-h-150 sm:px-7.5"
+			class="mx-4 flex max-h-screen w-full max-w-3xl flex-col justify-between gap-5 overflow-y-auto rounded-xl border border-white/20 bg-primary-bg p-6 text-white shadow-2xl"
 		>
 			<div class="flex items-center justify-between">
 				<span class="w-8"></span>
-				<h2 class="text-center text-[28px] font-bold text-white">Credits</h2>
+				<h2 class="text-center text-3xl font-bold">Credits</h2>
 				<button
 					type="button"
-					class="size-8 cursor-pointer text-[18px] font-bold text-[#AAAAAA] hover:text-white"
+					class="size-8 cursor-pointer text-lg font-bold text-white/60 hover:text-white"
 					onclick={() => {
 						SoundManager.play('button');
 						sessionStore.creditsOpen = false;
@@ -48,7 +48,7 @@
 			<div class="flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-10">
 				<button
 					type="button"
-					class="flex cursor-pointer flex-col items-center gap-1.5 bg-transparent"
+					class="flex cursor-pointer flex-col items-center gap-2"
 					onclick={() => {
 						selected = 'fararjeh';
 						SoundManager.play('button');
@@ -58,18 +58,17 @@
 						<img
 							src="/images/fararjeh.png"
 							alt="Fararjeh"
-							class="size-32.5 object-contain transition-all sm:size-45"
-							style={selected === 'fararjeh'
-								? 'filter: drop-shadow(0 0 18px rgba(123, 156, 255, 0.86));'
-								: ''}
+							class="size-32 object-contain transition-all sm:size-44 {selected === 'fararjeh'
+								? 'drop-shadow-lg drop-shadow-indigo-400'
+								: ''}"
 						/>
 					</div>
-					<span class="text-[16px] text-[#aaa] sm:text-[18px]">Fararjeh - Developer</span>
+					<span class="text-white/70 sm:text-lg">Fararjeh - Developer</span>
 				</button>
 
 				<button
 					type="button"
-					class="flex cursor-pointer flex-col items-center gap-1.5 bg-transparent"
+					class="flex cursor-pointer flex-col items-center gap-2"
 					onclick={() => {
 						selected = 'nabil';
 						SoundManager.play('button');
@@ -79,20 +78,33 @@
 						<img
 							src="/images/nabil.png"
 							alt="Nabil"
-							class="size-32.5 object-contain transition-all sm:size-45"
-							style={selected === 'nabil'
-								? 'filter: drop-shadow(0 0 18px rgba(123, 156, 255, 0.86));'
-								: ''}
+							class="size-32 object-contain transition-all sm:size-44 {selected === 'nabil'
+								? 'drop-shadow-lg drop-shadow-indigo-400'
+								: ''}"
 						/>
 					</div>
-					<span class="text-[16px] text-[#aaa] sm:text-[18px]">Nabil - Chief Creative Officer</span>
+					<span class="text-white/70 sm:text-lg">Nabil - Chief Creative Officer</span>
 				</button>
 			</div>
 
 			<div class="flex flex-1 items-center justify-center px-4">
-				<p class="text-center text-sm/relaxed text-white">
+				<p class="text-center text-sm/relaxed">
 					{CREDITS_BIOS[selected]}
 				</p>
+			</div>
+
+			<div class="flex items-center justify-center pt-1">
+				<button
+					type="button"
+					class="cursor-pointer text-sm text-white/60 underline hover:text-white"
+					onclick={() => {
+						SoundManager.play('button');
+						sessionStore.creditsOpen = false;
+						sessionStore.settingsOpen = true;
+					}}
+				>
+					Back
+				</button>
 			</div>
 		</div>
 	</div>

@@ -143,12 +143,6 @@
 		}
 	});
 
-	$effect(() => {
-		sessionStore.activeHelpKey = 'league';
-		sessionStore.showRefreshButton = true;
-		sessionStore.refreshHandler = refreshLeague;
-	});
-
 	// realtime listener
 	$effect(() => {
 		const lid = currentLeagueId;

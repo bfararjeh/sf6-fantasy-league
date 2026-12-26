@@ -35,7 +35,7 @@ function createLimiter(windowMs, max) {
 
 const authLimiter = createLimiter(15 * 60 * 1000, 20);
 const passwordResetLimiter = createLimiter(15 * 60 * 1000, 5);
-const avatarLimiter = createLimiter(15 * 60 * 1000, 10);
+const avatarLimiter = createLimiter(15 * 60 * 1000, 20);
 const sessionLimiter = createLimiter(15 * 60 * 1000, 60);
 
 const upload = multer({
@@ -243,8 +243,8 @@ router.post(
 				err.status = 400;
 				throw err;
 			}
-			await base.assignAvatar(req.file.buffer);
-			ImageCacheService.invalidate('avatars', `${base.userId}.webp`);
+			const compressed = await base.assignAvatar(req.file.buffer);
+			ImageCacheService.put('avatars', `${base.userId}.webp`, compressed, 'image/webp');
 			res.json({ success: true });
 		} catch (err) {
 			next(toClientError(err, 400));

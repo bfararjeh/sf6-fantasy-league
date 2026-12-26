@@ -128,14 +128,46 @@ export async function listDistributions(client) {
 	return data ?? [];
 }
 
+const MAX_EVENT_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Decodes a base64 WebP payload and validates RIFF/WEBP magic bytes and size.
+ *
+ * @param {string} imageBase64
+ * @returns {Buffer}
+ */
+function decodeWebpBase64(imageBase64) {
+	const raw = String(imageBase64)
+		.replace(/^data:image\/webp;base64,/i, '')
+		.replace(/\s+/g, '');
+	const buf = Buffer.from(raw, 'base64');
+	if (buf.length === 0) {
+		throw new Error('Uploaded image is empty.');
+	}
+	if (buf.length > MAX_EVENT_IMAGE_BYTES) {
+		throw new Error('Image must be 5 MB or smaller.');
+	}
+	if (
+		buf.length < 12 ||
+		buf.subarray(0, 4).toString('ascii') !== 'RIFF' ||
+		buf.subarray(8, 12).toString('ascii') !== 'WEBP'
+	) {
+		throw new Error('Event image must be a valid WebP file.');
+	}
+	return buf;
+}
+
 /**
  * Validates event fields, checks the distribution tier exists, and inserts a new event row.
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
- * @param {{ name?: string, tier?: number | string, startDate?: string, endDate?: string, utcOffset?: string }} params
+ * @param {{ name?: string, tier?: number | string, startDate?: string, endDate?: string, utcOffset?: string, imageBase64?: string }} params
  * @returns {Promise<Record<string, unknown>>}
  */
-export async function appendEvent(client, { name, tier, startDate, endDate, utcOffset }) {
+export async function appendEvent(
+	client,
+	{ name, tier, startDate, endDate, utcOffset, imageBase64 },
+) {
 	const trimmedName = String(name ?? '').trim();
 	if (!trimmedName) {
 		throw new Error('Event name is required.');
@@ -163,8 +195,21 @@ export async function appendEvent(client, { name, tier, startDate, endDate, utcO
 		utcOffset,
 	);
 
+	const rawImage = typeof imageBase64 === 'string' ? imageBase64.trim() : '';
+	const imageBuf = rawImage ? decodeWebpBase64(rawImage) : null;
+
 	const safeSlug = trimmedName.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'event';
 	const image = `${safeSlug}.webp`;
+
+	if (imageBuf) {
+		const { error: uploadErr } = await client.storage.from('events').upload(image, imageBuf, {
+			contentType: 'image/webp',
+			upsert: true,
+		});
+		if (uploadErr) {
+			throw new Error(`Image upload failed: ${uploadErr.message}`);
+		}
+	}
 
 	const { data, error } = await client
 		.from('events')

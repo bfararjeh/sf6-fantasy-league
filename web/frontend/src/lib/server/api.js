@@ -176,6 +176,43 @@ export async function getMyLeagues(accessToken, refreshToken) {
 }
 
 /**
+ * `GET /api/league/overview`
+ * Lists every league the signed-in user belongs to along with their team name, active roster,
+ * total points, member count, and competition rank in each league.
+ *
+ * Returns:
+ * - `leagues`: `LeagueOverviewEntry[]`
+ * - `active_league_id`: resolved active league UUID or `null`
+ *
+ * @param {string} accessToken
+ * @param {string | null} [refreshToken]
+ * @returns {Promise<{ leagues: import('$lib/types.js').LeagueOverviewEntry[], active_league_id: string | null }>}
+ */
+export async function getMyLeaguesOverview(accessToken, refreshToken) {
+	return backendJson('/api/league/overview', { accessToken, refreshToken });
+}
+
+/**
+ * `GET /api/home`
+ * Fetches the Home dashboard payload in one round-trip:
+ * - `leagues`: user's leagues with team name, active players, points, and rank (`LeagueOverviewEntry[]`)
+ * - `active_league_id`: resolved active league UUID or `null`
+ * - `event_status`: `'live' | 'upcoming' | 'season_over'`
+ * - `next_event`: live or next upcoming `EventRow` or `null`
+ * - `trade_window_status`: `'active' | 'upcoming' | 'none'`
+ * - `active_trade_window`: currently open `TradeWindow` or `null`
+ * - `next_trade_window`: next upcoming `TradeWindow` or `null`
+ * - `top_worldwide`: `{ total_teams, top_teams, my_ranks }` (top 3 teams globally)
+ *
+ * @param {string} accessToken
+ * @param {string | null} [refreshToken]
+ * @returns {Promise<import('$lib/types.js').HomeBundlePayload>}
+ */
+export async function getHomeBundle(accessToken, refreshToken) {
+	return backendJson('/api/home', { accessToken, refreshToken });
+}
+
+/**
  * `GET /api/league`
  * Fetches the full active league hub payload (lobby, team, feed, draft board, and league switcher list).
  *

@@ -6,6 +6,7 @@ import cors from 'cors';
 
 import authRoutes from './routes/auth.js';
 import systemRoutes from './routes/system.js';
+import homeRoutes from './routes/home.js';
 import leagueRoutes from './routes/league.js';
 import teamRoutes from './routes/team.js';
 import leaderboardRoutes from './routes/leaderboard.js';
@@ -42,6 +43,7 @@ export function createApp() {
 
 	app.use('/api/auth', authRoutes);
 	app.use('/api/system', systemRoutes);
+	app.use('/api/home', homeRoutes);
 	app.use('/api/league', leagueRoutes);
 	app.use('/api/team', teamRoutes);
 	app.use('/api/leaderboard', leaderboardRoutes);

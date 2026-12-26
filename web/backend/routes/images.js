@@ -62,7 +62,7 @@ router.get('/avatars/:userId', imageLimiter, async (req, res, next) => {
 		res.setHeader('Content-Type', 'image/webp');
 		res.setHeader('X-Content-Type-Options', 'nosniff');
 		res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-		res.setHeader('Cache-Control', 'public, max-age=300');
+		res.setHeader('Cache-Control', 'no-cache');
 		res.send(result.buffer);
 	} catch (err) {
 		next(err);
