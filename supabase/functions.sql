@@ -2074,8 +2074,8 @@ BEGIN
   DELETE FROM public.league_members WHERE true;
   DELETE FROM public.leagues WHERE true;
   DELETE FROM public.score_history WHERE true;
+  DELETE FROM public.events WHERE true;
 
-  UPDATE public.events SET complete = false WHERE true;
   UPDATE public.players SET cum_points = 0, qualified = false WHERE true;
 
   INSERT INTO public.system_state (banner_message, season, version, min_version)

@@ -630,8 +630,8 @@
 					<h2 style="color: #fecaca">Start New Season (Season Rollover)</h2>
 					<p class="muted" style="margin-top: 0">
 						Archives the #1 global team into <code>hall_of_fame</code>, deletes all active leagues,
-						teams, trades, chat, and <code>score_history</code>, resets player points/qualifications
-						and event completion flags, and bumps the active season number.
+						teams, trades, chat, <code>score_history</code>, and <code>events</code>, resets player
+						points/qualifications, and bumps the active season number.
 					</p>
 					<div class="grid-2" style="margin-top: 10px">
 						<div>
@@ -1416,7 +1416,7 @@
 				if (newSeasonConfirmInput.value.trim() !== 'NEW SEASON') return;
 				if (
 					!window.confirm(
-						'This permanently clears all current leagues, teams, trades, and score_history while archiving the #1 champion to Hall of Fame. Proceed?',
+						'This permanently clears all current leagues, teams, trades, score_history, and events while archiving the #1 champion to Hall of Fame. Proceed?',
 					)
 				) {
 					return;

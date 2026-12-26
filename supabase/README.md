@@ -27,6 +27,7 @@ Live snapshot of the Supabase database, RLS policies, triggers, storage buckets,
 - `phase5d_revoke_trigger_fn_execute` — Lock down trigger function execution
 - `phase5e_audit_fixes` — `submit_event_scores(uuid, jsonb, boolean)`, `app.skip_event_banner`/`app.skip_leave_history` guards, manager advisory locks on trade caps, strip `league_id` from `top_teams`, `leagues_pick_turn_fkey ON DELETE SET NULL`, `pick_turn = NULL` on draft complete
 - `phase5f_redteam_fixes` — Lock `leagues FOR UPDATE` before membership checks in `create_team`/`leave_league`, `teams_league_member_fkey`, `trg_force_league_chat_created_at`, advisory lock + unique pending index on `trade_requests`
+- `phase5g_wipe_events_on_new_season` — Delete all rows from `public.events` inside `start_new_season()`
 
 ## Edge Function Secret Setup
 

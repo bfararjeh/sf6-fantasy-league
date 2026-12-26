@@ -240,8 +240,8 @@ export async function runComputeGlobalStats(client) {
 }
 
 /**
- * Archives the #1 global champion into `hall_of_fame`, clears completed season leagues/scores,
- * resets events and player points, and increments `system_state.season`.
+ * Archives the #1 global champion into `hall_of_fame`, clears completed season leagues/scores/events,
+ * resets player points, and increments `system_state.season`.
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  * @param {{ confirmation?: string }} [params]
