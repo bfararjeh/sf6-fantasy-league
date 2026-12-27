@@ -126,22 +126,44 @@ export function setActiveLeagueCookie(cookies, leagueId, isHttps = false) {
  * Clears the persisted active league cookie.
  *
  * @param {import('@sveltejs/kit').Cookies} cookies
+ * @param {boolean} [isHttps]
  */
-export function clearActiveLeagueCookie(cookies) {
-	cookies.delete(ACTIVE_LEAGUE_COOKIE, { path: '/' });
+export function clearActiveLeagueCookie(cookies, isHttps = false) {
+	try {
+		cookies.delete(ACTIVE_LEAGUE_COOKIE, {
+			path: '/',
+			httpOnly: true,
+			sameSite: 'lax',
+			secure: process.env.NODE_ENV === 'production' || isHttps,
+		});
+	} catch {
+		// ignore if response headers were already sent
+	}
 }
 
 /**
  * Clears all auth cookies on logout or invalid refresh.
  *
  * @param {import('@sveltejs/kit').Cookies} cookies
+ * @param {boolean} [isHttps]
  */
-export function clearSessionCookies(cookies) {
-	cookies.delete('sf6_access_token', { path: '/' });
-	cookies.delete('sf6_refresh_token', { path: '/' });
-	cookies.delete('sf6_user_id', { path: '/' });
-	cookies.delete('sf6_username', { path: '/' });
-	clearActiveLeagueCookie(cookies);
+export function clearSessionCookies(cookies, isHttps = false) {
+	/** @type {import('cookie').CookieSerializeOptions & { path: string }} */
+	const opts = {
+		path: '/',
+		httpOnly: true,
+		sameSite: 'lax',
+		secure: process.env.NODE_ENV === 'production' || isHttps,
+	};
+	try {
+		cookies.delete('sf6_access_token', opts);
+		cookies.delete('sf6_refresh_token', opts);
+		cookies.delete('sf6_user_id', opts);
+		cookies.delete('sf6_username', opts);
+		clearActiveLeagueCookie(cookies, isHttps);
+	} catch {
+		// ignore if response headers were already sent
+	}
 }
 
 /**
@@ -171,9 +193,10 @@ function isTokenFresh(accessToken, bufferSeconds = 30) {
  * Resolves the active session from cookies, refreshing only when expired.
  *
  * @param {import('@sveltejs/kit').Cookies} cookies
+ * @param {boolean} [isHttps]
  * @returns {Promise<import('$lib/types.js').Session | null>}
  */
-export async function resolveServerSession(cookies) {
+export async function resolveServerSession(cookies, isHttps = false) {
 	const raw = readSessionCookies(cookies);
 	if (!raw) return null;
 
@@ -191,12 +214,14 @@ export async function resolveServerSession(cookies) {
 		// Fallback if identity cookies were somehow missing: look them up once via /api/auth/me.
 		try {
 			const me = await api.getMe(raw.access_token, raw.refresh_token);
-			return {
+			const recovered = {
 				access_token: raw.access_token,
 				refresh_token: raw.refresh_token || undefined,
 				user_id: me.user_id,
 				username: me.username,
 			};
+			setSessionCookies(cookies, recovered, isHttps);
+			return recovered;
 		} catch {
 			// try refreshing below
 		}
@@ -205,12 +230,12 @@ export async function resolveServerSession(cookies) {
 	if (raw.refresh_token) {
 		try {
 			const refreshed = await refreshSessionSingleFlight(raw.refresh_token);
-			setSessionCookies(cookies, refreshed);
+			setSessionCookies(cookies, refreshed, isHttps);
 			return refreshed;
 		} catch (err) {
 			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
 			if (status === 400 || status === 401 || status === 403) {
-				clearSessionCookies(cookies);
+				clearSessionCookies(cookies, isHttps);
 				return null;
 			}
 			// Keep session cookies intact on transient 5xx/network hiccups so the next load recovers.
@@ -226,6 +251,6 @@ export async function resolveServerSession(cookies) {
 		}
 	}
 
-	clearSessionCookies(cookies);
+	clearSessionCookies(cookies, isHttps);
 	return null;
 }

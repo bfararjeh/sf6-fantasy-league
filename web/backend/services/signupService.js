@@ -14,14 +14,14 @@ export class SignupService {
 	 * @returns {Promise<boolean>}
 	 */
 	async signup(email, password, managerName) {
-		const cleanEmail = String(email ?? '').trim();
-		const cleanName = String(managerName ?? '').trim();
+		const cleanEmail = typeof email === 'string' ? email.trim() : '';
+		const cleanName = typeof managerName === 'string' ? managerName.trim() : '';
 
 		// pass & username validation
 		if (!cleanEmail) {
 			throw new Error('Email must be provided.');
 		}
-		if (!password || password.length < 8) {
+		if (typeof password !== 'string' || password.length < 8) {
 			throw new Error('Password must be at least 8 characters long.');
 		}
 		if (!cleanName || cleanName.length < 2 || cleanName.length > 16) {
@@ -45,7 +45,7 @@ export class SignupService {
 		});
 
 		if (authError || !authData?.user) {
-			throw new Error(`Signup failed: ${authError?.message || 'Unknown error'}`);
+			throw new Error(authError?.message || 'Unknown error');
 		}
 
 		return true;

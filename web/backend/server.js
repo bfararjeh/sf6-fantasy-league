@@ -13,6 +13,7 @@ import leaderboardRoutes from './routes/leaderboard.js';
 import eventsRoutes from './routes/events.js';
 import tradesRoutes from './routes/trades.js';
 import imagesRoutes from './routes/images.js';
+import { toClientError } from './utils/httpError.js';
 
 /**
  * Builds and configures the Express API application.
@@ -28,10 +29,16 @@ export function createApp() {
 		.split(',')
 		.map((o) => o.trim())
 		.filter(Boolean);
+	const corsOrigin =
+		allowedOrigins.length === 0
+			? 'http://localhost:5173'
+			: allowedOrigins.length === 1
+				? allowedOrigins[0]
+				: allowedOrigins;
 
 	app.use(
 		cors({
-			origin: allowedOrigins.length <= 1 ? allowedOrigins[0] : allowedOrigins,
+			origin: corsOrigin,
 			credentials: true,
 		}),
 	);
@@ -58,11 +65,15 @@ export function createApp() {
 		 * @param {import('./types.js').HttpError} err
 		 * @param {import('express').Request} _req
 		 * @param {import('express').Response} res
-		 * @param {import('express').NextFunction} _next
+		 * @param {import('express').NextFunction} next
 		 */
-		(err, _req, res, _next) => {
-			const status = err.status || 500;
-			res.status(status).json({ error: err.message || 'Internal server error' });
+		(err, _req, res, next) => {
+			if (res.headersSent) {
+				return next(err);
+			}
+			const normalized = toClientError(err, 500);
+			const status = normalized.status || 500;
+			res.status(status).json({ error: normalized.message || 'Internal server error' });
 		},
 	);
 

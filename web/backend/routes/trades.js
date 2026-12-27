@@ -5,6 +5,7 @@ import { LeaderboardService } from '../services/leaderboardService.js';
 import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 router.use(requireAuth);
 
 router.get('/', async (req, res, next) => {
@@ -12,7 +13,7 @@ router.get('/', async (req, res, next) => {
 		const base = getBaseService(req);
 		const tradeService = new TradeService(base);
 		const leaderboardService = new LeaderboardService(base);
-		const myLeagueId = await base.getMyLeague();
+		const [leagues, myLeagueId] = await Promise.all([base.getMyLeagues(), base.getMyLeague()]);
 
 		if (!myLeagueId) {
 			const windows = await tradeService.getTradeWindows();
@@ -27,34 +28,32 @@ router.get('/', async (req, res, next) => {
 			});
 		}
 
-		// Run independent reads in parallel instead of waiting one-by-one.
-		// BaseService memoizes getMyLeague() so league-dependent calls share one DB lookup,
-		// and leaderboardService.getPlayers() + tradeService.getTradeWindows() hit globalCache!
-		const [standings, windows, history, allPlayers, leagueRow] = await Promise.all([
-			leaderboardService.getLeaguemateStandings(),
-			tradeService.getTradeWindows(),
-			tradeService.getTradeHistory(),
-			leaderboardService.getPlayers(),
-			/** @type {Promise<{ draft_complete?: boolean } | null>} */ (
-				base.verifyQuery(
-					base.supabase
-						.from('leagues')
-						.select('draft_complete')
-						.eq('league_id', myLeagueId)
-						.single(),
-				)
-			),
-		]);
+		const activeLeague = leagues.find((l) => l.league_id === myLeagueId) || null;
+		if (!activeLeague?.draft_complete) {
+			return res.json({
+				in_league: true,
+				draft_complete: false,
+				standings: [],
+				windows: [],
+				history: [],
+				requests: [],
+				pool_players: [],
+			});
+		}
 
+		const windows = await tradeService.getTradeWindows();
 		const nowMs = Date.now();
 		const activeWindow = windows.find(
 			(w) => new Date(w.start_date).getTime() <= nowMs && nowMs <= new Date(w.end_date).getTime(),
 		);
-		const requests = await tradeService.getOpenRequests(
-			base.userId,
-			activeWindow ? activeWindow.id : null,
-			myLeagueId,
-		);
+
+		// BaseService memoizes getMyLeagues()/getMyLeague(), while getTradeWindows() and getPlayers() hit globalCache.
+		const [standings, history, allPlayers, requests] = await Promise.all([
+			leaderboardService.getLeaguemateStandings(),
+			tradeService.getTradeHistory(),
+			leaderboardService.getPlayers(),
+			tradeService.getOpenRequests(base.userId, activeWindow ? activeWindow.id : null, myLeagueId),
+		]);
 
 		// Compute free-agent pool directly in JS using active rosters already inside `standings`
 		// so we don't make two extra Supabase round-trips for team_players + players.
@@ -66,7 +65,7 @@ router.get('/', async (req, res, next) => {
 
 		res.json({
 			in_league: true,
-			draft_complete: Boolean(leagueRow?.draft_complete),
+			draft_complete: true,
 			standings,
 			windows,
 			history,
@@ -74,7 +73,7 @@ router.get('/', async (req, res, next) => {
 			pool_players,
 		});
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 
@@ -109,8 +108,12 @@ router.post('/request', async (req, res, next) => {
 
 router.post('/request/:requestId/accept', async (req, res, next) => {
 	try {
+		const requestId = String(req.params.requestId || '').trim();
+		if (!UUID_REGEX.test(requestId)) {
+			return res.status(400).json({ error: 'Invalid trade request ID.' });
+		}
 		const service = new TradeService(getBaseService(req));
-		await service.acceptRequest(req.params.requestId);
+		await service.acceptRequest(requestId);
 		res.json({ success: true });
 	} catch (err) {
 		next(toClientError(err, 400));
@@ -119,8 +122,12 @@ router.post('/request/:requestId/accept', async (req, res, next) => {
 
 router.post('/request/:requestId/reject', async (req, res, next) => {
 	try {
+		const requestId = String(req.params.requestId || '').trim();
+		if (!UUID_REGEX.test(requestId)) {
+			return res.status(400).json({ error: 'Invalid trade request ID.' });
+		}
 		const service = new TradeService(getBaseService(req));
-		await service.rejectRequest(req.params.requestId);
+		await service.rejectRequest(requestId);
 		res.json({ success: true });
 	} catch (err) {
 		next(toClientError(err, 400));
@@ -129,8 +136,12 @@ router.post('/request/:requestId/reject', async (req, res, next) => {
 
 router.delete('/request/:requestId', async (req, res, next) => {
 	try {
+		const requestId = String(req.params.requestId || '').trim();
+		if (!UUID_REGEX.test(requestId)) {
+			return res.status(400).json({ error: 'Invalid trade request ID.' });
+		}
 		const service = new TradeService(getBaseService(req));
-		await service.deleteRequest(req.params.requestId);
+		await service.deleteRequest(requestId);
 		res.json({ success: true });
 	} catch (err) {
 		next(toClientError(err, 400));

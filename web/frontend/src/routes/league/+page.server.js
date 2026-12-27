@@ -9,15 +9,16 @@ import { clearSessionCookies } from '$lib/server/session.js';
  * - `data.history` / `data.chat`: feed entries (`{ created_at, message, sender? }[]`)
  * - `data.taken_players`: drafted player names (`string[]`)
  * - `data.draft_board`: per-manager live draft picks (`DraftBoardEntry[]`)
- * - `data.players`: full pro player pool (`PlayerRow[]`)
+ * - `data.standings`: league standings (`StandingEntry[]`)
+ * - `data.players`: full pro player pool during live draft (`PlayerRow[]`)
  * - `data.loadError`: error string or `null`
  *
  * @type {import('./$types').PageServerLoad}
  */
-export async function load({ locals, cookies, parent }) {
+export async function load({ locals, cookies, parent, url }) {
 	const session = locals.session;
 	const { activeLeagueId: leagueId } = await parent();
-	/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history: import('$lib/types.js').FeedEntry[], chat: import('$lib/types.js').FeedEntry[], taken_players: string[], draft_board?: import('$lib/types.js').DraftBoardEntry[], leagues?: import('$lib/types.js').LeagueSummary[] }} */
+	/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history: import('$lib/types.js').FeedEntry[], chat: import('$lib/types.js').FeedEntry[], taken_players: string[], draft_board?: import('$lib/types.js').DraftBoardEntry[], standings?: import('$lib/types.js').StandingEntry[], leagues?: import('$lib/types.js').LeagueSummary[], players?: import('$lib/types.js').PlayerRow[] }} */
 	let leagueBundle = {
 		league: null,
 		team: null,
@@ -25,6 +26,8 @@ export async function load({ locals, cookies, parent }) {
 		chat: [],
 		taken_players: [],
 		draft_board: [],
+		standings: [],
+		players: [],
 	};
 	/** @type {import('$lib/types.js').PlayerRow[]} */
 	let players = [];
@@ -33,17 +36,17 @@ export async function load({ locals, cookies, parent }) {
 
 	if (session?.access_token) {
 		try {
-			const [lRes, pRes] = await Promise.all([
-				api.getLeagueBundle(session.access_token, session.refresh_token, leagueId),
-				api.getPlayers(session.access_token, session.refresh_token, leagueId),
-			]);
-			leagueBundle = lRes;
-			players = pRes.players || [];
+			leagueBundle = await api.getLeagueBundle(
+				session.access_token,
+				session.refresh_token,
+				leagueId,
+			);
+			players = leagueBundle.players || [];
 		} catch (err) {
 			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
 			if (status === 401) {
-				clearSessionCookies(cookies);
-				throw redirect(302, '/login');
+				clearSessionCookies(cookies, url.protocol === 'https:');
+				throw redirect(302, '/login?session_expired=1');
 			}
 			loadError = err instanceof Error ? err.message : 'Failed to load league data.';
 		}

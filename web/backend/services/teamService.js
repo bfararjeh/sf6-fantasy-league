@@ -43,8 +43,12 @@ export class TeamService {
 		const teamName = data.team_name;
 		const rows = data.team_players || [];
 
-		const active = rows.filter((r) => r.left_at === null);
-		const inactive = rows.filter((r) => r.left_at !== null);
+		const active = rows
+			.filter((r) => r.left_at === null)
+			.sort((a, b) => new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime());
+		const inactive = rows
+			.filter((r) => r.left_at !== null)
+			.sort((a, b) => new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime());
 
 		/**
 		 * @param {RosterQueryRow} r
@@ -83,7 +87,7 @@ export class TeamService {
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		// Reset request memo so getMyTeam() fetches the newly inserted team ID.
@@ -107,7 +111,7 @@ export class TeamService {
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		return true;
@@ -120,18 +124,19 @@ export class TeamService {
 	 * @returns {Promise<boolean>}
 	 */
 	async pickPlayer(playerName) {
-		if (!playerName || !String(playerName).trim()) {
+		const cleanName = typeof playerName === 'string' ? playerName.trim() : '';
+		if (!cleanName) {
 			throw new Error('Player name must be provided.');
 		}
 		const leagueId = await this.base.requireMyLeague();
 
 		const { error } = await this.supabase.rpc('pick_player', {
 			p_league_id: leagueId,
-			p_player_name: String(playerName).trim(),
+			p_player_name: cleanName,
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		return true;
@@ -145,7 +150,7 @@ export class TeamService {
  * @returns {string}
  */
 function validateTeamName(teamName) {
-	const trimmed = String(teamName ?? '').trim();
+	const trimmed = typeof teamName === 'string' ? teamName.trim() : '';
 	if (!trimmed || trimmed.length < 4 || trimmed.length > 24) {
 		throw new Error('Team name must be between 4 and 24 characters.');
 	}

@@ -1,5 +1,5 @@
 /** @type {Record<string, [string, string]>} */
-export const REGION_SVG_MAP = {
+const REGION_SVG_MAP = {
 	Australia: ['class', 'Australia'],
 	Belgium: ['id', 'BE'],
 	Brazil: ['id', 'BR'],
@@ -31,7 +31,7 @@ export const REGION_SVG_MAP = {
 };
 
 /** @type {Record<string, string>} */
-export const FEED_COLOURS = {
+const FEED_COLOURS = {
 	0: '#FFFFFF',
 	1: '#B39DDB',
 	2: '#FFD166',
@@ -44,22 +44,13 @@ export const FEED_COLOURS = {
 	9: '#888888',
 };
 
-/** @type {Record<number, string>} */
-export const RANK_STYLES = {
-	1: '#FFD700',
-	2: '#C0C0C0',
-	3: '#CD7F32',
-	4: '#FF4D4D',
-	5: '#FF4D4D',
-};
-
 /**
  * Escapes HTML special characters before rendering feed strings inside `{@html}`.
  *
  * @param {unknown} str
  * @returns {string}
  */
-export function escapeHtml(str) {
+function escapeHtml(str) {
 	return String(str ?? '')
 		.replace(/&/g, '&amp;')
 		.replace(/</g, '&lt;')
@@ -75,7 +66,7 @@ export function escapeHtml(str) {
  * @param {import('$lib/types.js').LeagueMember[]} leaguemates
  * @returns {string}
  */
-export function uidToName(uid, leaguemates) {
+function uidToName(uid, leaguemates) {
 	for (const m of leaguemates || []) {
 		if (String(m.user_id || '') === String(uid)) {
 			return m.manager_name || 'Unknown';
@@ -109,8 +100,8 @@ export function formatLeagueMsg(message, leaguemates) {
 		if (bracketMatch) {
 			const inner = bracketMatch[1];
 			const after = escapeHtml(bracketMatch[2]);
-			if (/[a-f0-9-]{36}/.test(inner)) {
-				const uuids = [...inner.matchAll(/"([a-f0-9-]{36})"/g)].map((m) => m[1]);
+			if (/[a-f0-9-]{36}/i.test(inner)) {
+				const uuids = [...inner.matchAll(/"([a-f0-9-]{36})"/gi)].map((m) => m[1]);
 				const names = uuids
 					.map(
 						(u) => `<span style="color:${color};">${escapeHtml(uidToName(u, leaguemates))}</span>`,
@@ -131,25 +122,6 @@ export function formatLeagueMsg(message, leaguemates) {
 	}
 
 	return html;
-}
-
-/**
- * @param {number | null | undefined} rank
- * @param {number} points
- * @returns {string}
- */
-export function formatRankText(rank, points) {
-	if (rank === null || rank === undefined) {
-		return 'Did not score';
-	}
-	let suffix = 'th';
-	if (rank % 100 < 10 || rank % 100 > 20) {
-		suffix =
-			/** @type {Record<number, string>} */ ({ 1: 'st', 2: 'nd', 3: 'rd' })[rank % 10] || 'th';
-	}
-	return points !== 1
-		? `${rank}${suffix} - ${points} points`
-		: `${rank}${suffix} - ${points} point`;
 }
 
 /**
@@ -275,7 +247,7 @@ const MONTHS_LONG = [
  * Formats an ISO timestamp string in UTC according to the view display mode.
  *
  * @param {string | null | undefined} isoStr
- * @param {'feed' | 'date' | 'monthDay' | 'monthDayYear' | 'longMonthDay' | 'longMonthDayTime' | 'trade'} [mode]
+ * @param {'feed' | 'date' | 'monthDay' | 'monthDayYear' | 'longMonthDayTime' | 'trade'} [mode]
  * @returns {string}
  */
 export function formatUtcTimestamp(isoStr, mode = 'feed') {
@@ -299,9 +271,6 @@ export function formatUtcTimestamp(isoStr, mode = 'feed') {
 	if (mode === 'monthDayYear') {
 		return `${mon} ${day}, ${yr}`;
 	}
-	if (mode === 'longMonthDay') {
-		return `${monLong} ${day}`;
-	}
 	if (mode === 'longMonthDayTime') {
 		return `${monLong} ${day}, ${hr}:${min} UTC`;
 	}
@@ -316,11 +285,12 @@ export function formatUtcTimestamp(isoStr, mode = 'feed') {
  * @returns {string}
  */
 export function formatCountdown(totalSeconds) {
-	if (totalSeconds <= 0) return '00d 00h 00m 00s';
-	const days = Math.floor(totalSeconds / 86400);
-	const hours = Math.floor((totalSeconds % 86400) / 3600);
-	const minutes = Math.floor((totalSeconds % 3600) / 60);
-	const seconds = totalSeconds % 60;
+	if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return '00d 00h 00m 00s';
+	const whole = Math.floor(totalSeconds);
+	const days = Math.floor(whole / 86400);
+	const hours = Math.floor((whole % 86400) / 3600);
+	const minutes = Math.floor((whole % 3600) / 60);
+	const seconds = whole % 60;
 	/** @param {number} n */
 	const pad = (n) => String(n).padStart(2, '0');
 	return `${pad(days)}d ${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
@@ -359,4 +329,44 @@ export function toRoman(num) {
 		}
 	}
 	return out;
+}
+
+/**
+ * Copies text to the clipboard using the async Clipboard API when available,
+ * falling back to an off-screen textarea for non-HTTPS LAN/mobile contexts.
+ *
+ * @param {string} text
+ * @returns {Promise<void>}
+ */
+export async function copyToClipboard(text) {
+	if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+		try {
+			await navigator.clipboard.writeText(text);
+			return;
+		} catch {
+			// Fall back to execCommand below when clipboard permission/context blocks writeText
+		}
+	}
+	if (typeof document === 'undefined') {
+		throw new Error('Clipboard unavailable');
+	}
+	const ta = document.createElement('textarea');
+	ta.value = text;
+	ta.setAttribute('readonly', '');
+	ta.style.position = 'fixed';
+	ta.style.top = '0';
+	ta.style.left = '-9999px';
+	ta.style.opacity = '0';
+	document.body.appendChild(ta);
+	try {
+		ta.focus({ preventScroll: true });
+		ta.select();
+		ta.setSelectionRange(0, text.length);
+		const ok = document.execCommand('copy');
+		if (!ok) {
+			throw new Error('Copy command failed');
+		}
+	} finally {
+		document.body.removeChild(ta);
+	}
 }

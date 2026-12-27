@@ -60,8 +60,8 @@ export async function load({ locals, cookies, url }) {
 			const err = leaguesRes.reason;
 			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
 			if (status === 401) {
-				clearSessionCookies(cookies);
-				throw redirect(302, '/login');
+				clearSessionCookies(cookies, url.protocol === 'https:');
+				throw redirect(302, '/login?session_expired=1');
 			}
 		}
 	}

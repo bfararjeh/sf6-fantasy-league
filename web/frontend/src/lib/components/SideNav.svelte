@@ -1,9 +1,9 @@
 <script>
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
+	import { fallbackImg, getAvatarUrl } from '$lib/utils/misc.js';
 
 	/** @type {{ variant?: 'desktop' | 'mobile', open?: boolean, onNavigate?: () => void }} */
 	let { variant = 'desktop', open = false, onNavigate = () => {} } = $props();
@@ -11,12 +11,17 @@
 	const NAV_ITEMS = [
 		{ label: 'Home', href: '/home' },
 		{ label: 'Leagues', href: '/league' },
-		{ label: 'Leaderboards', href: '/leaderboards' },
+		{ label: 'Globals', href: '/globals' },
+		{ label: 'Players', href: '/players' },
 		{ label: 'Events', href: '/events' },
 		{ label: 'Trades', href: '/trades' },
 	];
 
+	let loggingOut = $state(false);
+
 	async function onLogout() {
+		if (loggingOut) return;
+		loggingOut = true;
 		SoundManager.play('logout');
 		onNavigate();
 		try {
@@ -25,13 +30,15 @@
 			// ignore logout request errors
 		}
 		sessionStore.clear();
-		await goto('/login');
+		window.location.assign('/login');
 	}
 </script>
 
 {#snippet navLinks()}
 	{#each NAV_ITEMS as item (item.href)}
-		{const isActive = $derived(page.url.pathname === item.href)}
+		{const isActive = $derived(
+			page.url.pathname === item.href || page.url.pathname.startsWith(`${item.href}/`),
+		)}
 		<a
 			href={item.href}
 			aria-current={isActive ? 'page' : undefined}
@@ -46,6 +53,25 @@
 			{item.label}
 		</a>
 	{/each}
+{/snippet}
+
+{#snippet navUser()}
+	{#if sessionStore.userId}
+		<div class="flex items-center gap-2.5 border-t border-white/10 pt-3">
+			<img
+				src={getAvatarUrl(sessionStore.userId, sessionStore.avatarVersion)}
+				alt={sessionStore.user || 'User avatar'}
+				onerror={fallbackImg('/images/uni_placeholder.png')}
+				class="size-8 shrink-0 rounded-md border border-white/20 object-cover"
+			/>
+			<span
+				class="min-w-0 flex-1 truncate text-sm font-bold text-white"
+				title={sessionStore.user || ''}
+			>
+				{sessionStore.user || ''}
+			</span>
+		</div>
+	{/if}
 {/snippet}
 
 {#snippet navActions()}
@@ -80,6 +106,7 @@
 		<button
 			type="button"
 			title="Logout"
+			disabled={loggingOut}
 			onclick={onLogout}
 			class="btn-c flex size-9 items-center justify-center"
 		>
@@ -103,7 +130,10 @@
 			</nav>
 		</div>
 
-		{@render navActions()}
+		<div class="flex flex-col gap-3">
+			{@render navUser()}
+			{@render navActions()}
+		</div>
 	</aside>
 {:else}
 	<div
@@ -124,7 +154,10 @@
 				{@render navLinks()}
 			</div>
 
-			{@render navActions()}
+			<div class="flex flex-col gap-3 px-2">
+				{@render navUser()}
+				{@render navActions()}
+			</div>
 		</nav>
 	</div>
 {/if}

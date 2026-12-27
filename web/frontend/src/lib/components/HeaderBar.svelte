@@ -27,13 +27,13 @@
 	});
 
 	let bannerConfig = $derived.by(() => {
-		const msg = sessionStore.systemState?.banner_message;
+		const msg = sessionStore.systemState?.banner_message?.trim();
 		const updatedAt = sessionStore.systemState?.updated_at;
 		const isFresh =
 			msg && updatedAt && Date.now() - new Date(updatedAt).getTime() < 3 * 24 * 60 * 60 * 1000;
 
 		if (isFresh) {
-			if (msg.slice(0, 6) === 'Scores') {
+			if (msg.startsWith('Scores')) {
 				return {
 					text: msg,
 					classes: 'bg-highlight text-amber-900',

@@ -10,13 +10,15 @@ import { clearSessionCookies } from '$lib/server/session.js';
  * - `data.history`: completed league trades (`TradeRow[]`)
  * - `data.requests`: open incoming/outgoing U2U trade offers (`TradeRequest[]`)
  * - `data.pool_players`: unclaimed free agents (`PlayerRow[]`)
+ * - `data.leagueId`: resolved active league UUID
  * - `data.loadError`: error string or `null`
  *
  * @type {import('./$types').PageServerLoad}
  */
-export async function load({ locals, cookies, parent }) {
+export async function load({ locals, cookies, parent, url }) {
 	const session = locals.session;
 	const { activeLeagueId: leagueId } = await parent();
+
 	/** @type {{ in_league: boolean, draft_complete: boolean, standings: import('$lib/types.js').StandingEntry[], windows: import('$lib/types.js').TradeWindow[], history: import('$lib/types.js').TradeRow[], requests: import('$lib/types.js').TradeRequest[], pool_players: import('$lib/types.js').PlayerRow[] }} */
 	let bundle = {
 		in_league: false,
@@ -36,8 +38,8 @@ export async function load({ locals, cookies, parent }) {
 		} catch (err) {
 			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
 			if (status === 401) {
-				clearSessionCookies(cookies);
-				throw redirect(302, '/login');
+				clearSessionCookies(cookies, url.protocol === 'https:');
+				throw redirect(302, '/login?session_expired=1');
 			}
 			loadError = err instanceof Error ? err.message : 'Failed to load trades data.';
 		}
@@ -45,6 +47,7 @@ export async function load({ locals, cookies, parent }) {
 
 	return {
 		...bundle,
+		leagueId,
 		loadError,
 	};
 }

@@ -1,47 +1,27 @@
-# SF6 Fantasy League — Remaining UI Overhaul, Hardening & Hosting Notes
+# SF6 Fantasy League - Remaining Cleanup & Hosting Notes
 
-Everything genuinely still open before/during the UI overhaul and production launch lives here. Completed audit fixes and implemented backend/database features have been pruned. For local setup commands, see **[README.md](README.md)**.
+Everything genuinely still open before production launch lives here. Completed UI overhaul pages, API call optimizations, mock fixture removals, and trade email removal have been pruned. For local setup commands, see **[README.md](README.md)**.
 
 ---
 
-## 1. Upcoming UI / UX Overhaul Items
+## 1. Remaining App Items
 
-*(Target branch for the frontend redesign stacked on top of `features`.)*
-
-- [ ] **App Shell & 5-Hub Redesign**:
-  - Replace the bottom footer with a **collapsible left sidebar** (collapses cleanly on mobile) and tighten content max-width (`~1024px–1120px` centered).
-  - Slim down the top header banner (keep the flavour quotes + announcement banner, just smaller).
-  - Consolidate the 11 routes into **5 clean hubs**: **Dashboard** (overview of most important info), **League** (all league/team/draft/standings/trades/chat), **Events** (schedule + qualified), **Players**, and **Global** (all global stats, global leaderboard, & Hall of Fame).
-- [ ] **Richer Stats Visualizations (Backend Ready)**:
-  - Wire up `GET /api/leaderboard/stats` (already implemented) to render a **season-long cumulative league-race multi-line chart**, **tournament MVP badges**, **team MVP cards**, and **trade value timelines**.
-- [ ] **Multi-Event Month Switching (`/events`)**:
-  - Allow the 13-month timeline dots to cycle through or list all events when a month has multiple tournaments (currently jumps to the first event in that month).
-- [ ] **Interactive Draft Order & Lobby Invite Flow**:
-  - Replace manual CSV username entry (`"Alice, Bob, Charlie"`) with click-to-reorder / drag cards + a **Randomize Order** button.
-  - Add a **Copy Invite Link** button and support `/league?join=<uuid>` auto-fill/join links.
-- [ ] **Navigation Polish**:
-  - Highlight the active route tab cleanly in the sidebar/mobile nav.
-- [ ] **Player Scouting Filters & Card Badges (`/players` & `/qualified`)**:
-  - Add Region, Free Agent / Claimed, and Qualified filters on `/players`.
-  - Make `/qualified` player cards clickable to open their `PlayerStatCard` timeline and highlight players owned on your team.
 - [ ] **Clean Up Header Banner Messages**: Review and tidy up the flavour banner quotes in `web/frontend/src/lib/data/texts.js` (`BANNER_FLAVOUR`).
-- [ ] **Dynamic / Responsive Mobile Sizing (Page by Page)**:
-  - Tune responsive sizing across the app (including HeaderBar text/icon scaling and each page's mobile layout) once desktop views are finalized.
+- [ ] **Clean Up Players List**: Review and tidy the pro players list in the database and matching portraits.
+- [ ] **Clean Up Legacy `system_state` Columns**: Drop unused `.exe`-era columns (`blocking`, `warning_message`, `version`, `min_version`) from `public.system_state` and remove any remaining unused references in `web/backend`, `web/admin`, and `web/frontend` (`session.svelte.js` / `types.js`).
+- [ ] **Update README**: Refresh `README.md` for the web app launch (features, screenshots, setup, and links).
 
 ---
 
 ## 2. Pre-Launch Hardening & Dashboard Configs
 
 - [ ] **Configure `update-global-stats` Cron Secrets (`SEC-05`)**: Generate one random secret string for `GLOBAL_STATS_CRON_SECRET` and save that same value in **both** Supabase Edge Function Secrets and GitHub Repo Actions Secrets (alongside `SUPABASE_ANON_KEY`) so GitHub Actions can authenticate to the Edge Function (see [supabase/README.md](supabase/README.md)).
-- [ ] **Emails (Auth SMTP & Trade Alerts)**:
-  - **Auth emails (Custom SMTP)**: In **Supabase Dashboard → Authentication → SMTP Settings**, plug in a custom SMTP provider (e.g. Resend SMTP once your domain is verified) so signups and password reset emails aren't capped at Supabase's 2-email/hour default.
-  - **Trade Email Alerts (`send-trade-email`)**: Settings toggle has been removed for now. Decide whether to keep or remove trade email alerts given free-tier limits/scalability, design how the alert emails should look, configure `RESEND_API_KEY` (and optional `TRADE_EMAIL_FROM`) in **Supabase Dashboard → Edge Functions → Secrets**, test end-to-end, and re-wire the Settings toggle if kept (currently safely skips sending if `RESEND_API_KEY` is unset).
-- [ ] **Configure Supabase Recovery Redirect URL**: In **Supabase Dashboard → Authentication → URL Configuration**, add `<your-domain>/reset-password` (and `http://localhost:5173/reset-password` for local testing) to Allowed Redirect URLs so password recovery links land cleanly on `/reset-password`.
+- [ ] **Auth Emails (Custom SMTP)**: In **Supabase Dashboard -> Authentication -> SMTP Settings**, plug in a custom SMTP provider (e.g. Resend SMTP once your domain is verified) so signups and password reset emails aren't capped at Supabase's 2-email/hour default.
+- [ ] **Configure Supabase Recovery Redirect URL**: In **Supabase Dashboard -> Authentication -> URL Configuration**, add `<your-domain>/reset-password` (and `http://localhost:5173/reset-password` for local testing) to Allowed Redirect URLs so password recovery links land cleanly on `/reset-password`.
 - [ ] **Set `BODY_SIZE_LIMIT=5M` on Railway (`XLR-01`)**: Add `BODY_SIZE_LIMIT=5M` to the Railway Frontend Service environment variables when deploying so avatars > 512 KB upload cleanly.
 - [ ] **Move Hosting Notes (Section 3 below) into personal/internal docs** outside this public repository when ready.
 - [ ] **Server-Side Realtime Relay (Optional)**: Move browser WebSocket subscriptions in `realtimeListener.js` behind a backend SSE endpoint (`/api/league/stream`) so `access_token` stays strictly inside `httpOnly` cookies.
 - [ ] **Static Asset Optimization (Optional)**: Convert static `frontend/static/players/*.jpg` portraits to lowercase `.webp` for faster mobile loads (or optionally move them to a public Supabase Storage `players` bucket if you want to upload new player photos from `npm run admin` without redeploying).
-- [ ] **Full Live E2E Walkthrough**: Sign in locally and test the complete flow (`signup` -> multi-league `create/join` & switcher -> pre-draft `kick` & anytime team rename -> live `draft board` -> `reset draft` -> `events` -> `U2P / U2U trades` with notes -> `Export League PNG` -> `/globals` leaderboard & HoF -> `admin score submit` -> `new season rollover` -> `forgot/reset/change password`) before deploying.
 
 ---
 

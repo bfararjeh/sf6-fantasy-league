@@ -195,20 +195,22 @@ export async function publishSystemState(client, { bannerMessage, season }) {
 	}
 	const trimmedBanner = String(bannerMessage ?? '').trim() || null;
 
-	const { data: latestRow } = await client
+	const { data: latestRow, error: latestErr } = await client
 		.from('system_state')
 		.select('version, min_version')
 		.order('updated_at', { ascending: false })
 		.limit(1)
 		.maybeSingle();
 
+	if (latestErr) throw new Error(latestErr.message);
+
 	const { data, error } = await client
 		.from('system_state')
 		.insert({
 			banner_message: trimmedBanner,
 			season: numericSeason,
-			version: latestRow?.version || '2.0.0',
-			min_version: latestRow?.min_version || '2.0.0',
+			version: latestRow?.version || '3.0.0',
+			min_version: latestRow?.min_version || '3.0.0',
 		})
 		.select('banner_message, season, updated_at')
 		.single();

@@ -6,7 +6,6 @@ import {
 	evictAuthToken,
 	evictUserTokens,
 	getBaseService,
-	getCachedTokenUserId,
 	requireAuth,
 } from '../middleware/auth.js';
 import { AuthService } from '../services/authService.js';
@@ -105,10 +104,12 @@ router.post('/refresh', sessionLimiter, async (req, res, next) => {
 router.post('/forgot-password', passwordResetLimiter, async (req, res, next) => {
 	try {
 		const { email } = req.body || {};
-		const frontendOrigin = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
-			.split(',')[0]
-			.trim()
-			.replace(/\/$/, '');
+		const frontendOrigin = (
+			(process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
+				.split(',')
+				.map((o) => o.trim())
+				.filter(Boolean)[0] || 'http://localhost:5173'
+		).replace(/\/+$/, '');
 		const redirectTo = `${frontendOrigin}/reset-password`;
 		await AuthService.requestPasswordReset(email, redirectTo);
 		res.json({ success: true });
@@ -137,57 +138,13 @@ router.post('/reset-password', passwordResetLimiter, async (req, res, next) => {
 	}
 });
 
-router.post('/update-password', authLimiter, requireAuth, async (req, res, next) => {
-	try {
-		const base = getBaseService(req);
-		const { current_password, new_password } = req.body || {};
-		await AuthService.verifyCurrentPasswordAndUpdate(
-			base.accessToken || '',
-			current_password,
-			new_password,
-		);
-		evictUserTokens(base.userId);
-		res.json({ success: true });
-	} catch (err) {
-		next(toClientError(err, 400));
-	}
-});
-
-router.get('/preferences', requireAuth, async (req, res, next) => {
-	try {
-		const base = getBaseService(req);
-		const prefs = await base.getPreferences();
-		res.json(prefs);
-	} catch (err) {
-		next(toClientError(err, 400));
-	}
-});
-
-router.patch('/preferences', requireAuth, async (req, res, next) => {
-	try {
-		const base = getBaseService(req);
-		const { trade_email_opt_in } = req.body || {};
-		if (typeof trade_email_opt_in !== 'boolean') {
-			throw new Error('trade_email_opt_in must be a boolean.');
-		}
-		const updated = await base.setTradeEmailOptIn(trade_email_opt_in);
-		res.json({ trade_email_opt_in: updated });
-	} catch (err) {
-		next(toClientError(err, 400));
-	}
-});
-
 router.post('/logout', sessionLimiter, async (req, res) => {
 	const authHeader = req.headers.authorization || '';
 	const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 	if (accessToken) {
-		const cachedUserId = getCachedTokenUserId(accessToken);
 		evictAuthToken(accessToken);
-		if (cachedUserId) {
-			evictUserTokens(cachedUserId);
-		}
 		try {
-			const upstreamRes = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/auth/v1/logout`, {
+			await fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/logout?scope=local`, {
 				method: 'POST',
 				headers: {
 					apikey: SUPABASE_ANON_KEY,
@@ -195,10 +152,6 @@ router.post('/logout', sessionLimiter, async (req, res) => {
 				},
 				signal: AbortSignal.timeout(5000),
 			});
-			if (upstreamRes.ok) {
-				const sub = AuthService.extractJwtSubject(accessToken);
-				if (sub) evictUserTokens(sub);
-			}
 		} catch {
 			// Still return success after local eviction if upstream logout fails or times out.
 		}
@@ -209,12 +162,11 @@ router.post('/logout', sessionLimiter, async (req, res) => {
 router.get('/me', requireAuth, async (req, res, next) => {
 	try {
 		const base = getBaseService(req);
-		const [username, leagues, league_id, team_id, prefs] = await Promise.all([
+		const [username, leagues, league_id, team_id] = await Promise.all([
 			base.getMyUsername(),
 			base.getMyLeagues(),
 			base.getMyLeague(),
 			base.getMyTeam(),
-			base.getPreferences(),
 		]);
 		res.json({
 			user_id: base.userId,
@@ -222,10 +174,9 @@ router.get('/me', requireAuth, async (req, res, next) => {
 			leagues,
 			league_id,
 			team_id,
-			trade_email_opt_in: prefs.trade_email_opt_in,
 		});
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 

@@ -5,6 +5,7 @@ import { LeaderboardService } from '../services/leaderboardService.js';
 import { LeagueService } from '../services/leagueService.js';
 import { TradeService } from '../services/tradeService.js';
 import { globalCache } from '../services/ttlCache.js';
+import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -31,9 +32,12 @@ router.get('/', async (req, res, next) => {
 		const liveEvent =
 			events.find(
 				(e) =>
-					new Date(e.start_weekend).getTime() <= nowMs && nowMs <= new Date(e.end_date).getTime(),
+					!e.complete &&
+					new Date(e.start_weekend).getTime() <= nowMs &&
+					nowMs <= new Date(e.end_date).getTime(),
 			) || null;
-		const upcomingEvent = events.find((e) => new Date(e.start_weekend).getTime() > nowMs) || null;
+		const upcomingEvent =
+			events.find((e) => !e.complete && new Date(e.start_weekend).getTime() > nowMs) || null;
 
 		/** @type {'live' | 'upcoming' | 'season_over'} */
 		const event_status = liveEvent ? 'live' : upcomingEvent ? 'upcoming' : 'season_over';
@@ -84,11 +88,13 @@ router.get('/', async (req, res, next) => {
 			? {
 					event: lastEventRow,
 					standings: (lastEventStandingsRaw || [])
-						.slice()
+						.filter((row) => typeof row.rank === 'number' && row.rank >= 1 && row.rank <= 16)
 						.sort(
-							(a, b) => a.rank - b.rank || b.points - a.points || a.player.localeCompare(b.player),
+							(a, b) =>
+								a.rank - b.rank ||
+								Number(b.points || 0) - Number(a.points || 0) ||
+								String(a.player || '').localeCompare(String(b.player || '')),
 						)
-						.filter((row) => row.rank <= 16)
 						.slice(0, 16),
 				}
 			: null;
@@ -157,7 +163,7 @@ router.get('/', async (req, res, next) => {
 			notifications,
 		});
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 

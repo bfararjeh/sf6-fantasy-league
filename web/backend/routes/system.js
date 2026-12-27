@@ -1,19 +1,25 @@
 import { Router } from 'express';
 import { getBaseService, requireAuth } from '../middleware/auth.js';
+import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
-export const CLIENT_VERSION = '3.0.0';
+const CLIENT_VERSION = '3.0.0';
 
-router.get('/state', requireAuth, async (req, res) => {
+router.get('/state', requireAuth, async (req, res, next) => {
 	try {
 		const state = await getBaseService(req).getSystemState();
+		const parsedSeason = Number(state?.season);
 		res.json({
 			banner_message: /** @type {string | null} */ (state?.banner_message || null),
-			season: typeof state?.season === 'number' ? state.season : 13,
+			season: Number.isInteger(parsedSeason) && parsedSeason > 0 ? parsedSeason : 13,
 			version: CLIENT_VERSION,
 			updated_at: /** @type {string | null} */ (state?.updated_at || null),
 		});
-	} catch {
+	} catch (err) {
+		const normalized = toClientError(err, 500);
+		if (normalized.status === 401) {
+			return next(normalized);
+		}
 		res.json({
 			banner_message: null,
 			season: 13,

@@ -12,7 +12,7 @@
 	let pending = $state(false);
 	let done = $state(false);
 	let statusText = $state('');
-	let statusColor = $state('#FFD700');
+	let statusTone = $state(/** @type {'warn' | 'muted' | 'ok'} */ ('warn'));
 
 	/** @type {ReturnType<typeof setTimeout> | null} */
 	let redirectTimer = null;
@@ -30,7 +30,7 @@
 			'';
 		if (errDesc) {
 			statusText = errDesc.replace(/\+/g, ' ');
-			statusColor = '#FFD700';
+			statusTone = 'warn';
 			window.history.replaceState({}, '', window.location.pathname);
 			return () => {
 				if (redirectTimer) clearTimeout(redirectTimer);
@@ -52,10 +52,10 @@
 			window.history.replaceState({}, '', window.location.pathname);
 			statusText =
 				'This PKCE password reset link (?code=) cannot be verified here. Please request a new reset link from Login.';
-			statusColor = '#FFD700';
+			statusTone = 'warn';
 		} else {
 			statusText = 'Invalid or missing password reset token. Request a new link from Login.';
-			statusColor = '#FFD700';
+			statusTone = 'warn';
 		}
 
 		return () => {
@@ -70,23 +70,23 @@
 
 		if (!accessToken && !tokenHash) {
 			statusText = 'Missing recovery token. Please request a new reset email.';
-			statusColor = '#FFD700';
+			statusTone = 'warn';
 			return;
 		}
 		if (newPassword.length < 8) {
 			statusText = 'Password must be at least 8 characters.';
-			statusColor = '#FFD700';
+			statusTone = 'warn';
 			return;
 		}
 		if (newPassword !== confirmPassword) {
 			statusText = 'Passwords do not match.';
-			statusColor = '#FFD700';
+			statusTone = 'warn';
 			return;
 		}
 
 		pending = true;
 		statusText = 'Updating password...';
-		statusColor = '#555555';
+		statusTone = 'muted';
 
 		try {
 			await apiRequest('/api/auth/reset-password', {
@@ -103,7 +103,7 @@
 			confirmPassword = '';
 			SoundManager.play('success');
 			statusText = 'Password updated! Redirecting to login...';
-			statusColor = '#4ade00';
+			statusTone = 'ok';
 			redirectTimer = setTimeout(() => {
 				goto('/login');
 			}, 1500);
@@ -111,7 +111,7 @@
 			const msg = err instanceof Error ? err.message : String(err);
 			SoundManager.play('error');
 			statusText = `Reset failed: ${msg}`;
-			statusColor = '#FFD700';
+			statusTone = 'warn';
 		} finally {
 			pending = false;
 		}
@@ -128,14 +128,14 @@
 				class="size-45 object-contain select-none sm:size-60"
 			/>
 
-			<h1 class="text-[20px] font-bold text-white">Reset Password</h1>
+			<h1 class="text-xl font-bold text-white">Reset Password</h1>
 
 			<input
 				type="password"
 				placeholder="New Password (min 8 chars)"
 				bind:value={newPassword}
 				disabled={pending || done}
-				class="sf-input h-8 w-full"
+				class="w-full rounded-md border border-white/15 bg-card-bg px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none disabled:opacity-50"
 			/>
 
 			<input
@@ -143,13 +143,13 @@
 				placeholder="Confirm New Password"
 				bind:value={confirmPassword}
 				disabled={pending || done}
-				class="sf-input h-8 w-full"
+				class="w-full rounded-md border border-white/15 bg-card-bg px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none disabled:opacity-50"
 			/>
 
 			<button
 				type="submit"
 				disabled={pending || done || (!accessToken && !tokenHash)}
-				class="h-10 w-full cursor-pointer rounded-md bg-btn-primary text-[14px] font-bold text-white transition-colors hover:bg-btn-primary-hover disabled:bg-[#444F9C] disabled:text-[#888888]"
+				class="btn-a w-full py-2.5"
 			>
 				{pending ? 'Updating...' : 'Set New Password'}
 			</button>
@@ -160,20 +160,24 @@
 					SoundManager.play('button');
 					goto('/login');
 				}}
-				class="cursor-pointer border-0 bg-transparent text-[12px] text-[#007acc] hover:underline"
+				class="cursor-pointer text-xs text-white/70 transition-colors hover:text-white hover:underline"
 			>
 				Back to Login
 			</button>
 
 			<p
-				class="flex min-h-12 w-full items-center justify-center text-center text-[12px] wrap-break-word"
-				style="color: {statusColor};"
+				class="flex min-h-12 w-full items-center justify-center text-center text-xs wrap-break-word {statusTone ===
+				'ok'
+					? 'text-gain'
+					: statusTone === 'muted'
+						? 'text-white/50'
+						: 'text-highlight'}"
 			>
 				{statusText}
 			</p>
 		</form>
 	</div>
 
-	<div class="text-center text-[12px] text-[#888888]">© 2026 Fararjeh, All rights reserved.</div>
+	<div class="text-center text-xs text-white/40">© 2026 Fararjeh, All rights reserved.</div>
 </div>
 <!-- end of markup -->

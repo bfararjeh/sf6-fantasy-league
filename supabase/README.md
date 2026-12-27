@@ -9,7 +9,6 @@ Live snapshot of the Supabase database, RLS policies, triggers, storage buckets,
 - [triggers.sql](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/triggers.sql) — Triggers on `auth.users` and `public.*` tables.
 - [rls.sql](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/rls.sql) — Row-Level Security enablement and all policies across `public`, `storage.objects`, and `realtime.messages`.
 - [functions/update-global-stats/index.ts](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/functions/update-global-stats/index.ts) — Edge Function that runs `compute_global_stats()` when called with a valid `x-cron-secret`.
-- [functions/send-trade-email/index.ts](file:///Users/aj/wb/src/github.com/bfararjeh/sf6-fantasy-league-web/supabase/functions/send-trade-email/index.ts) — Edge Function sending trade request/accept/reject notifications via Resend when opted in.
 
 ## Applied Migrations (`supabase_migrations`)
 
@@ -34,5 +33,3 @@ Live snapshot of the Supabase database, RLS policies, triggers, storage buckets,
 1. **`update-global-stats`**: Verifies both Supabase's gateway JWT (`verify_jwt: true`) and an `x-cron-secret` header matching `GLOBAL_STATS_CRON_SECRET`:
    - In **Supabase Dashboard → Edge Functions → Secrets**, add `GLOBAL_STATS_CRON_SECRET`.
    - In **GitHub Repository → Settings → Secrets and variables → Actions**, add `SUPABASE_ANON_KEY` and `GLOBAL_STATS_CRON_SECRET`.
-2. **`send-trade-email`**: Optional Resend transactional trade alerts:
-   - In **Supabase Dashboard → Edge Functions → Secrets**, add `RESEND_API_KEY` (and optional `TRADE_EMAIL_FROM`, `TRADE_EMAIL_SECRET` if enforced). Without `RESEND_API_KEY`, it safely skips sending with `{ sent: false, skipped: "unconfigured" }`.

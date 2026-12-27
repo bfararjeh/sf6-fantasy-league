@@ -50,10 +50,6 @@ function isTransientAuthError(err) {
  */
 const verifiedTokenCache = new Map();
 
-export function clearAuthCache() {
-	verifiedTokenCache.clear();
-}
-
 /**
  * Removes a single access token from the short-lived auth verification cache (e.g. on logout).
  *

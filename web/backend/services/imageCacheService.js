@@ -58,13 +58,12 @@ export class ImageCacheService {
 	 */
 	static _setEntry(key, value) {
 		const incomingBytes = value.buffer.length;
-		if (incomingBytes > MAX_CACHE_BYTES) return;
-
 		const existing = this._cache.get(key);
 		if (existing) {
 			this._totalBytes = Math.max(0, this._totalBytes - existing.buffer.length);
 			this._cache.delete(key);
 		}
+		if (incomingBytes > MAX_CACHE_BYTES) return;
 
 		while (
 			this._cache.size >= MAX_CACHE_ENTRIES ||
@@ -134,6 +133,9 @@ export class ImageCacheService {
 			};
 		}
 
+		if (entry) {
+			this.invalidate(bucket, filename);
+		}
 		if (this._notFoundCache.size >= 500) {
 			const oldestMissing = this._notFoundCache.keys().next().value;
 			if (oldestMissing !== undefined) this._notFoundCache.delete(oldestMissing);

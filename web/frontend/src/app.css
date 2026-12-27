@@ -19,17 +19,15 @@
 @theme {
 	--font-gothic: 'Century Gothic', 'Trebuchet MS', sans-serif;
 
+	--text-2xs: 0.625rem;
+	--text-2xs--line-height: 0.875rem;
+
 	--color-primary-bg: #10194d;
 	--color-base: #1e2466;
 	--color-tile-bg: #0c143d;
 	--color-card-bg: #090e2b;
-	--color-card-dark: #0d0d1a;
 	--color-btn-primary: #4200ff;
-	--color-btn-primary-hover: #642bff;
 	--color-btn-primary-active: #7a4aff;
-	--color-btn-danger: #b80000;
-	--color-btn-logout: #700000;
-	--color-btn-confirm: #2faf15;
 	--color-badge-red: #b0131e;
 	--color-highlight: #ffd166;
 	--color-rank-gold: #d4af37;
@@ -45,6 +43,18 @@ body {
 	color: #ffffff;
 	font-family: var(--font-gothic);
 	font-size: 16px;
+}
+
+main {
+	scrollbar-gutter: stable;
+}
+
+@media (max-width: 767px) {
+	input,
+	textarea,
+	select {
+		font-size: 16px;
+	}
 }
 
 /* Qt SCROLL_STYLESHEET equivalent */
@@ -73,40 +83,6 @@ body {
 	background: #7747ff;
 }
 
-.scrollbar-hidden {
-	scrollbar-width: none;
-}
-
-.scrollbar-hidden::-webkit-scrollbar {
-	width: 0;
-	display: none;
-}
-
-/* Qt input style equivalent */
-.sf-input {
-	background-color: #1e2466;
-	color: #ffffff;
-	border: 1px solid #353f8f;
-	border-radius: 4px;
-	padding: 0 8px;
-	font-size: 14px;
-	outline: none;
-}
-
-.sf-input::placeholder {
-	color: #aaaaaa;
-}
-
-.sf-input:focus {
-	border-color: #ffd166;
-}
-
-.sf-input:disabled,
-.sf-input:read-only {
-	color: #888888;
-	background-color: #232138;
-}
-
 /* Qt theme.py button equivalents */
 .btn-a {
 	background-color: #4200ff;
@@ -131,20 +107,6 @@ body {
 	background-color: #444f9c;
 	color: #888888;
 	cursor: default;
-}
-
-.btn-a-active {
-	background-color: #7a4aff;
-	color: #ffffff;
-	border-radius: 6px;
-	padding: 8px 8px;
-	font-size: 14px;
-	font-weight: 700;
-	cursor: pointer;
-}
-
-.btn-a-active:active:not(:disabled) {
-	background-color: #6435e5;
 }
 
 .btn-b {

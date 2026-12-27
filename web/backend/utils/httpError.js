@@ -8,7 +8,11 @@
 export function toClientError(err, defaultStatus = 400) {
 	/** @type {import('../types.js').HttpError & { code?: string }} */
 	const out = err instanceof Error ? err : new Error(String(err));
-	if (out.code === 'PGRST301' || /jwt expired/i.test(out.message)) {
+	if (
+		out.code === 'PGRST301' ||
+		/jwt expired/i.test(out.message) ||
+		out.message === 'Unauthorized'
+	) {
 		out.status = 401;
 		return out;
 	}

@@ -809,6 +809,7 @@ test('BaseService.getMyTeam scopes team lookup by active league_id and supports 
 });
 
 test('LeaderboardService.getLeagueAnalytics computes league race, event MVPs, and team MVPs', async () => {
+	globalCache.delete('events');
 	const base = makeMockBase({
 		leagueId: 'l1',
 		tables: {
@@ -862,16 +863,23 @@ test('LeaderboardService.getLeagueAnalytics computes league race, event MVPs, an
 		},
 	});
 
-	const lb = new LeaderboardService(base);
-	const analytics = await lb.getLeagueAnalytics();
-	assert.equal(analytics.league_id, 'l1');
-	assert.equal(analytics.league_race.events.length, 2);
-	assert.deepEqual(analytics.league_race.teams.find((t) => t.user_id === 'u1')?.series, [100, 150]);
-	assert.equal(analytics.event_mvps[0].mvp_manager_name, 'Alice');
-	assert.deepEqual(analytics.event_mvps[1].mvp_user_ids, ['u1', 'u2']);
-	assert.equal(analytics.event_mvps[1].mvp_manager_name, 'Alice, Bob');
-	assert.equal(analytics.team_mvps.find((t) => t.user_id === 'u1')?.mvp_player, 'Tokido');
-	assert.equal(analytics.trade_value[0].receiver_name, 'Pool');
+	try {
+		const lb = new LeaderboardService(base);
+		const analytics = await lb.getLeagueAnalytics();
+		assert.equal(analytics.league_id, 'l1');
+		assert.equal(analytics.league_race.events.length, 2);
+		assert.deepEqual(
+			analytics.league_race.teams.find((t) => t.user_id === 'u1')?.series,
+			[100, 150],
+		);
+		assert.equal(analytics.event_mvps[0].mvp_manager_name, 'Alice');
+		assert.deepEqual(analytics.event_mvps[1].mvp_user_ids, ['u1', 'u2']);
+		assert.equal(analytics.event_mvps[1].mvp_manager_name, 'Alice, Bob');
+		assert.equal(analytics.team_mvps.find((t) => t.user_id === 'u1')?.mvp_player, 'Tokido');
+		assert.equal(analytics.trade_value[0].receiver_name, 'Pool');
+	} finally {
+		globalCache.delete('events');
+	}
 });
 
 test('BaseService.requireMyLeague enforces membership with 403 and rejects empty membership with 400', async () => {
@@ -922,6 +930,7 @@ test('BaseService.requireMyLeague enforces membership with 403 and rejects empty
 });
 
 test('LeaderboardService.getLeagueAnalytics scopes score_history to roster players and aggregates multi-stint MVPs', async () => {
+	globalCache.delete('events');
 	const base = makeMockBase({
 		leagueId: 'l1',
 		tables: {
@@ -978,15 +987,19 @@ test('LeaderboardService.getLeagueAnalytics scopes score_history to roster playe
 		},
 	});
 
-	const lb = new LeaderboardService(base);
-	const analytics = await lb.getLeagueAnalytics();
-	const alphaMvp = analytics.team_mvps.find((t) => t.user_id === 'u1');
-	const zeroedMvp = analytics.team_mvps.find((t) => t.user_id === 'u2');
-	assert.equal(alphaMvp?.mvp_player, 'MenaRD');
-	assert.equal(alphaMvp?.mvp_points, 70);
-	assert.equal(zeroedMvp?.mvp_player, null);
-	assert.equal(zeroedMvp?.mvp_points, 0);
-	assert.equal(analytics.event_mvps[0].mvp_manager_name, 'Alice');
+	try {
+		const lb = new LeaderboardService(base);
+		const analytics = await lb.getLeagueAnalytics();
+		const alphaMvp = analytics.team_mvps.find((t) => t.user_id === 'u1');
+		const zeroedMvp = analytics.team_mvps.find((t) => t.user_id === 'u2');
+		assert.equal(alphaMvp?.mvp_player, 'MenaRD');
+		assert.equal(alphaMvp?.mvp_points, 70);
+		assert.equal(zeroedMvp?.mvp_player, null);
+		assert.equal(zeroedMvp?.mvp_points, 0);
+		assert.equal(analytics.event_mvps[0].mvp_manager_name, 'Alice');
+	} finally {
+		globalCache.delete('events');
+	}
 });
 
 test('red-team regression guards: strict image filenames, non-string passwords, malformed league_id, and global 401 propagation', async () => {
@@ -1190,4 +1203,278 @@ test('LeagueService.getMyLeaguesOverview summarizes multi-league rosters, totals
 	assert.deepEqual(overview[1].players, []);
 	assert.equal(overview[1].total_points, 0);
 	assert.equal(overview[1].rank, null);
+});
+
+test('TtlCache.getOrFetch deduplicates concurrent misses, caches null values, and ignores stale writes after invalidation', async () => {
+	const cache = new TtlCache();
+	let calls = 0;
+
+	const [a, b] = await Promise.all([
+		cache.getOrFetch('shared', 5000, async () => {
+			calls += 1;
+			await new Promise((r) => setTimeout(r, 15));
+			return { ok: true };
+		}),
+		cache.getOrFetch('shared', 5000, async () => {
+			calls += 1;
+			return { ok: false };
+		}),
+	]);
+	assert.deepEqual(a, { ok: true });
+	assert.deepEqual(b, { ok: true });
+	assert.equal(calls, 1);
+
+	let nullCalls = 0;
+	const firstNull = await cache.getOrFetch('nullable', 5000, async () => {
+		nullCalls += 1;
+		return null;
+	});
+	const secondNull = await cache.getOrFetch('nullable', 5000, async () => {
+		nullCalls += 1;
+		return 'unexpected';
+	});
+	assert.equal(firstNull, null);
+	assert.equal(secondNull, null);
+	assert.equal(nullCalls, 1);
+
+	/** @type {(val: string) => void} */
+	let releaseSlow = () => {};
+	const slowPromise = cache.getOrFetch(
+		'race',
+		5000,
+		() =>
+			new Promise((resolve) => {
+				releaseSlow = resolve;
+			}),
+	);
+	cache.delete('race');
+	releaseSlow('stale-value');
+	assert.equal(await slowPromise, 'stale-value');
+	assert.equal(cache.get('race'), null);
+});
+
+test('ImageCacheService evicts expired cached entries when re-fetch returns null', async () => {
+	const base = makeMockBase();
+	const key = ImageCacheService._key('avatars', 'evict-test.webp');
+	const buf = Buffer.from('RIFF0000WEBP');
+	ImageCacheService.put('avatars', 'evict-test.webp', buf, 'image/webp', 'etag-1');
+	const entry = ImageCacheService._cache.get(key);
+	assert.ok(entry);
+	entry.cachedAt = Date.now() - 48 * 60 * 60 * 1000;
+
+	base.getImageEtag = async () => null;
+	base.getImage = async () => null;
+
+	try {
+		const res = await ImageCacheService.getImageWithCache(base, 'avatars', 'evict-test.webp');
+		assert.equal(res, null);
+		assert.equal(ImageCacheService._cache.has(key), false);
+	} finally {
+		ImageCacheService.invalidate('avatars', 'evict-test.webp');
+	}
+});
+
+test('RPC errors preserve PGRST301 as HTTP 401 across LeagueService, TeamService, and TradeService', async () => {
+	const uidA = '11111111-1111-1111-1111-111111111111';
+	const uidB = '22222222-2222-2222-2222-222222222222';
+	const base = makeMockBase({ userId: uidA, leagueId: 'l1', teamId: 't1' });
+	base.supabase.rpc = /** @type {import('../types.js').SupabaseClient['rpc']} */ (
+		/** @type {unknown} */ (
+			async () => ({
+				data: null,
+				error: { message: 'JWSError JWSInvalidSignature', code: 'PGRST301' },
+			})
+		)
+	);
+
+	const ls = new LeagueService(base);
+	const ts = new TeamService(base);
+	const tr = new TradeService(base);
+
+	for (const fn of [
+		() => ls.createThenJoinLeague('Valid League'),
+		() => ts.renameTeam('Valid Team'),
+		() => tr.createPlayerRequest(uidA, uidB, 'Tokido', 'Punk'),
+	]) {
+		await assert.rejects(fn, (/** @type {unknown} */ err) => {
+			const httpErr = /** @type {Error & { status?: number, code?: string }} */ (err);
+			assert.equal(httpErr.status, 401);
+			assert.equal(httpErr.code, 'PGRST301');
+			return true;
+		});
+	}
+});
+
+test('LeagueService chat rate limit returns 429, rejects non-strings, and overview keeps rank null pre-draft', async () => {
+	const base = makeMockBase({
+		userId: 'u-rate-429',
+		leagueId: 'l1',
+		tables: {
+			teams: [
+				{
+					team_id: 't1',
+					league_id: 'l-drafting',
+					team_owner: 'u-rate-429',
+					team_name: 'Drafting Squad',
+					roster: [],
+				},
+			],
+			league_members: [{ league_id: 'l-drafting' }, { league_id: 'l-drafting' }],
+		},
+	});
+	base.getMyLeagues = async () => [
+		{
+			league_id: 'l-drafting',
+			league_name: 'Drafting League',
+			league_owner: 'u-rate-429',
+			locked: true,
+			draft_complete: false,
+			joined_at: '2026-03-01T00:00:00Z',
+		},
+	];
+
+	const ls = new LeagueService(base);
+	const overview = await ls.getMyLeaguesOverview();
+	assert.equal(overview[0].team_id, 't1');
+	assert.equal(overview[0].rank, null);
+
+	await assert.rejects(
+		() => ls.sendChatMessage(/** @type {string} */ (/** @type {unknown} */ ({})), 'Alice'),
+		/between 1 and 128/,
+	);
+	assert.equal(await ls.sendChatMessage('First message', 'Alice'), true);
+	await assert.rejects(
+		() => ls.sendChatMessage('Too fast', 'Alice'),
+		(/** @type {unknown} */ err) => {
+			const httpErr = /** @type {Error & { status?: number }} */ (err);
+			assert.equal(httpErr.status, 429);
+			return true;
+		},
+	);
+});
+
+test('EventService returns 404 for missing events, rejects invalid timeline dates, and validates event image names', async () => {
+	globalCache.delete('events');
+	const base = makeMockBase({
+		tables: {
+			events: [
+				{
+					id: 'e-bad-img',
+					name: 'Bad Img',
+					start_weekend: '2026-07-01T00:00:00Z',
+					image: '../secret.webp',
+				},
+			],
+			score_history: [],
+		},
+	});
+	const es = new EventService(base);
+
+	await assert.rejects(
+		() => es.getEventStandings('missing-event'),
+		(/** @type {unknown} */ err) => {
+			const httpErr = /** @type {Error & { status?: number }} */ (err);
+			assert.equal(httpErr.status, 404);
+			return true;
+		},
+	);
+
+	await assert.rejects(
+		() => es.getPlayerPointsTimeline('Tokido', 'not-a-date', null),
+		/Invalid joined_at/,
+	);
+	await assert.rejects(
+		() => es.getPlayerPointsTimeline('Tokido', null, 'bad-left'),
+		/Invalid left_at/,
+	);
+
+	try {
+		const events = await es.getEvents();
+		assert.equal(events[0].image_url, '/images/event_placeholder.png');
+	} finally {
+		globalCache.delete('events');
+	}
+});
+
+test('TradeService rejects case-variant self-trades, missing player names, and handles null userId in getOpenRequests', async () => {
+	const uidLower = '11111111-1111-1111-1111-1111111111aa';
+	const uidUpper = '11111111-1111-1111-1111-1111111111AA';
+	const uidOther = '22222222-2222-2222-2222-222222222222';
+	const base = makeMockBase({ userId: uidLower, leagueId: 'l1', teamId: 't1' });
+	const trades = new TradeService(base);
+
+	assert.deepEqual(await trades.getOpenRequests(null, 1, 'l1'), []);
+	await assert.rejects(
+		() => trades.createPlayerRequest(uidLower, uidUpper, 'Tokido', 'Punk'),
+		/trade with yourself/,
+	);
+	await assert.rejects(
+		() => trades.createPlayerRequest(uidLower, uidOther, '', 'Punk'),
+		/Both trade players/,
+	);
+	await assert.rejects(() => trades.createPoolRequest('Tokido', 'Tokido'), /for themselves/);
+});
+
+test('TeamService and LeaderboardService sort active and former rosters chronologically by joined_at', async () => {
+	const base = makeMockBase({
+		leagueId: 'l1',
+		teamId: 't1',
+		tables: {
+			teams: [
+				{
+					league_id: 'l1',
+					team_id: 't1',
+					team_name: 'Alpha',
+					league: { league_name: 'FGC' },
+					owner: { manager_name: 'Alice', user_id: 'u1' },
+					team_players: [
+						{
+							player_name: 'Second',
+							points: 10,
+							players: { region: 'Japan' },
+							joined_at: '2026-03-05T00:00:00Z',
+							left_at: null,
+						},
+						{
+							player_name: 'First',
+							points: 20,
+							players: { region: 'Japan' },
+							joined_at: '2026-03-01T00:00:00Z',
+							left_at: null,
+						},
+					],
+					roster: [
+						{
+							team_id: 't1',
+							player_name: 'Second',
+							points: 10,
+							joined_at: '2026-03-05T00:00:00Z',
+							left_at: null,
+						},
+						{
+							team_id: 't1',
+							player_name: 'First',
+							points: 20,
+							joined_at: '2026-03-01T00:00:00Z',
+							left_at: null,
+						},
+					],
+				},
+			],
+		},
+	});
+
+	const ts = new TeamService(base);
+	const lb = new LeaderboardService(base);
+	const team = await ts.getFullTeamInfo();
+	const standings = await lb.getLeaguemateStandings();
+
+	assert.deepEqual(
+		team.players.map((p) => p.id),
+		['First', 'Second'],
+	);
+	assert.deepEqual(
+		standings[0].players.map((p) => p.player_name),
+		['First', 'Second'],
+	);
 });

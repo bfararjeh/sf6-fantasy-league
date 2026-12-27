@@ -1,4 +1,5 @@
 <script>
+	import { invalidateAll } from '$app/navigation';
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
 	import NotificationsPanel from '$lib/components/NotificationsPanel.svelte';
 	import { apiRequest } from '$lib/controllers/apiClient.js';
@@ -40,6 +41,8 @@
 	}
 
 	let nowMs = $state(Date.now());
+	/** @type {string | null} */
+	let refreshedTradeTarget = null;
 	$effect(() => {
 		if (!activeTradeWindow && !nextTradeWindow) return;
 		const id = setInterval(() => {
@@ -48,10 +51,25 @@
 		return () => clearInterval(id);
 	});
 
+	let tradeCountdownTarget = $derived(
+		activeTradeWindow?.end_date || nextTradeWindow?.start_date || null,
+	);
 	let tradeCountdown = $derived.by(() => {
-		const target = activeTradeWindow?.end_date || nextTradeWindow?.start_date;
-		if (!target) return '';
-		return formatCountdown(Math.floor((new Date(target).getTime() - nowMs) / 1000));
+		if (!tradeCountdownTarget) return '';
+		return formatCountdown(Math.floor((new Date(tradeCountdownTarget).getTime() - nowMs) / 1000));
+	});
+
+	$effect(() => {
+		if (!tradeCountdownTarget) return;
+		const targetMs = new Date(tradeCountdownTarget).getTime();
+		if (
+			Number.isFinite(targetMs) &&
+			nowMs >= targetMs &&
+			refreshedTradeTarget !== tradeCountdownTarget
+		) {
+			refreshedTradeTarget = tradeCountdownTarget;
+			invalidateAll();
+		}
 	});
 
 	/** @type {HTMLInputElement | null} */
@@ -98,7 +116,7 @@
 		<div class="flex flex-col items-center gap-4">
 			<img
 				src={getAvatarUrl(sessionStore.userId, sessionStore.avatarVersion)}
-				alt={sessionStore.user}
+				alt={sessionStore.user || 'User avatar'}
 				onerror={fallbackImg('/images/uni_placeholder.png')}
 				class="size-48 rounded-md border-3 border-white object-cover lg:size-52 2xl:size-64"
 			/>
@@ -128,9 +146,11 @@
 			<h1 class="text-2xl font-bold wrap-break-word lg:text-4xl 2xl:text-5xl">
 				Welcome back, {sessionStore.user || ''}.
 			</h1>
-			<p class="text-xs break-all text-white/70 lg:text-sm">
-				User ID: {sessionStore.userId}
-			</p>
+			{#if sessionStore.userId}
+				<p class="text-xs break-all text-white/70 lg:text-sm">
+					User ID: {sessionStore.userId}
+				</p>
+			{/if}
 		</div>
 
 		<NotificationsPanel variant="desktop" {notifications} />
@@ -272,7 +292,7 @@
 								</div>
 
 								<div class="shrink-0 text-right lg:text-left">
-									{#if league.rank !== null}
+									{#if league.draft_complete && league.rank !== null}
 										<p class="text-lg font-bold lg:text-xl {rankColor(league.rank)}">
 											#{league.rank}
 											<span class="text-xs font-normal text-white/50 lg:text-sm">
@@ -281,8 +301,13 @@
 										</p>
 										<p class="text-sm font-bold text-gain lg:text-lg">{league.total_points} pts</p>
 									{:else}
-										<p class="text-xs text-white/70 lg:text-sm">Unranked</p>
-										<p class="text-xs text-white/50 lg:text-sm">{league.member_count} members</p>
+										<p class="text-xs text-white/70 lg:text-sm">
+											{league.locked ? 'Draft in progress' : 'Unranked'}
+										</p>
+										<p class="text-xs text-white/50 lg:text-sm">
+											{league.member_count}
+											{league.member_count === 1 ? 'member' : 'members'}
+										</p>
 									{/if}
 								</div>
 							</div>
@@ -354,10 +379,8 @@
 
 			{#if lastEvent}
 				<div class="flex flex-1 flex-col gap-6">
-					<div
-						class="flex flex-col items-center gap-6 border-b border-white/10 pb-6 text-center lg:flex-row lg:text-left"
-					>
-						<div class="flex min-w-0 flex-col items-center gap-4 lg:flex-row lg:gap-6">
+					<div class="flex flex-col items-center gap-6 border-b border-white/10 pb-6 text-center">
+						<div class="flex min-w-0 flex-col items-center gap-4 lg:flex-row lg:gap-6 lg:text-left">
 							<img
 								src={lastEvent.event.image_url}
 								alt={lastEvent.event.name}
@@ -383,22 +406,20 @@
 						</div>
 
 						{#if lastEventWinner}
-							<div
-								class="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 text-center"
-							>
+							<div class="flex min-w-0 flex-col items-center gap-2 text-center">
 								<img
 									src={getPlayerUrl(lastEventWinner.player)}
 									alt={lastEventWinner.player}
 									onerror={fallbackImg('/images/uni_placeholder.png')}
-									class="glow-rank-gold size-24 shrink-0 rounded-md border-2 border-rank-gold object-cover lg:size-40 2xl:size-52"
+									class="glow-rank-gold size-36 shrink-0 rounded-md border-2 border-rank-gold object-cover lg:size-52 2xl:size-64"
 								/>
 								<p
-									class="max-w-full truncate text-lg font-bold lg:text-2xl"
+									class="max-w-full truncate text-xl font-bold lg:text-3xl"
 									title={lastEventWinner.player}
 								>
 									{lastEventWinner.player}
 								</p>
-								<p class="text-sm font-bold text-gain lg:text-lg">
+								<p class="text-sm font-bold text-gain lg:text-xl">
 									+{lastEventWinner.points} pts
 								</p>
 							</div>

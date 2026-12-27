@@ -10,7 +10,7 @@ import { clearSessionCookies } from '$lib/server/session.js';
  *
  * @type {import('./$types').PageServerLoad}
  */
-export async function load({ locals, cookies, parent }) {
+export async function load({ locals, cookies, parent, url }) {
 	const session = locals.session;
 	const { activeLeagueId: leagueId } = await parent();
 	/** @type {import('$lib/types.js').PlayerRow[]} */
@@ -28,8 +28,8 @@ export async function load({ locals, cookies, parent }) {
 		} catch (err) {
 			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
 			if (status === 401) {
-				clearSessionCookies(cookies);
-				throw redirect(302, '/login');
+				clearSessionCookies(cookies, url.protocol === 'https:');
+				throw redirect(302, '/login?session_expired=1');
 			}
 			players = [];
 			owners = {};

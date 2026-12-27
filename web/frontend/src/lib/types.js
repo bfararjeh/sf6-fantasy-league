@@ -180,6 +180,7 @@
 
 /**
  * @typedef {Object} TimelineEntry
+ * @property {number | null} [event_id]
  * @property {string} event_name
  * @property {string} event_date
  * @property {number} points_gained
@@ -311,8 +312,8 @@
 /**
  * @typedef {Object} LeagueAnalyticsPayload
  * @property {string} league_id
- * @property {{ events: { id: string, name: string, start_weekend: string, tier: number }[], teams: { user_id: string, manager_name: string, team_name: string, series: number[] }[] }} league_race
- * @property {{ event_id: string, event_name: string, start_weekend: string, tier: number, mvp_user_id: string | null, mvp_manager_name: string | null, mvp_user_ids: string[], mvp_manager_names: string[], points: number }[]} event_mvps
+ * @property {{ events: { id: number | string, name: string, start_weekend: string, tier: number }[], teams: { user_id: string, manager_name: string, team_name: string, series: number[] }[] }} league_race
+ * @property {{ event_id: number | string, event_name: string, start_weekend: string, tier: number, mvp_user_id: string | null, mvp_manager_name: string | null, mvp_user_ids: string[], mvp_manager_names: string[], points: number }[]} event_mvps
  * @property {{ user_id: string, manager_name: string, team_name: string, mvp_player: string | null, mvp_points: number, total_points: number }[]} team_mvps
  * @property {{ trade_id: string, completed_at: string, initiator_id: string, initiator_name: string, initiator_player: string, receiver_id: string | null, receiver_name: string, receiver_player: string | null, note: string | null }[]} trade_value
  */

@@ -199,9 +199,9 @@ export async function appendEvent(
 	const imageBuf = rawImage ? decodeWebpBase64(rawImage) : null;
 
 	const safeSlug = trimmedName.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'event';
-	const image = `${safeSlug}.webp`;
+	const image = imageBuf ? `${safeSlug}.webp` : null;
 
-	if (imageBuf) {
+	if (imageBuf && image) {
 		const { error: uploadErr } = await client.storage.from('events').upload(image, imageBuf, {
 			contentType: 'image/webp',
 			upsert: true,

@@ -10,13 +10,13 @@ export class AuthService {
 	 * @returns {Promise<import('../types.js').AuthSession>}
 	 */
 	static async login(email, password) {
-		if (!email || !password) {
+		if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
 			throw new Error('Email and password must be provided.');
 		}
 
 		const supabase = getSupabaseClient();
 		const { data, error } = await supabase.auth.signInWithPassword({
-			email,
+			email: email.trim(),
 			password,
 		});
 
@@ -49,13 +49,13 @@ export class AuthService {
 	 * @returns {Promise<import('../types.js').AuthSession>}
 	 */
 	static async loginWithToken(refreshToken) {
-		if (!refreshToken) {
+		if (typeof refreshToken !== 'string' || !refreshToken.trim()) {
 			throw new Error('Missing refresh token for session restoration');
 		}
 
 		const supabase = getSupabaseClient();
 		const { data, error } = await supabase.auth.refreshSession({
-			refresh_token: refreshToken,
+			refresh_token: refreshToken.trim(),
 		});
 
 		if (error || !data?.session) {
@@ -166,65 +166,6 @@ export class AuthService {
 		}
 
 		return true;
-	}
-
-	/**
-	 * Re-authenticates the user with their current password before applying a password change.
-	 *
-	 * @param {string} accessToken
-	 * @param {string} currentPassword
-	 * @param {string} newPassword
-	 * @returns {Promise<boolean>}
-	 */
-	static async verifyCurrentPasswordAndUpdate(accessToken, currentPassword, newPassword) {
-		if (typeof currentPassword !== 'string' || !currentPassword) {
-			/** @type {import('../types.js').HttpError} */
-			const err = new Error('Current password must be provided.');
-			err.status = 400;
-			throw err;
-		}
-		if (typeof newPassword !== 'string' || newPassword.length < 8) {
-			/** @type {import('../types.js').HttpError} */
-			const err = new Error('Password must be at least 8 characters.');
-			err.status = 400;
-			throw err;
-		}
-
-		const userClient = getSupabaseClient(accessToken);
-		const { data: userData, error: userErr } = await userClient.auth.getUser(accessToken);
-		const email = userData?.user?.email;
-		if (userErr || !email) {
-			/** @type {import('../types.js').HttpError} */
-			const err = new Error('Unable to verify account email.');
-			err.status = 401;
-			throw err;
-		}
-
-		const verifyClient = getSupabaseClient();
-		const { data: checkData, error: checkErr } = await verifyClient.auth.signInWithPassword({
-			email,
-			password: currentPassword,
-		});
-		if (checkErr || !checkData?.session?.access_token) {
-			/** @type {import('../types.js').HttpError} */
-			const err = new Error('Current password is incorrect.');
-			err.status = 401;
-			throw err;
-		}
-
-		const ephemeralToken = checkData.session.access_token;
-		try {
-			return await AuthService.updatePasswordWithToken(accessToken, newPassword);
-		} finally {
-			fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/logout`, {
-				method: 'POST',
-				headers: {
-					apikey: SUPABASE_ANON_KEY,
-					Authorization: `Bearer ${ephemeralToken}`,
-				},
-				signal: AbortSignal.timeout(5000),
-			}).catch(() => {});
-		}
 	}
 
 	/**

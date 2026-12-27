@@ -9,7 +9,7 @@
 	let passwordVerify = $state('');
 	let pending = $state(false);
 	let statusText = $state('');
-	let statusColor = $state('#cc0000');
+	let statusTone = $state(/** @type {'err' | 'warn' | 'muted' | 'ok'} */ ('err'));
 
 	/**
 	 * @param {SubmitEvent} [e]
@@ -21,13 +21,13 @@
 		if (password !== passwordVerify) {
 			SoundManager.play('error');
 			statusText = 'Passwords must match!';
-			statusColor = '#cc0000';
+			statusTone = 'err';
 			return;
 		}
 
 		pending = true;
 		statusText = 'Creating user...';
-		statusColor = '#555555';
+		statusTone = 'muted';
 
 		try {
 			const res = await apiRequest('/api/auth/signup', {
@@ -41,7 +41,7 @@
 
 			if (res.success) {
 				statusText = 'Signup successful! You may return to the login page.';
-				statusColor = '#4ade00';
+				statusTone = 'ok';
 				SoundManager.play('success');
 			} else {
 				throw new Error('Unable to create user.');
@@ -49,7 +49,7 @@
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : String(err);
 			statusText = `Signup failed: ${msg}`;
-			statusColor = '#ffd500';
+			statusTone = 'warn';
 			pending = false;
 			SoundManager.play('error');
 		}
@@ -65,7 +65,7 @@
 			class="size-30 object-contain select-none sm:size-37.5"
 		/>
 
-		<form onsubmit={attemptSignup} class="flex w-full max-w-[320px] flex-col items-center gap-3.75">
+		<form onsubmit={attemptSignup} class="flex w-full max-w-80 flex-col items-center gap-3.75">
 			<p class="flex min-h-21.25 flex-col justify-center gap-3 text-center text-sm/snug">
 				<span>
 					Username must be 2-16 characters (letters, numbers, hyphens, underscores, apostrophes).
@@ -78,7 +78,7 @@
 				placeholder="Username"
 				bind:value={username}
 				disabled={pending}
-				class="sf-input h-7.5 w-full"
+				class="w-full rounded-md border border-white/15 bg-card-bg px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none disabled:opacity-50"
 			/>
 
 			<input
@@ -86,7 +86,7 @@
 				placeholder="Email"
 				bind:value={email}
 				disabled={pending}
-				class="sf-input h-7.5 w-full"
+				class="w-full rounded-md border border-white/15 bg-card-bg px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none disabled:opacity-50"
 			/>
 
 			<input
@@ -94,7 +94,7 @@
 				placeholder="Password"
 				bind:value={password}
 				disabled={pending}
-				class="sf-input h-7.5 w-full"
+				class="w-full rounded-md border border-white/15 bg-card-bg px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none disabled:opacity-50"
 			/>
 
 			<input
@@ -102,7 +102,7 @@
 				placeholder="Re-enter password"
 				bind:value={passwordVerify}
 				disabled={pending}
-				class="sf-input h-7.5 w-full"
+				class="w-full rounded-md border border-white/15 bg-card-bg px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none disabled:opacity-50"
 			/>
 
 			<button
@@ -111,28 +111,28 @@
 					SoundManager.play('button');
 					goto('/login');
 				}}
-				class="cursor-pointer border-0 bg-transparent text-[12px] text-[#007acc] hover:underline"
+				class="cursor-pointer text-xs text-white/70 transition-colors hover:text-white hover:underline"
 			>
 				Return to login page
 			</button>
 
-			<button
-				type="submit"
-				disabled={pending}
-				class="h-10 w-full cursor-pointer rounded-md bg-btn-primary text-[14px] font-bold text-white transition-colors hover:bg-btn-primary-hover active:bg-[#3900d5] disabled:bg-[#444F9C] disabled:text-[#888888]"
-			>
-				Sign Up
-			</button>
+			<button type="submit" disabled={pending} class="btn-a w-full py-2.5"> Sign Up </button>
 
 			<p
-				class="flex min-h-20 w-full items-center justify-center text-center text-[12px] wrap-break-word"
-				style="color: {statusColor};"
+				class="flex min-h-16 w-full items-center justify-center text-center text-xs wrap-break-word {statusTone ===
+				'ok'
+					? 'text-gain'
+					: statusTone === 'muted'
+						? 'text-white/50'
+						: statusTone === 'err'
+							? 'text-forfeit'
+							: 'text-highlight'}"
 			>
 				{statusText}
 			</p>
 		</form>
 	</div>
 
-	<div class="text-center text-[12px] text-[#888888]">© 2026 Fararjeh, All rights reserved.</div>
+	<div class="text-center text-xs text-white/40">© 2026 Fararjeh, All rights reserved.</div>
 </div>
 <!-- end of markup -->

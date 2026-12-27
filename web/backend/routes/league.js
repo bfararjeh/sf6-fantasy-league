@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getBaseService, requireAuth } from '../middleware/auth.js';
+import { LeaderboardService } from '../services/leaderboardService.js';
 import { LeagueService } from '../services/leagueService.js';
 import { TeamService } from '../services/teamService.js';
 import { toClientError } from '../utils/httpError.js';
@@ -16,7 +17,7 @@ router.get('/list', async (req, res, next) => {
 		]);
 		res.json({ leagues, active_league_id });
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 
@@ -30,7 +31,7 @@ router.get('/overview', async (req, res, next) => {
 		]);
 		res.json({ leagues, active_league_id });
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 
@@ -49,38 +50,62 @@ router.get('/', async (req, res, next) => {
 				chat: [],
 				taken_players: [],
 				draft_board: [],
+				standings: [],
 				leagues,
+				players: [],
 			});
 		}
 
-		const myTeamId = await base.getMyTeam();
-		/** @type {Promise<{ player_name: string }[]>} */
-		const takenPromise = base.verifyQuery(
-			base.supabase
-				.from('team_players')
-				.select('player_name')
-				.eq('league_id', myLeagueId)
-				.is('left_at', null),
-		);
+		const activeSummary = leagues.find((l) => l.league_id === myLeagueId) || null;
+		const isDrafting = Boolean(activeSummary?.locked && !activeSummary?.draft_complete);
+		const isComplete = Boolean(activeSummary?.draft_complete);
+		const leaderboardService = new LeaderboardService(base);
 
-		const [league, team, history, chat, takenRows] = await Promise.all([
+		let [league, team, history, chat, draft_board, players, standings] = await Promise.all([
 			leagueService.getFullLeagueInfo(),
-			myTeamId ? teamService.getFullTeamInfo() : Promise.resolve(null),
+			base.getMyTeam().then((tid) => (tid ? teamService.getFullTeamInfo() : null)),
 			leagueService.getLeagueHistory(),
 			leagueService.getLeagueChat(),
-			takenPromise,
+			isDrafting ? leagueService.getDraftBoard(myLeagueId) : Promise.resolve([]),
+			isDrafting ? leaderboardService.getPlayers() : Promise.resolve([]),
+			isComplete ? leaderboardService.getLeaguemateStandings() : Promise.resolve([]),
 		]);
 
-		const draft_board =
-			league.locked && !league.draft_complete ? await leagueService.getDraftBoard(myLeagueId) : [];
+		const needDraft = Boolean(league.locked && !league.draft_complete);
+		const needStandings = Boolean(league.draft_complete);
+		if (needDraft && !isDrafting) {
+			[draft_board, players] = await Promise.all([
+				leagueService.getDraftBoard(myLeagueId),
+				leaderboardService.getPlayers(),
+			]);
+		} else if (!needDraft) {
+			draft_board = [];
+			players = [];
+		}
 
-		const taken_players = league.draft_complete
-			? []
-			: [...new Set((takenRows || []).map((r) => r.player_name))];
+		if (needStandings && !isComplete) {
+			standings = await leaderboardService.getLeaguemateStandings();
+		} else if (!needStandings) {
+			standings = [];
+		}
 
-		res.json({ league, team, history, chat, taken_players, draft_board, leagues });
+		const taken_players = needDraft
+			? [...new Set(draft_board.flatMap((entry) => entry.picks.map((p) => p.player_name)))]
+			: [];
+
+		res.json({
+			league,
+			team,
+			history,
+			chat,
+			taken_players,
+			draft_board,
+			standings,
+			leagues,
+			players,
+		});
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 
@@ -175,7 +200,7 @@ router.get('/chat', async (req, res, next) => {
 		const chat = await service.getLeagueChat();
 		res.json({ chat });
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 

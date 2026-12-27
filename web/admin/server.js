@@ -48,7 +48,7 @@ export function isAllowedOrigin(originHeader, hostHeader = undefined) {
 		const url = new URL(originHeader);
 		if (url.protocol !== 'http:') return false;
 		if (hostHeader) {
-			return url.host === hostHeader;
+			return url.host.toLowerCase() === String(hostHeader).trim().toLowerCase();
 		}
 		return url.hostname === '127.0.0.1' || url.hostname === 'localhost';
 	} catch {

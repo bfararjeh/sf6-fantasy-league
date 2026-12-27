@@ -1,5 +1,5 @@
 <script>
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 
@@ -7,7 +7,18 @@
 	let password = $state('');
 	let pending = $state(false);
 	let statusText = $state('');
-	let statusColor = $state('#FFD700');
+	let statusTone = $state(/** @type {'warn' | 'muted' | 'ok'} */ ('warn'));
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let redirectTimer = null;
+
+	$effect(() => {
+		return () => {
+			if (redirectTimer) {
+				clearTimeout(redirectTimer);
+				redirectTimer = null;
+			}
+		};
+	});
 
 	/**
 	 * @param {SubmitEvent} [e]
@@ -18,13 +29,13 @@
 
 		if (!email || !password) {
 			statusText = 'Please enter your login details.';
-			statusColor = '#FFD700';
+			statusTone = 'warn';
 			return;
 		}
 
 		pending = true;
 		statusText = 'Logging in...';
-		statusColor = '#555555';
+		statusTone = 'muted';
 
 		try {
 			const res = await apiRequest('/api/auth/login', {
@@ -33,21 +44,33 @@
 			});
 
 			statusText = `Login successful! Welcome back ${res.username}.`;
-			statusColor = '#4ade00';
+			statusTone = 'ok';
 			SoundManager.play('login');
 
-			setTimeout(async () => {
-				email = '';
-				password = '';
-				statusText = '';
-				await invalidateAll();
-				await goto('/home');
+			redirectTimer = setTimeout(async () => {
+				redirectTimer = null;
+				try {
+					await goto('/home', { invalidateAll: true });
+					if (typeof window !== 'undefined' && window.location.pathname === '/login') {
+						statusText = 'Session could not be established. Please try again.';
+						statusTone = 'warn';
+					} else {
+						email = '';
+						password = '';
+						statusText = '';
+					}
+				} catch {
+					statusText = 'Login succeeded, but navigation failed. Please try again.';
+					statusTone = 'warn';
+				} finally {
+					pending = false;
+				}
 			}, 1500);
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : String(err);
 			SoundManager.play('error');
 			statusText = `Login failed: ${msg}`;
-			statusColor = '#FFD700';
+			statusTone = 'warn';
 			pending = false;
 		}
 	}
@@ -57,13 +80,13 @@
 		const trimmed = email.trim();
 		if (!trimmed) {
 			SoundManager.play('error');
-			statusText = 'Enter your email above first, then click Forgot password?';
-			statusColor = '#FFD700';
+			statusText = 'Please enter the email associated with your account.';
+			statusTone = 'warn';
 			return;
 		}
 		pending = true;
 		statusText = 'Sending password reset email...';
-		statusColor = '#555555';
+		statusTone = 'muted';
 		try {
 			await apiRequest('/api/auth/forgot-password', {
 				method: 'POST',
@@ -71,12 +94,12 @@
 			});
 			SoundManager.play('success');
 			statusText = 'Password reset link sent! Check your email.';
-			statusColor = '#4ade00';
+			statusTone = 'ok';
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : String(err);
 			SoundManager.play('error');
 			statusText = `Reset request failed: ${msg}`;
-			statusColor = '#FFD700';
+			statusTone = 'warn';
 		} finally {
 			pending = false;
 		}
@@ -98,7 +121,7 @@
 				placeholder="Email"
 				bind:value={email}
 				disabled={pending}
-				class="sf-input h-7.5 w-full"
+				class="w-full rounded-md border border-white/15 bg-card-bg px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none disabled:opacity-50"
 			/>
 
 			<input
@@ -106,7 +129,7 @@
 				placeholder="Password"
 				bind:value={password}
 				disabled={pending}
-				class="sf-input h-7.5 w-full"
+				class="w-full rounded-md border border-white/15 bg-card-bg px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none disabled:opacity-50"
 			/>
 
 			<div class="flex w-full items-center justify-between">
@@ -116,7 +139,7 @@
 						SoundManager.play('button');
 						goto('/signup');
 					}}
-					class="cursor-pointer border-0 bg-transparent text-[12px] text-[#007acc] hover:underline"
+					class="cursor-pointer text-xs text-white/70 transition-colors hover:text-white hover:underline disabled:opacity-50"
 				>
 					New user?
 				</button>
@@ -124,29 +147,27 @@
 					type="button"
 					disabled={pending}
 					onclick={forgotPassword}
-					class="cursor-pointer border-0 bg-transparent text-[12px] text-[#007acc] hover:underline"
+					class="cursor-pointer text-xs text-white/70 transition-colors hover:text-white hover:underline disabled:opacity-50"
 				>
 					Forgot password?
 				</button>
 			</div>
 
-			<button
-				type="submit"
-				disabled={pending}
-				class="h-10 w-full cursor-pointer rounded-md bg-btn-primary text-[14px] font-bold text-white transition-colors hover:bg-btn-primary-hover active:bg-[#3900d5] disabled:bg-[#444F9C] disabled:text-[#888888]"
-			>
-				Login
-			</button>
+			<button type="submit" disabled={pending} class="btn-a w-full py-2.5"> Login </button>
 
 			<p
-				class="flex min-h-12.5 w-full items-center justify-center text-center text-[12px] wrap-break-word"
-				style="color: {statusColor};"
+				class="flex min-h-12 w-full items-center justify-center text-center text-xs wrap-break-word {statusTone ===
+				'ok'
+					? 'text-gain'
+					: statusTone === 'muted'
+						? 'text-white/50'
+						: 'text-highlight'}"
 			>
 				{statusText}
 			</p>
 		</form>
 	</div>
 
-	<div class="text-center text-[12px] text-[#888888]">© 2026 Fararjeh, All rights reserved.</div>
+	<div class="text-center text-xs text-white/40">© 2026 Fararjeh, All rights reserved.</div>
 </div>
 <!-- end of markup -->

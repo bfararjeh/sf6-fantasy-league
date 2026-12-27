@@ -30,6 +30,7 @@ export class RealtimeListener {
 
 	start() {
 		if (typeof WebSocket === 'undefined' || !this.leagueId || !this.accessToken) return;
+		this.stop();
 		this.stopped = false;
 		this.reconnectAttempts = 0;
 		this._connect();
@@ -37,6 +38,19 @@ export class RealtimeListener {
 
 	_connect() {
 		if (this.stopped) return;
+		this._clearHeartbeat();
+		if (this.reconnectTimer) {
+			clearTimeout(this.reconnectTimer);
+			this.reconnectTimer = null;
+		}
+		if (this.ws) {
+			this.ws.onopen = null;
+			this.ws.onmessage = null;
+			this.ws.onerror = null;
+			this.ws.onclose = null;
+			this.ws.close();
+			this.ws = null;
+		}
 
 		const historyTopic = `realtime:league:${this.leagueId}:history`;
 		const chatTopic = `realtime:league:${this.leagueId}:chat`;
@@ -55,7 +69,7 @@ export class RealtimeListener {
 		this.ws = ws;
 
 		ws.onopen = () => {
-			if (this.stopped) return;
+			if (this.stopped || this.ws !== ws) return;
 			this.reconnectAttempts = 0;
 			for (const topic of Object.keys(topics)) {
 				ws.send(
@@ -71,6 +85,7 @@ export class RealtimeListener {
 				);
 			}
 
+			this._clearHeartbeat();
 			this.heartbeatTimer = setInterval(() => {
 				if (ws.readyState === WebSocket.OPEN) {
 					ws.send(
@@ -86,7 +101,7 @@ export class RealtimeListener {
 		};
 
 		ws.onmessage = (evt) => {
-			if (this.stopped) return;
+			if (this.stopped || this.ws !== ws) return;
 			try {
 				/** @type {{ event?: string, topic?: string }} */
 				const msg = JSON.parse(String(evt.data));
@@ -99,6 +114,8 @@ export class RealtimeListener {
 		};
 
 		ws.onclose = () => {
+			if (this.ws !== ws) return;
+			this.ws = null;
 			this._clearHeartbeat();
 			if (!this.stopped && this.reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
 				const delayMs = Math.min(3000 * 2 ** this.reconnectAttempts, 30000);
@@ -108,6 +125,7 @@ export class RealtimeListener {
 		};
 
 		ws.onerror = () => {
+			if (this.ws !== ws) return;
 			ws.close();
 		};
 	}

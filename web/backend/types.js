@@ -67,20 +67,6 @@
  */
 
 /**
- * @typedef {Object} HomeBundlePayload
- * @property {LeagueOverviewEntry[]} leagues
- * @property {string | null} active_league_id
- * @property {'live' | 'upcoming' | 'season_over'} event_status
- * @property {EventRow | null} next_event
- * @property {LastEventSummary | null} last_event
- * @property {'active' | 'upcoming' | 'none'} trade_window_status
- * @property {TradeWindow | null} active_trade_window
- * @property {TradeWindow | null} next_trade_window
- * @property {GlobalLeaderboardPayload} top_worldwide
- * @property {HomeNotification[]} notifications
- */
-
-/**
  * @typedef {Object} DraftBoardEntry
  * @property {string} user_id
  * @property {string} manager_name
@@ -96,7 +82,7 @@
  * @property {string} league_owner
  * @property {LeagueMember[]} leaguemates
  * @property {boolean} locked
- * @property {(string | undefined)[]} [draft_order]
+ * @property {string[]} [draft_order]
  * @property {string[]} [draft_order_user_ids]
  * @property {string} [next_pick]
  * @property {string} [next_pick_user_id]
@@ -151,7 +137,7 @@
 
 /**
  * @typedef {Object} EventRow
- * @property {number} id
+ * @property {string | number} id
  * @property {string} name
  * @property {number} tier
  * @property {string} start_weekend

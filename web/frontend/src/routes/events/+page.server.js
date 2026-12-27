@@ -9,7 +9,8 @@ import { clearSessionCookies } from '$lib/server/session.js';
  *
  * @type {import('./$types').PageServerLoad}
  */
-export async function load({ locals, cookies }) {
+export async function load({ locals, cookies, parent, url }) {
+	await parent();
 	const session = locals.session;
 	/** @type {import('$lib/types.js').EventRow[]} */
 	let events = [];
@@ -23,8 +24,8 @@ export async function load({ locals, cookies }) {
 		} catch (err) {
 			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
 			if (status === 401) {
-				clearSessionCookies(cookies);
-				throw redirect(302, '/login');
+				clearSessionCookies(cookies, url.protocol === 'https:');
+				throw redirect(302, '/login?session_expired=1');
 			}
 			events = [];
 			loadError = err instanceof Error ? err.message : 'Failed to load events.';

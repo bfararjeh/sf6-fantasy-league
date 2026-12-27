@@ -10,10 +10,7 @@ import {
 	setSessionCookies,
 } from '$lib/server/session.js';
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const ALLOWED_SEGMENT_PREFIXES = [
-	'active-league',
 	'auth',
 	'system',
 	'home',
@@ -114,26 +111,6 @@ async function handleProxy(event) {
 		}
 	}
 
-	if (normalizedSubpath === 'active-league' && method === 'POST') {
-		const session = readSessionCookies(event.cookies);
-		if (!session?.access_token && !event.locals.session?.access_token) {
-			return json({ error: 'Unauthorized' }, { status: 401 });
-		}
-		const payload = /** @type {{ league_id?: string | null }} */ (
-			await event.request.json().catch(() => ({}))
-		);
-		const lid = payload?.league_id ? String(payload.league_id).trim() : null;
-		if (lid && !UUID_REGEX.test(lid)) {
-			return json({ error: 'Invalid league_id' }, { status: 400 });
-		}
-		if (lid) {
-			setActiveLeagueCookie(event.cookies, lid, isHttps);
-		} else {
-			clearActiveLeagueCookie(event.cookies);
-		}
-		return json({ active_league_id: lid });
-	}
-
 	const canonicalSubpath = rawSubpath.replace(/\/+$/, '');
 	const path = `/api/${canonicalSubpath}${event.url.search}`;
 	let clientIp = null;
@@ -152,7 +129,7 @@ async function handleProxy(event) {
 				accessToken: session.access_token,
 			}).catch(() => {});
 		}
-		clearSessionCookies(event.cookies);
+		clearSessionCookies(event.cookies, isHttps);
 		return json({ success: true });
 	}
 
@@ -248,7 +225,7 @@ async function handleProxy(event) {
 						? Number(refreshErr.status)
 						: 0;
 				if (refreshStatus === 400 || refreshStatus === 401 || refreshStatus === 403) {
-					clearSessionCookies(event.cookies);
+					clearSessionCookies(event.cookies, isHttps);
 				} else {
 					return backendUnreachableResponse();
 				}
@@ -295,9 +272,9 @@ async function handleProxy(event) {
 		) {
 			setActiveLeagueCookie(event.cookies, body.league_id.trim(), isHttps);
 		} else if (normalizedSubpath === 'league/leave') {
-			clearActiveLeagueCookie(event.cookies);
+			clearActiveLeagueCookie(event.cookies, isHttps);
 		} else if (normalizedSubpath === 'auth/reset-password') {
-			clearSessionCookies(event.cookies);
+			clearSessionCookies(event.cookies, isHttps);
 		}
 	}
 	return json(data, {

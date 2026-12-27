@@ -17,6 +17,11 @@ export class TtlCache {
 		 * @type {Map<string, { value: unknown, expiresAt: number }>}
 		 */
 		this._store = new Map();
+		/**
+		 * Tracks active fetch promises per key to prevent cache-miss thundering herds.
+		 * @type {Map<string, Promise<unknown>>}
+		 */
+		this._inFlight = new Map();
 	}
 
 	/**
@@ -50,15 +55,23 @@ export class TtlCache {
 	 * @param {number} ttlMs
 	 */
 	set(key, value, ttlMs) {
+		const now = Date.now();
+		if (this._store.size >= 200) {
+			for (const [k, entry] of this._store) {
+				if (now >= entry.expiresAt) {
+					this._store.delete(k);
+				}
+			}
+		}
 		this._store.set(key, {
 			value,
-			expiresAt: Date.now() + ttlMs,
+			expiresAt: now + ttlMs,
 		});
 	}
 
 	/**
-	 * Convenience helper: return the cached value if fresh, otherwise run `fetchFn()`,
-	 * save what it returns, and hand it back.
+	 * Convenience helper: return the cached value if fresh, otherwise run `fetchFn()` once
+	 * (deduplicating concurrent misses), save what it returns, and hand it back.
 	 *
 	 * @template T
 	 * @param {string} key
@@ -67,15 +80,42 @@ export class TtlCache {
 	 * @returns {Promise<T>}
 	 */
 	async getOrFetch(key, ttlMs, fetchFn) {
-		/** @type {T | null} */
-		const cached = this.get(key);
-		if (cached !== null) {
-			return cached;
+		const entry = this._store.get(key);
+		if (entry) {
+			if (Date.now() < entry.expiresAt) {
+				return /** @type {T} */ (entry.value);
+			}
+			this._store.delete(key);
 		}
 
-		const freshValue = await fetchFn();
-		this.set(key, freshValue, ttlMs);
-		return freshValue;
+		const existing = this._inFlight.get(key);
+		if (existing) {
+			return /** @type {T} */ (await existing);
+		}
+
+		let fetchPromise;
+		try {
+			fetchPromise = Promise.resolve(fetchFn());
+		} catch (err) {
+			return Promise.reject(err);
+		}
+
+		const pending = fetchPromise
+			.then((freshValue) => {
+				// Only write back if this fetch wasn't invalidated via delete() while in-flight.
+				if (this._inFlight.get(key) === pending) {
+					this.set(key, freshValue, ttlMs);
+				}
+				return freshValue;
+			})
+			.finally(() => {
+				if (this._inFlight.get(key) === pending) {
+					this._inFlight.delete(key);
+				}
+			});
+
+		this._inFlight.set(key, pending);
+		return await pending;
 	}
 
 	/**
@@ -83,10 +123,7 @@ export class TtlCache {
 	 */
 	delete(key) {
 		this._store.delete(key);
-	}
-
-	clear() {
-		this._store.clear();
+		this._inFlight.delete(key);
 	}
 }
 

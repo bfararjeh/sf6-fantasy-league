@@ -1,4 +1,3 @@
-import { goto } from '$app/navigation';
 import { sessionStore } from '$lib/controllers/session.svelte.js';
 
 /**
@@ -48,7 +47,7 @@ export async function apiRequest(
 			window.location.pathname !== '/reset-password'
 		) {
 			sessionStore.clear();
-			goto('/login');
+			window.location.assign('/login?session_expired=1');
 		}
 		throw new Error(data.error || `Request failed (${res.status})`);
 	}

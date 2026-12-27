@@ -74,7 +74,7 @@ export class LeagueService {
 		try {
 			if (Array.isArray(data.draft_order)) {
 				Object.assign(result, {
-					draft_order: data.draft_order.map((uid) => managerMap[uid]),
+					draft_order: data.draft_order.map((uid) => managerMap[uid] ?? ''),
 					draft_order_user_ids: data.draft_order,
 					pick_direction: data.pick_direction,
 					draft_complete: Boolean(data.draft_complete),
@@ -142,7 +142,7 @@ export class LeagueService {
 	 * @returns {Promise<string | null>}
 	 */
 	async createThenJoinLeague(leagueName) {
-		const trimmed = String(leagueName ?? '').trim();
+		const trimmed = typeof leagueName === 'string' ? leagueName.trim() : '';
 		if (!trimmed || trimmed.length < 4 || trimmed.length > 24) {
 			throw new Error('League name must be between 4 and 24 characters.');
 		}
@@ -157,7 +157,7 @@ export class LeagueService {
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		// Reset request memo so getMyLeague() fetches the new league ID instead of returning null.
@@ -173,16 +173,17 @@ export class LeagueService {
 	 */
 	async joinLeague(leagueId) {
 		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-		if (!uuidRegex.test(String(leagueId || '').trim())) {
+		const trimmedId = typeof leagueId === 'string' ? leagueId.trim() : '';
+		if (!uuidRegex.test(trimmedId)) {
 			throw new Error('League not found.');
 		}
 
 		const { error } = await this.supabase.rpc('join_league', {
-			p_league_id: String(leagueId).trim(),
+			p_league_id: trimmedId,
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		this.base.invalidateRequestCache();
@@ -202,7 +203,7 @@ export class LeagueService {
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		this.base.invalidateRequestCache();
@@ -217,7 +218,8 @@ export class LeagueService {
 	 */
 	async kickMember(targetUserId) {
 		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-		if (!uuidRegex.test(String(targetUserId || '').trim())) {
+		const trimmedTarget = typeof targetUserId === 'string' ? targetUserId.trim() : '';
+		if (!uuidRegex.test(trimmedTarget)) {
 			throw new Error('Invalid target user ID.');
 		}
 
@@ -225,11 +227,11 @@ export class LeagueService {
 
 		const { error } = await this.supabase.rpc('kick_member', {
 			p_league_id: leagueId,
-			p_target_user_id: String(targetUserId).trim(),
+			p_target_user_id: trimmedTarget,
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		return true;
@@ -242,7 +244,11 @@ export class LeagueService {
 	 * @returns {Promise<boolean>}
 	 */
 	async assignDraftOrder(orderedUsernames) {
-		if (!Array.isArray(orderedUsernames) || orderedUsernames.length === 0) {
+		if (
+			!Array.isArray(orderedUsernames) ||
+			orderedUsernames.length === 0 ||
+			!orderedUsernames.every((name) => typeof name === 'string' && name.trim().length > 0)
+		) {
 			throw new Error('Draft order list must consist of all managers in the league.');
 		}
 
@@ -250,11 +256,11 @@ export class LeagueService {
 
 		const { error } = await this.supabase.rpc('assign_draft_order', {
 			p_league_id: leagueId,
-			p_ordered_usernames: orderedUsernames.map((name) => String(name)),
+			p_ordered_usernames: orderedUsernames.map((name) => name.trim()),
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		return true;
@@ -273,7 +279,7 @@ export class LeagueService {
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		return true;
@@ -292,7 +298,7 @@ export class LeagueService {
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		return true;
@@ -305,7 +311,7 @@ export class LeagueService {
 	 * @returns {Promise<boolean>}
 	 */
 	async setForfeit(forfeit) {
-		const trimmed = String(forfeit ?? '').trim();
+		const trimmed = typeof forfeit === 'string' ? forfeit.trim() : '';
 		if (!trimmed || trimmed.length < 4 || trimmed.length > 64) {
 			throw new Error('Forfeit must be between 4 and 64 characters.');
 		}
@@ -321,7 +327,7 @@ export class LeagueService {
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
 
 		return true;
@@ -386,10 +392,13 @@ export class LeagueService {
 		const uidKey = this.userId || '';
 		const lastSent = _lastChatSentByUser.get(uidKey) || 0;
 		if (now - lastSent < 1000) {
-			throw new Error('Please wait before sending another message.');
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('Please wait before sending another message.');
+			err.status = 429;
+			throw err;
 		}
 
-		const trimmed = String(message ?? '').trim();
+		const trimmed = typeof message === 'string' ? message.trim() : '';
 		if (trimmed.length < 1 || trimmed.length > 128) {
 			throw new Error('Message must be between 1 and 128 characters.');
 		}
@@ -527,7 +536,7 @@ export class LeagueService {
 				team_name: myEntry ? myEntry.team.team_name : null,
 				players: activePlayers,
 				total_points: myEntry ? myEntry.totalPoints : 0,
-				rank: myRank,
+				rank: league.draft_complete ? myRank : null,
 				pick_turn: league.pick_turn ?? null,
 			};
 		});

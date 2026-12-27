@@ -73,7 +73,7 @@ export async function backendFetch(
  * @param {boolean} [opts.isFormData]
  * @returns {Promise<T>}
  */
-export async function backendJson(path, opts = {}) {
+async function backendJson(path, opts = {}) {
 	const res = await backendFetch(path, opts);
 	const data = /** @type {T & { error?: string }} */ (await res.json().catch(() => ({})));
 	if (!res.ok) {
@@ -83,31 +83,6 @@ export async function backendJson(path, opts = {}) {
 		throw err;
 	}
 	return data;
-}
-
-/**
- * @param {string} email
- * @param {string} password
- * @returns {Promise<import('$lib/types.js').Session & { refresh_token: string }>}
- */
-export async function login(email, password) {
-	return backendJson('/api/auth/login', {
-		method: 'POST',
-		body: { email, password },
-	});
-}
-
-/**
- * @param {string} email
- * @param {string} password
- * @param {string} manager_name
- * @returns {Promise<{ success: boolean }>}
- */
-export async function signup(email, password, manager_name) {
-	return backendJson('/api/auth/signup', {
-		method: 'POST',
-		body: { email, password, manager_name },
-	});
 }
 
 /**
@@ -131,11 +106,10 @@ export async function refreshSession(refresh_token) {
  * - `leagues`: `{ league_id, league_name, league_owner, locked, draft_complete }[]`
  * - `league_id`: active league UUID or `null`
  * - `team_id`: team UUID in the active league or `null`
- * - `trade_email_opt_in`: boolean preference for trade email notifications
  *
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
- * @returns {Promise<{ user_id: string, username: string, leagues?: import('$lib/types.js').LeagueSummary[], league_id: string | null, team_id: string | null, trade_email_opt_in?: boolean }>}
+ * @returns {Promise<{ user_id: string, username: string, leagues?: import('$lib/types.js').LeagueSummary[], league_id: string | null, team_id: string | null }>}
  */
 export async function getMe(accessToken, refreshToken) {
 	return backendJson('/api/auth/me', { accessToken, refreshToken });
@@ -176,23 +150,6 @@ export async function getMyLeagues(accessToken, refreshToken) {
 }
 
 /**
- * `GET /api/league/overview`
- * Lists every league the signed-in user belongs to along with their team name, active roster,
- * total points, member count, and competition rank in each league.
- *
- * Returns:
- * - `leagues`: `LeagueOverviewEntry[]`
- * - `active_league_id`: resolved active league UUID or `null`
- *
- * @param {string} accessToken
- * @param {string | null} [refreshToken]
- * @returns {Promise<{ leagues: import('$lib/types.js').LeagueOverviewEntry[], active_league_id: string | null }>}
- */
-export async function getMyLeaguesOverview(accessToken, refreshToken) {
-	return backendJson('/api/league/overview', { accessToken, refreshToken });
-}
-
-/**
  * `GET /api/home`
  * Fetches the Home dashboard payload in one round-trip:
  * - `leagues`: user's leagues with team name, active players, points, and rank (`LeagueOverviewEntry[]`)
@@ -228,7 +185,7 @@ export async function getHomeBundle(accessToken, refreshToken) {
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
  * @param {string | null} [leagueId]
- * @returns {Promise<{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history: import('$lib/types.js').FeedEntry[], chat: import('$lib/types.js').FeedEntry[], taken_players: string[], draft_board?: import('$lib/types.js').DraftBoardEntry[], leagues?: import('$lib/types.js').LeagueSummary[] }>}
+ * @returns {Promise<{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history: import('$lib/types.js').FeedEntry[], chat: import('$lib/types.js').FeedEntry[], taken_players: string[], draft_board?: import('$lib/types.js').DraftBoardEntry[], standings?: import('$lib/types.js').StandingEntry[], leagues?: import('$lib/types.js').LeagueSummary[], players?: import('$lib/types.js').PlayerRow[] }>}
  */
 export async function getLeagueBundle(accessToken, refreshToken, leagueId = null) {
 	return backendJson('/api/league', { accessToken, refreshToken, leagueId });
@@ -239,7 +196,7 @@ export async function getLeagueBundle(accessToken, refreshToken, leagueId = null
  * Fetches all teams and active/former player breakdowns in the active league for standings & PNG export.
  *
  * Returns:
- * - `standings`: `{ league_name, team_name, user_name, user_id, total_points, players: { player_name, points, joined_at }[], inactive_players: { player_name, points, joined_at, left_at }[] }[]`
+ * - `standings`: `{ league_name, team_name, user_name, user_id, total_points, players: { player_name, points, joined_at }[], former_players: { player_name, points, joined_at, left_at }[] }[]`
  *
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
@@ -265,7 +222,7 @@ export async function getLeaderboards(accessToken, refreshToken, leagueId = null
  * @param {string} accessToken
  * @param {string | null} [refreshToken]
  * @param {string | null} [leagueId]
- * @returns {Promise<{ analytics: import('$lib/types.js').LeagueAnalyticsPayload | null }>}
+ * @returns {Promise<{ analytics: import('$lib/types.js').LeagueAnalyticsPayload | null, standings?: import('$lib/types.js').StandingEntry[] }>}
  */
 export async function getLeagueStats(accessToken, refreshToken, leagueId = null) {
 	return backendJson('/api/leaderboard/stats', { accessToken, refreshToken, leagueId });

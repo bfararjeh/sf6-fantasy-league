@@ -32,6 +32,32 @@ function isWebpBuffer(buf) {
 }
 
 /**
+ * Checks PNG or JPEG magic bytes so non-image payloads cannot be served for event images.
+ *
+ * @param {Buffer | null | undefined} buf
+ * @param {string} filename
+ * @returns {boolean}
+ */
+function hasValidImageMagicBytes(buf, filename) {
+	const lower = filename.toLowerCase();
+	if (lower.endsWith('.webp')) return isWebpBuffer(buf);
+	if (lower.endsWith('.png')) {
+		return Boolean(
+			buf &&
+			buf.length >= 8 &&
+			buf[0] === 0x89 &&
+			buf[1] === 0x50 &&
+			buf[2] === 0x4e &&
+			buf[3] === 0x47,
+		);
+	}
+	if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
+		return Boolean(buf && buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff);
+	}
+	return false;
+}
+
+/**
  * Returns an authenticated BaseService when available or falls back to an anon client for public images.
  *
  * @param {import('../types.js').AuthedRequest} req
@@ -80,14 +106,18 @@ router.get('/events/:filename', imageLimiter, async (req, res, next) => {
 			'events',
 			filename,
 		);
-		if (!result || (filename.toLowerCase().endsWith('.webp') && !isWebpBuffer(result.buffer))) {
+		if (!result || !hasValidImageMagicBytes(result.buffer, filename)) {
 			res.setHeader('Cache-Control', 'no-store');
 			return res.status(404).end();
 		}
+		const normalizedType = String(result.contentType || '')
+			.split(';')[0]
+			.trim()
+			.toLowerCase();
 		const safeType = filename.toLowerCase().endsWith('.webp')
 			? 'image/webp'
-			: SAFE_IMAGE_TYPES.has(result.contentType)
-				? result.contentType
+			: SAFE_IMAGE_TYPES.has(normalizedType)
+				? normalizedType
 				: 'application/octet-stream';
 		res.setHeader('Content-Type', safeType);
 		res.setHeader('X-Content-Type-Options', 'nosniff');

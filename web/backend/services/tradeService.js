@@ -1,8 +1,6 @@
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../db/supabaseClient.js';
 import { globalCache } from './ttlCache.js';
 
 const TRADE_WINDOWS_TTL_MS = 15 * 60 * 1000; // 15 minutes: trade window dates are fixed ahead of time
-const PLAYERS_TTL_MS = 5 * 60 * 1000; // 5 minutes: shared with LeaderboardService.getPlayers()
 const MAX_TRADE_NOTE_LENGTH = 120;
 
 export class TradeService {
@@ -51,6 +49,10 @@ export class TradeService {
 			return [];
 		}
 
+		if (!userId) {
+			return [];
+		}
+
 		const targetLeagueId = leagueId === undefined ? await this.base.getMyLeague() : leagueId;
 		if (targetLeagueId === null) {
 			return [];
@@ -65,38 +67,6 @@ export class TradeService {
 				.or(`initiator_id.eq.${userId},receiver_id.eq.${userId}`),
 		);
 		return data || [];
-	}
-
-	/**
-	 * @returns {Promise<import('../types.js').PlayerRow[]>}
-	 */
-	async getPoolPlayers() {
-		const leagueId = await this.base.getMyLeague();
-		if (!leagueId) {
-			throw new Error('You are not in a league.');
-		}
-
-		/** @type {{ player_name: string }[]} */
-		const claimed = await this.base.verifyQuery(
-			this.supabase
-				.from('team_players')
-				.select('player_name')
-				.eq('league_id', leagueId)
-				.is('left_at', null),
-		);
-
-		const claimedNames = new Set((claimed || []).map((p) => p.player_name));
-		if (claimedNames.size === 0) {
-			return [];
-		}
-
-		// Pull the full player pool from globalCache instead of downloading every player from Supabase again.
-		const allPlayers = await globalCache.getOrFetch('players', PLAYERS_TTL_MS, async () => {
-			const players = await this.base.verifyQuery(this.supabase.from('players').select('*'));
-			return players || [];
-		});
-
-		return (allPlayers || []).filter((p) => !claimedNames.has(p.name));
 	}
 
 	/**
@@ -119,26 +89,6 @@ export class TradeService {
 	}
 
 	/**
-	 * Fires a non-blocking trade email notification through the `send-trade-email` Edge Function.
-	 *
-	 * @param {{ type: 'request' | 'accepted' | 'rejected', league_id: string, recipient_id: string, initiator_player: string, receiver_player: string, note?: string | null }} payload
-	 */
-	_notifyTradeEmail(payload) {
-		if (!this.base.accessToken || !SUPABASE_URL || !SUPABASE_ANON_KEY) return;
-		const url = `${SUPABASE_URL.replace(/\/+$/, '')}/functions/v1/send-trade-email`;
-		fetch(url, {
-			method: 'POST',
-			headers: {
-				apikey: SUPABASE_ANON_KEY,
-				Authorization: `Bearer ${this.base.accessToken}`,
-				'Content-Type': 'application/json',
-			},
-			body: JSON.stringify(payload),
-			signal: AbortSignal.timeout(4000),
-		}).catch(() => {});
-	}
-
-	/**
 	 * Creates a pending user-to-user trade request within an active trade window via atomic RPC.
 	 *
 	 * @param {string | null} initiatorId
@@ -150,14 +100,25 @@ export class TradeService {
 	 */
 	async createPlayerRequest(initiatorId, receiverId, initiatorPlayer, receiverPlayer, note = null) {
 		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-		if (!uuidRegex.test(String(initiatorId)) || !uuidRegex.test(String(receiverId))) {
+		const cleanInitiatorId = typeof initiatorId === 'string' ? initiatorId.trim() : '';
+		const cleanReceiverId = typeof receiverId === 'string' ? receiverId.trim() : '';
+		if (!uuidRegex.test(cleanInitiatorId) || !uuidRegex.test(cleanReceiverId)) {
 			throw new Error('Invalid user ID.');
 		}
-		if (String(initiatorId) === String(receiverId)) {
+		if (cleanInitiatorId.toLowerCase() === cleanReceiverId.toLowerCase()) {
 			throw new Error('You cannot trade with yourself.');
 		}
 
-		const trimmedNote = note ? String(note).trim() : '';
+		const cleanInitPlayer = typeof initiatorPlayer === 'string' ? initiatorPlayer.trim() : '';
+		const cleanRecvPlayer = typeof receiverPlayer === 'string' ? receiverPlayer.trim() : '';
+		if (!cleanInitPlayer || !cleanRecvPlayer) {
+			throw new Error('Both trade players must be specified.');
+		}
+
+		if (note !== null && note !== undefined && typeof note !== 'string') {
+			throw new Error('Trade note must be a string.');
+		}
+		const trimmedNote = note ? note.trim() : '';
 		if (trimmedNote.length > MAX_TRADE_NOTE_LENGTH) {
 			throw new Error(`Trade note must be ${MAX_TRADE_NOTE_LENGTH} characters or less.`);
 		}
@@ -170,24 +131,15 @@ export class TradeService {
 		const cleanNote = trimmedNote || null;
 		const { error } = await this.supabase.rpc('create_player_request', {
 			p_league_id: leagueId,
-			p_receiver_id: receiverId,
-			p_initiator_player: initiatorPlayer,
-			p_receiver_player: receiverPlayer,
+			p_receiver_id: cleanReceiverId,
+			p_initiator_player: cleanInitPlayer,
+			p_receiver_player: cleanRecvPlayer,
 			p_note: cleanNote,
 		});
 
 		if (error) {
-			throw new Error(error.message);
+			throw this.base.toRpcError(error);
 		}
-
-		this._notifyTradeEmail({
-			type: 'request',
-			league_id: leagueId,
-			recipient_id: receiverId,
-			initiator_player: initiatorPlayer,
-			receiver_player: receiverPlayer,
-			note: cleanNote,
-		});
 
 		return true;
 	}
@@ -199,17 +151,6 @@ export class TradeService {
 	 * @returns {Promise<boolean>}
 	 */
 	async acceptRequest(requestId) {
-		const existingRows = await this.base.verifyQuery(
-			this.supabase
-				.from('trade_requests')
-				.select('initiator_id, league_id, initiator_player, receiver_player, note')
-				.eq('request_id', requestId)
-				.eq('receiver_id', this.userId),
-		);
-		const reqRow = /** @type {import('../types.js').TradeRequest | undefined} */ (
-			existingRows?.[0]
-		);
-
 		const { error } = await this.supabase.rpc('accept_trade_request', {
 			p_request_id: requestId,
 			p_receiver_id: this.userId,
@@ -220,18 +161,7 @@ export class TradeService {
 			if (error.code === '40P01' || msg.toLowerCase().includes('deadlock detected')) {
 				throw new Error('This trade was blocked by another ongoing trade. Someone beat you to it!');
 			}
-			throw new Error(msg);
-		}
-
-		if (reqRow?.initiator_id && reqRow.league_id) {
-			this._notifyTradeEmail({
-				type: 'accepted',
-				league_id: reqRow.league_id,
-				recipient_id: reqRow.initiator_id,
-				initiator_player: reqRow.initiator_player,
-				receiver_player: reqRow.receiver_player,
-				note: reqRow.note ?? null,
-			});
+			throw this.base.toRpcError(error);
 		}
 
 		return true;
@@ -248,21 +178,10 @@ export class TradeService {
 				.delete()
 				.eq('request_id', requestId)
 				.eq('receiver_id', this.userId)
-				.select('request_id, initiator_id, league_id, initiator_player, receiver_player, note'),
+				.select('request_id'),
 		);
 		if (!rows || rows.length === 0) {
 			throw new Error('Trade request no longer exists.');
-		}
-		const deleted = /** @type {import('../types.js').TradeRequest} */ (rows[0]);
-		if (deleted?.initiator_id && deleted.league_id) {
-			this._notifyTradeEmail({
-				type: 'rejected',
-				league_id: deleted.league_id,
-				recipient_id: deleted.initiator_id,
-				initiator_player: deleted.initiator_player,
-				receiver_player: deleted.receiver_player,
-				note: deleted.note ?? null,
-			});
 		}
 		return true;
 	}
@@ -294,6 +213,15 @@ export class TradeService {
 	 * @returns {Promise<boolean>}
 	 */
 	async createPoolRequest(givePlayer, receivePlayer) {
+		const cleanGive = typeof givePlayer === 'string' ? givePlayer.trim() : '';
+		const cleanReceive = typeof receivePlayer === 'string' ? receivePlayer.trim() : '';
+		if (!cleanGive || !cleanReceive) {
+			throw new Error('Both trade players must be specified.');
+		}
+		if (cleanGive === cleanReceive) {
+			throw new Error('Cannot trade a player for themselves.');
+		}
+
 		const nowMs = Date.now();
 		const windows = await this.getTradeWindows();
 		const activeWindow = windows.find(
@@ -311,8 +239,8 @@ export class TradeService {
 			p_initiator_id: this.userId,
 			p_league_id: leagueId,
 			p_window_id: windowId,
-			p_give_player: givePlayer,
-			p_receive_player: receivePlayer,
+			p_give_player: cleanGive,
+			p_receive_player: cleanReceive,
 		});
 
 		if (error) {
@@ -320,7 +248,7 @@ export class TradeService {
 			if (error.code === '40P01' || msg.toLowerCase().includes('deadlock detected')) {
 				throw new Error('This trade was blocked by another ongoing trade. Someone beat you to it!');
 			}
-			throw new Error(msg);
+			throw this.base.toRpcError(error);
 		}
 
 		return true;

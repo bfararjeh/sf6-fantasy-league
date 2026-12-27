@@ -1,122 +1,86 @@
 <script>
-	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 
 	let bgmVol = $state(Math.round(SoundManager.getBgmVolume() * 100));
 	let sfxVol = $state(Math.round(SoundManager.getEffectsVolume() * 100));
-	let audioDisabled = $state(false);
-
-	let passwordFormOpen = $state(false);
-	let currentPassword = $state('');
-	let newPassword = $state('');
-	let confirmPassword = $state('');
-	let passwordPending = $state(false);
-	let settingsFeedback = $state('');
-	let settingsError = $state(false);
+	let bgmPlaying = $state(false);
+	let bgmDisabled = $state(false);
 
 	$effect(() => {
 		if (sessionStore.settingsOpen) {
-			audioDisabled = SoundManager.isDisabled();
+			SoundManager.init();
+			bgmDisabled = SoundManager.isBgmDisabled();
 			bgmVol = Math.round(SoundManager.getBgmVolume() * 100);
+			bgmPlaying = SoundManager.isBgmPlaying();
 			sfxVol = Math.round(SoundManager.getEffectsVolume() * 100);
-			settingsFeedback = '';
-			settingsError = false;
-		} else {
-			passwordFormOpen = false;
-			currentPassword = '';
-			newPassword = '';
-			confirmPassword = '';
 		}
 	});
-
-	/** @param {SubmitEvent} e */
-	async function submitPasswordChange(e) {
-		e.preventDefault();
-		if (passwordPending) return;
-		settingsFeedback = '';
-		settingsError = false;
-		if (!currentPassword) {
-			settingsError = true;
-			settingsFeedback = 'Current password must be provided.';
-			return;
-		}
-		if (newPassword.length < 8) {
-			settingsError = true;
-			settingsFeedback = 'Password must be at least 8 characters.';
-			return;
-		}
-		if (newPassword !== confirmPassword) {
-			settingsError = true;
-			settingsFeedback = 'Passwords do not match.';
-			return;
-		}
-		passwordPending = true;
-		try {
-			await apiRequest('/api/auth/update-password', {
-				method: 'POST',
-				body: { current_password: currentPassword, new_password: newPassword },
-			});
-			currentPassword = '';
-			newPassword = '';
-			confirmPassword = '';
-			passwordFormOpen = false;
-			if (sessionStore.settingsOpen) {
-				settingsFeedback = 'Password updated successfully!';
-			}
-			SoundManager.play('success');
-		} catch (err) {
-			if (sessionStore.settingsOpen) {
-				settingsError = true;
-				settingsFeedback = err instanceof Error ? err.message : 'Failed to update password.';
-			}
-			SoundManager.play('error');
-		} finally {
-			passwordPending = false;
-		}
-	}
 </script>
 
 <!-- markup -->
+<svelte:window
+	onkeydown={(e) => {
+		if (sessionStore.settingsOpen && e.key === 'Escape') {
+			SoundManager.play('button');
+			sessionStore.settingsOpen = false;
+		}
+	}}
+/>
+
 {#if sessionStore.settingsOpen}
 	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+		class="fixed inset-0 z-50 flex items-center justify-center"
 		role="dialog"
 		aria-modal="true"
-		tabindex="-1"
-		onclick={(e) => {
-			if (e.target === e.currentTarget) {
-				SoundManager.play('button');
-				sessionStore.settingsOpen = false;
-			}
-		}}
-		onkeydown={(e) => {
-			if (e.key === 'Escape') {
-				SoundManager.play('button');
-				sessionStore.settingsOpen = false;
-			}
-		}}
+		aria-label="Settings"
 	>
+		<button
+			type="button"
+			aria-label="Close settings"
+			class="absolute inset-0 bg-black/60"
+			onclick={() => {
+				SoundManager.play('button');
+				sessionStore.settingsOpen = false;
+			}}
+		></button>
 		<div
-			class="mx-4 flex w-full max-w-xs flex-col gap-4 rounded-xl border border-white/20 bg-primary-bg p-5 text-white shadow-2xl"
+			class="relative z-10 mx-4 flex w-full max-w-xs flex-col gap-4 rounded-xl border border-white/20 bg-primary-bg p-5 text-white shadow-2xl"
 		>
 			<div class="flex items-center justify-between">
 				<span class="text-sm font-bold">Settings</span>
 				<button
 					type="button"
-					class="cursor-pointer text-sm font-bold text-white/60 hover:text-white"
+					aria-label="Close settings"
+					class="flex size-7 cursor-pointer items-center justify-center rounded opacity-60 transition-opacity hover:opacity-100"
 					onclick={() => {
 						SoundManager.play('button');
 						sessionStore.settingsOpen = false;
 					}}
 				>
-					✕
+					<img src="/icons/close.svg" alt="" class="size-4" />
 				</button>
 			</div>
 
-			{#if !audioDisabled}
+			{#if !bgmDisabled}
 				<div class="flex items-center gap-3">
-					<img src="/icons/bgm.svg" alt="BGM" class="size-6" />
+					<button
+						type="button"
+						aria-label={bgmPlaying ? 'Pause music' : 'Play music'}
+						title={bgmPlaying ? 'Pause music' : 'Play music'}
+						class="flex size-6 shrink-0 cursor-pointer items-center justify-center"
+						onclick={() => {
+							bgmPlaying = SoundManager.toggleBgm();
+							bgmVol = Math.round(SoundManager.getBgmVolume() * 100);
+							SoundManager.saveSettings();
+						}}
+					>
+						<img
+							src="/icons/bgm.svg"
+							alt=""
+							class="size-6 transition-opacity {bgmPlaying ? '' : 'opacity-40'}"
+						/>
+					</button>
 					<input
 						type="range"
 						min="0"
@@ -124,21 +88,7 @@
 						bind:value={bgmVol}
 						oninput={() => {
 							SoundManager.setBgmVolume(bgmVol / 100, true);
-							SoundManager.saveSettings();
-						}}
-						class="flex-1 cursor-pointer accent-btn-primary"
-					/>
-				</div>
-
-				<div class="flex items-center gap-3">
-					<img src="/icons/effects.svg" alt="Effects" class="size-6" />
-					<input
-						type="range"
-						min="0"
-						max="100"
-						bind:value={sfxVol}
-						oninput={() => {
-							SoundManager.setEffectsVolume(sfxVol / 100);
+							bgmPlaying = bgmVol > 0;
 							SoundManager.saveSettings();
 						}}
 						class="flex-1 cursor-pointer accent-btn-primary"
@@ -146,64 +96,21 @@
 				</div>
 			{/if}
 
-			{#if sessionStore.userId}
-				{#if !audioDisabled}
-					<div class="h-px bg-white/20"></div>
-				{/if}
-
-				<button
-					type="button"
-					class="btn-a w-full text-sm"
-					onclick={() => {
-						passwordFormOpen = !passwordFormOpen;
-						if (!passwordFormOpen) {
-							currentPassword = '';
-							newPassword = '';
-							confirmPassword = '';
-						}
-						settingsFeedback = '';
-						settingsError = false;
-						SoundManager.play('button');
+			<div class="flex items-center gap-3">
+				<img src="/icons/effects.svg" alt="Effects" class="size-6" />
+				<input
+					type="range"
+					min="0"
+					max="100"
+					bind:value={sfxVol}
+					oninput={() => {
+						SoundManager.setEffectsVolume(sfxVol / 100);
+						SoundManager.saveSettings();
 					}}
-				>
-					{passwordFormOpen ? 'Cancel Password Change' : 'Change Password'}
-				</button>
-
-				{#if passwordFormOpen}
-					<form onsubmit={submitPasswordChange} class="flex flex-col gap-2">
-						<input
-							type="password"
-							placeholder="Current password"
-							bind:value={currentPassword}
-							disabled={passwordPending}
-							class="sf-input h-8 w-full"
-						/>
-						<input
-							type="password"
-							placeholder="New password (min 8 chars)"
-							bind:value={newPassword}
-							disabled={passwordPending}
-							class="sf-input h-8 w-full"
-						/>
-						<input
-							type="password"
-							placeholder="Confirm new password"
-							bind:value={confirmPassword}
-							disabled={passwordPending}
-							class="sf-input h-8 w-full"
-						/>
-						<button type="submit" disabled={passwordPending} class="btn-f w-full text-sm">
-							{passwordPending ? 'Updating...' : 'Save Password'}
-						</button>
-					</form>
-				{/if}
-
-				{#if settingsFeedback}
-					<p class="text-center text-xs {settingsError ? 'text-highlight' : 'text-gain'}">
-						{settingsFeedback}
-					</p>
-				{/if}
-			{/if}
+					onchange={() => SoundManager.play('button')}
+					class="flex-1 cursor-pointer accent-btn-primary"
+				/>
+			</div>
 
 			<div class="flex items-center justify-center pt-1">
 				<button

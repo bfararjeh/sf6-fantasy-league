@@ -73,15 +73,21 @@ class SessionStore {
 	}
 
 	clear() {
+		if (statusTimer) {
+			clearTimeout(statusTimer);
+			statusTimer = null;
+		}
 		this.user = null;
 		this.userId = null;
 		this.accessToken = null;
 		this.leagues = [];
 		this.notifications = [];
 		this.activeLeagueId = null;
+		this.avatarVersion = 0;
 		this.settingsOpen = false;
 		this.creditsOpen = false;
 		this.statusMessage = '';
+		this.statusCode = 0;
 	}
 
 	/**
@@ -97,9 +103,12 @@ class SessionStore {
 
 		if (statusTimer) clearTimeout(statusTimer);
 		if (msg) {
-			statusTimer = setTimeout(() => {
-				this.statusMessage = '';
-			}, 8000);
+			statusTimer = setTimeout(
+				() => {
+					this.statusMessage = '';
+				},
+				code === 1 ? 3000 : 6000,
+			);
 		}
 	}
 

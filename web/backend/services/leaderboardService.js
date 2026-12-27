@@ -1,7 +1,54 @@
+import { EventService } from './eventService.js';
 import { globalCache } from './ttlCache.js';
 
 const PLAYERS_TTL_MS = 5 * 60 * 1000; // 5 minutes: pro player roster rarely changes mid-day
 const GLOBAL_STATS_TTL_MS = 15 * 60 * 1000; // 15 minutes: DB job only recalculates global stats once every 24h
+
+/** @typedef {{ team_id: string, player_name: string, points: number | null, joined_at: string, left_at: string | null }} TeamRosterRow */
+/** @typedef {{ team_id: string, team_name: string, league?: { league_name?: string } | null, owner?: { manager_name?: string, user_id?: string } | null, roster?: TeamRosterRow[] }} TeamStandingQueryRow */
+
+/**
+ * Formats joined team + roster rows into chronological StandingEntry items.
+ *
+ * @param {TeamStandingQueryRow[]} data
+ * @returns {import('../types.js').StandingEntry[]}
+ */
+function formatStandingsFromTeams(data) {
+	const leagueName = data.length > 0 ? (data[0].league?.league_name ?? null) : null;
+	return data.map((team) => {
+		const mapped = (team.roster || []).map((row) => ({
+			player_name: row.player_name,
+			points: row.points,
+			active: row.left_at === null,
+			joined_at: row.joined_at,
+			left_at: row.left_at,
+		}));
+		return {
+			league_name: leagueName,
+			team_name: team.team_name,
+			user_name: team.owner?.manager_name ?? null,
+			user_id: team.owner?.user_id ?? null,
+			players: mapped
+				.filter((p) => p.active)
+				.sort((a, b) => new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime())
+				.map((p) => ({
+					player_name: p.player_name,
+					points: p.points,
+					joined_at: p.joined_at,
+				})),
+			former_players: mapped
+				.filter((p) => !p.active)
+				.sort((a, b) => new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime())
+				.map((p) => ({
+					player_name: p.player_name,
+					points: p.points,
+					joined_at: p.joined_at,
+					left_at: p.left_at,
+				})),
+			total_points: mapped.reduce((sum, p) => sum + (p.points || 0), 0),
+		};
+	});
+}
 
 export class LeaderboardService {
 	/**
@@ -52,63 +99,8 @@ export class LeaderboardService {
 				.eq('league_id', myLeague),
 		);
 		// Many-to-one PostgREST FK joins (`league`, `owner`) return objects at runtime.
-		const data = /** @type {TeamStandingQueryRow[]} */ (/** @type {unknown} */ (rawData));
-
-		const leagueName = data && data.length > 0 ? (data[0].league?.league_name ?? null) : null;
-		const teamNameMap = Object.fromEntries(data.map((t) => [t.team_id, t.team_name]));
-		/** @type {Record<string, { username: string | null, user_id: string | null }>} */
-		const ownerMap = Object.fromEntries(
-			data.map((t) => [
-				t.team_id,
-				{
-					username: t.owner?.manager_name ?? null,
-					user_id: t.owner?.user_id ?? null,
-				},
-			]),
-		);
-
-		/** @type {Record<string, { team_name: string, owner_username: { username: string | null, user_id: string | null } | undefined, user_id: string | null | undefined, players: { player_name: string, points: number | null, active: boolean, joined_at: string, left_at: string | null }[] }>} */
-		const standings = {};
-
-		// Initialize every team first so 0-pick teams still appear in standings and trade partner lists.
-		for (const team of data) {
-			const teamId = team.team_id;
-			standings[teamId] = {
-				team_name: teamNameMap[teamId],
-				owner_username: ownerMap[teamId],
-				user_id: ownerMap[teamId]?.user_id,
-				players: (team.roster || []).map((row) => ({
-					player_name: row.player_name,
-					points: row.points,
-					active: row.left_at === null,
-					joined_at: row.joined_at,
-					left_at: row.left_at,
-				})),
-			};
-		}
-
-		return Object.values(standings).map((entry) => ({
-			league_name: leagueName,
-			team_name: entry.team_name,
-			user_name: entry.owner_username?.username ?? null,
-			user_id: entry.user_id ?? null,
-			players: entry.players
-				.filter((p) => p.active)
-				.map((p) => ({
-					player_name: p.player_name,
-					points: p.points,
-					joined_at: p.joined_at,
-				})),
-			former_players: entry.players
-				.filter((p) => !p.active)
-				.map((p) => ({
-					player_name: p.player_name,
-					points: p.points,
-					joined_at: p.joined_at,
-					left_at: p.left_at,
-				})),
-			total_points: entry.players.reduce((sum, p) => sum + (p.points || 0), 0),
-		}));
+		const data = /** @type {TeamStandingQueryRow[]} */ (/** @type {unknown} */ (rawData || []));
+		return formatStandingsFromTeams(data);
 	}
 
 	/**
@@ -214,30 +206,21 @@ export class LeaderboardService {
 	}
 
 	/**
-	 * Computes detailed league race, tournament MVPs, team MVPs, and trade history metrics
-	 * for the active league using completed season events and tenure windows.
+	 * Returns both formatted league standings and detailed league analytics in one pass.
 	 *
-	 * @returns {Promise<import('../types.js').LeagueAnalyticsPayload>}
+	 * @returns {Promise<{ standings: import('../types.js').StandingEntry[], analytics: import('../types.js').LeagueAnalyticsPayload }>}
 	 */
-	async getLeagueAnalytics() {
+	async getLeagueLeaderboardBundle() {
 		const leagueId = await this.base.getMyLeague();
 		if (!leagueId) {
 			throw new Error("You're not in a league!");
 		}
 
-		/** @typedef {{ id: string, name: string, start_weekend: string, tier: number, complete: boolean }} AnalyticsEventRow */
-		/** @typedef {{ team_id: string, team_name: string, owner?: { user_id?: string, manager_name?: string } | null, roster?: { player_name: string, points: number | null, joined_at: string, left_at: string | null }[] }} AnalyticsTeamRow */
-		/** @typedef {{ event: string, player: string, points: number }} AnalyticsScoreRow */
+		/** @typedef {{ id: string | number, name: string, start_weekend: string, tier: number, complete: boolean }} AnalyticsEventRow */
 		/** @typedef {{ trade_id: string, completed_at: string, initiator_id: string, receiver_id: string | null, initiator_player: string, receiver_player: string | null, note?: string | null }} AnalyticsTradeRow */
 
-		const [eventsRaw, teamsRaw, tradesRaw] = await Promise.all([
-			this.base.verifyQuery(
-				this.supabase
-					.from('events')
-					.select('id, name, start_weekend, tier, complete')
-					.eq('complete', true)
-					.order('start_weekend', { ascending: true }),
-			),
+		const [allEvents, teamsRaw, tradesRaw] = await Promise.all([
+			new EventService(this.base).getEvents(),
 			this.base.verifyQuery(
 				this.supabase
 					.from('teams')
@@ -245,6 +228,7 @@ export class LeaderboardService {
 						`
 						team_id,
 						team_name,
+						league:leagues!teams_league_id_fkey(league_name),
 						owner:managers!teams_team_owner_fkey(user_id, manager_name),
 						roster:team_players(player_name, points, joined_at, left_at)
 					`,
@@ -262,10 +246,38 @@ export class LeaderboardService {
 			),
 		]);
 
-		const events = /** @type {AnalyticsEventRow[]} */ (eventsRaw || []);
-		const teams = /** @type {AnalyticsTeamRow[]} */ (/** @type {unknown} */ (teamsRaw || []));
-		teams.sort((a, b) => String(a.team_id).localeCompare(String(b.team_id)));
+		const events = /** @type {AnalyticsEventRow[]} */ (allEvents || []).filter((e) => e.complete);
+		const teamsRawList = /** @type {TeamStandingQueryRow[]} */ (
+			/** @type {unknown} */ (teamsRaw || [])
+		);
+		const standings = formatStandingsFromTeams(teamsRawList);
 		const trades = /** @type {AnalyticsTradeRow[]} */ (tradesRaw || []);
+		const analytics = await this._buildLeagueAnalytics(leagueId, events, teamsRawList, trades);
+
+		return { standings, analytics };
+	}
+
+	/**
+	 * Computes detailed league race, tournament MVPs, team MVPs, and trade history metrics
+	 * for the active league using completed season events and tenure windows.
+	 *
+	 * @returns {Promise<import('../types.js').LeagueAnalyticsPayload>}
+	 */
+	async getLeagueAnalytics() {
+		const { analytics } = await this.getLeagueLeaderboardBundle();
+		return analytics;
+	}
+
+	/**
+	 * @param {string} leagueId
+	 * @param {{ id: string | number, name: string, start_weekend: string, tier: number, complete: boolean }[]} events
+	 * @param {TeamStandingQueryRow[]} rawTeams
+	 * @param {{ trade_id: string, completed_at: string, initiator_id: string, receiver_id: string | null, initiator_player: string, receiver_player: string | null, note?: string | null }[]} trades
+	 * @returns {Promise<import('../types.js').LeagueAnalyticsPayload>}
+	 */
+	async _buildLeagueAnalytics(leagueId, events, rawTeams, trades) {
+		/** @typedef {{ event: string | number, player: string, points: number }} AnalyticsScoreRow */
+		const teams = [...rawTeams].sort((a, b) => String(a.team_id).localeCompare(String(b.team_id)));
 
 		const eventIds = events.map((e) => e.id);
 		const rosterPlayerNames = [
@@ -289,10 +301,11 @@ export class LeaderboardService {
 		/** @type {Map<string, Map<string, number>>} */
 		const eventPlayerPoints = new Map();
 		for (const row of scoreRows) {
-			let playerMap = eventPlayerPoints.get(row.event);
+			const evKey = String(row.event);
+			let playerMap = eventPlayerPoints.get(evKey);
 			if (!playerMap) {
 				playerMap = new Map();
-				eventPlayerPoints.set(row.event, playerMap);
+				eventPlayerPoints.set(evKey, playerMap);
 			}
 			playerMap.set(row.player, Number(row.points || 0));
 		}
@@ -314,7 +327,7 @@ export class LeaderboardService {
 
 		for (const ev of events) {
 			const evMs = new Date(ev.start_weekend).getTime();
-			const scoresMap = eventPlayerPoints.get(ev.id) || new Map();
+			const scoresMap = eventPlayerPoints.get(String(ev.id)) || new Map();
 			/** @type {string[]} */
 			let bestUserIds = [];
 			/** @type {string[]} */
@@ -348,7 +361,7 @@ export class LeaderboardService {
 			}
 
 			eventMvps.push({
-				event_id: ev.id,
+				event_id: String(ev.id),
 				event_name: ev.name,
 				start_weekend: ev.start_weekend,
 				tier: ev.tier,
@@ -372,7 +385,13 @@ export class LeaderboardService {
 			let topPlayer = /** @type {string | null} */ (null);
 			let topPts = 0;
 			for (const [playerName, pts] of pointsByPlayer) {
-				if (pts > topPts) {
+				if (
+					pts > topPts ||
+					(pts === topPts &&
+						topPts > 0 &&
+						topPlayer !== null &&
+						playerName.localeCompare(topPlayer) < 0)
+				) {
 					topPts = pts;
 					topPlayer = playerName;
 				}
@@ -403,7 +422,7 @@ export class LeaderboardService {
 			league_id: leagueId,
 			league_race: {
 				events: events.map((e) => ({
-					id: e.id,
+					id: String(e.id),
 					name: e.name,
 					start_weekend: e.start_weekend,
 					tier: e.tier,

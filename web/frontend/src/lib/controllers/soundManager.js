@@ -21,10 +21,11 @@ class _SoundManager {
 		this._bgmVolume = 0.5;
 		this._effectsVolume = 0.5;
 		this._initialized = false;
+		this._settingsLoaded = false;
 	}
 
 	/** @returns {boolean} */
-	isDisabled() {
+	isBgmDisabled() {
 		if (typeof window === 'undefined') return true;
 		return (
 			window.matchMedia?.('(max-width: 767px)').matches ||
@@ -34,37 +35,46 @@ class _SoundManager {
 	}
 
 	init() {
-		if (this._initialized || this.isDisabled()) return;
-		this._initialized = true;
-
-		this.loadSettings();
-
-		for (const [name, src] of Object.entries(EFFECT_FILES)) {
-			const audio = new Audio(src);
-			audio.preload = 'auto';
-			audio.volume = this._effectsVolume;
-			this._effects[name] = audio;
+		if (typeof window === 'undefined') return;
+		if (!this._settingsLoaded) {
+			this._settingsLoaded = true;
+			this.loadSettings();
 		}
-
-		const bgm = new Audio('/sounds/bgm.mp3');
-		bgm.preload = 'none';
-		bgm.loop = true;
-		bgm.volume = this._bgmVolume;
-		this._bgm = bgm;
+		if (!this._initialized) {
+			this._initialized = true;
+			for (const [name, src] of Object.entries(EFFECT_FILES)) {
+				const audio = new Audio(src);
+				audio.preload = 'auto';
+				audio.volume = this._effectsVolume;
+				this._effects[name] = audio;
+			}
+		}
+		if (!this._bgm && !this.isBgmDisabled()) {
+			const bgm = new Audio('/sounds/bgm.mp3');
+			bgm.preload = 'none';
+			bgm.loop = true;
+			bgm.volume = this._bgmVolume;
+			this._bgm = bgm;
+		}
 	}
 
 	/**
 	 * @param {string} name
 	 */
 	play(name) {
-		if (this.isDisabled() || this._effectsVolume <= 0) return;
+		if (typeof window === 'undefined') return;
 		if (!this._initialized) this.init();
+		if (this._effectsVolume <= 0) return;
 		const base = this._effects[name];
 		if (!base) return;
 
 		try {
 			if (base.paused || base.ended) {
-				base.currentTime = 0;
+				try {
+					if (base.readyState > 0) base.currentTime = 0;
+				} catch {
+					// ignore seek before metadata load
+				}
 				base.volume = this._effectsVolume;
 				base.play().catch(() => {});
 			} else {
@@ -82,11 +92,13 @@ class _SoundManager {
 	 * @param {boolean} [startIfPaused]
 	 */
 	setBgmVolume(vol, startIfPaused = false) {
-		this._bgmVolume = Math.max(0, Math.min(1, Number(vol)));
-		if (this.isDisabled()) {
+		const parsed = Number(vol);
+		this._bgmVolume = Math.max(0, Math.min(1, Number.isFinite(parsed) ? parsed : 0.5));
+		if (this.isBgmDisabled()) {
 			this._bgm?.pause();
 			return;
 		}
+		if (!this._initialized || !this._bgm) this.init();
 		if (this._bgm) {
 			this._bgm.volume = this._bgmVolume;
 			if (this._bgmVolume === 0) {
@@ -101,10 +113,33 @@ class _SoundManager {
 	 * @param {number} vol
 	 */
 	setEffectsVolume(vol) {
-		this._effectsVolume = Math.max(0, Math.min(1, Number(vol)));
+		const parsed = Number(vol);
+		this._effectsVolume = Math.max(0, Math.min(1, Number.isFinite(parsed) ? parsed : 0.5));
+		if (!this._initialized) this.init();
 		for (const audio of Object.values(this._effects)) {
 			audio.volume = this._effectsVolume;
 		}
+	}
+
+	isBgmPlaying() {
+		return Boolean(this._bgm && !this._bgm.paused && this._bgmVolume > 0);
+	}
+
+	/** @returns {boolean} */
+	toggleBgm() {
+		if (this.isBgmDisabled()) return false;
+		if (!this._initialized || !this._bgm) this.init();
+		if (!this._bgm) return false;
+		if (!this._bgm.paused) {
+			this._bgm.pause();
+			return false;
+		}
+		if (this._bgmVolume <= 0) {
+			this._bgmVolume = 0.5;
+		}
+		this._bgm.volume = this._bgmVolume;
+		this._bgm.play().catch(() => {});
+		return true;
 	}
 
 	getBgmVolume() {
@@ -120,16 +155,18 @@ class _SoundManager {
 		try {
 			const raw = localStorage.getItem(SETTINGS_KEY);
 			if (!raw) {
-				this.setBgmVolume(0.5);
-				this.setEffectsVolume(0.5);
+				this._bgmVolume = 0.5;
+				this._effectsVolume = 0.5;
 				return;
 			}
 			/** @type {{ bgm_volume?: number, effects_volume?: number }} */
 			const data = JSON.parse(raw);
-			this.setBgmVolume(data.bgm_volume ?? 0.5);
-			this.setEffectsVolume(data.effects_volume ?? 0.5);
+			const bgmParsed = Number(data.bgm_volume);
+			const sfxParsed = Number(data.effects_volume);
+			this._bgmVolume = Math.max(0, Math.min(1, Number.isFinite(bgmParsed) ? bgmParsed : 0.5));
+			this._effectsVolume = Math.max(0, Math.min(1, Number.isFinite(sfxParsed) ? sfxParsed : 0.5));
 		} catch {
-			// corrupt storage — use defaults
+			// corrupt storage - use defaults
 		}
 	}
 

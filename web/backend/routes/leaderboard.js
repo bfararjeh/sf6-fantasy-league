@@ -17,7 +17,7 @@ router.get('/', async (req, res, next) => {
 		const standings = await service.getLeaguemateStandings();
 		res.json({ standings });
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 
@@ -30,7 +30,7 @@ router.get('/players', async (req, res, next) => {
 		]);
 		res.json({ players, owners });
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 
@@ -39,7 +39,7 @@ router.get('/global', async (req, res, next) => {
 		const service = new LeaderboardService(getBaseService(req));
 		const [global_stats, leaderboard, hall_of_fame] = await Promise.all([
 			service.getGlobalStats(),
-			service.getGlobalLeaderboard(50),
+			service.getGlobalLeaderboard(20),
 			service.getHallOfFame(),
 		]);
 		res.json({ global_stats, leaderboard, hall_of_fame });
@@ -53,13 +53,13 @@ router.get('/stats', async (req, res, next) => {
 		const base = getBaseService(req);
 		const myLeagueId = await base.getMyLeague();
 		if (!myLeagueId) {
-			return res.json({ analytics: null });
+			return res.json({ analytics: null, standings: [] });
 		}
 		const service = new LeaderboardService(base);
-		const analytics = await service.getLeagueAnalytics();
-		res.json({ analytics });
+		const { analytics, standings } = await service.getLeagueLeaderboardBundle();
+		res.json({ analytics, standings });
 	} catch (err) {
-		next(err);
+		next(toClientError(err, 500));
 	}
 });
 

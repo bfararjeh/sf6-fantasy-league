@@ -45,6 +45,15 @@
 </script>
 
 <!-- markup -->
+<svelte:window
+	onkeydown={(e) => {
+		if (mobileOverlayOpen && e.key === 'Escape') {
+			mobileNavOpen = false;
+			mobileNotificationsOpen = false;
+		}
+	}}
+/>
+
 <!-- Subtle top loading bar shown while SvelteKit is switching routes so clicks always feel responsive -->
 {#if navigating.to}
 	<div
@@ -86,8 +95,8 @@
 
 			<main
 				class="min-h-0 min-w-0 flex-1 {mobileOverlayOpen
-					? 'overflow-hidden lg:overflow-y-auto'
-					: 'overflow-y-auto'}"
+					? 'overflow-hidden lg:overflow-x-hidden lg:overflow-y-auto'
+					: 'overflow-x-hidden overflow-y-auto'}"
 			>
 				<div class="mx-auto flex min-h-full w-full max-w-300 flex-col 2xl:max-w-500">
 					{@render children()}

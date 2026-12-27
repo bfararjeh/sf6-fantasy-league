@@ -1,6 +1,6 @@
 import { globalCache } from './ttlCache.js';
 
-export const SEASON = 13;
+const SEASON = 13;
 const EVENTS_TTL_MS = 5 * 60 * 1000; // 5 minutes: tournament schedule & completion flags rarely change minute-to-minute
 
 export class EventService {
@@ -26,7 +26,10 @@ export class EventService {
 
 			const formatted = (events || []).map((event) => {
 				const imageName = event.image;
-				const hasValidImage = typeof imageName === 'string' && imageName.endsWith('.webp');
+				const hasValidImage =
+					typeof imageName === 'string' &&
+					!imageName.includes('..') &&
+					/^[a-zA-Z0-9._-]+\.webp$/i.test(imageName);
 				const publicUrl = hasValidImage
 					? this.supabase.storage?.from?.('events')?.getPublicUrl?.(imageName)?.data?.publicUrl
 					: null;
@@ -52,12 +55,18 @@ export class EventService {
 	 * @returns {Promise<{ player: string, rank: number, points: number }[]>}
 	 */
 	async getEventStandings(eventId) {
-		/** @type {{ complete: boolean } | null} */
-		const event = await this.base.verifyQuery(
-			this.supabase.from('events').select('complete').eq('id', eventId).single(),
+		/** @type {{ complete: boolean }[]} */
+		const eventRows = await this.base.verifyQuery(
+			this.supabase.from('events').select('complete').eq('id', eventId).limit(1),
 		);
-
-		if (!event?.complete) {
+		const event = eventRows?.[0] || null;
+		if (!event) {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('Event not found.');
+			err.status = 404;
+			throw err;
+		}
+		if (!event.complete) {
 			throw new Error('This tournament is not complete yet!');
 		}
 
@@ -67,6 +76,25 @@ export class EventService {
 		);
 
 		return scoreHistory || [];
+	}
+
+	/**
+	 * Checks whether `leagueId` has finished drafting using cached/memoized memberships first.
+	 *
+	 * @param {string} leagueId
+	 * @returns {Promise<boolean>}
+	 */
+	async _isLeagueDraftComplete(leagueId) {
+		const myLeagues = await this.base.getMyLeagues();
+		const known = myLeagues.find((l) => l.league_id === leagueId);
+		if (known) {
+			return known.draft_complete === true;
+		}
+		/** @type {{ draft_complete?: boolean }[]} */
+		const leagueRows = await this.base.verifyQuery(
+			this.supabase.from('leagues').select('draft_complete').eq('league_id', leagueId).limit(1),
+		);
+		return leagueRows?.[0]?.draft_complete === true;
 	}
 
 	/**
@@ -82,35 +110,35 @@ export class EventService {
 		}
 
 		const leagueId = await this.base.getMyLeague();
-		if (leagueId) {
-			/** @type {{ draft_complete?: boolean } | null} */
-			const league = await this.base.verifyQuery(
-				this.supabase.from('leagues').select('draft_complete').eq('league_id', leagueId).single(),
-			);
-			if (league?.draft_complete !== true) {
-				throw new Error("Your league's draft is not complete yet!");
-			}
+		if (leagueId && !(await this._isLeagueDraftComplete(leagueId))) {
+			throw new Error("Your league's draft is not complete yet!");
 		}
 
-		/** @type {{ start_weekend: string, complete: boolean } | null} */
-		const event = await this.base.verifyQuery(
-			this.supabase.from('events').select('start_weekend, complete').eq('id', eventId).single(),
-		);
-
-		if (!event?.complete) {
+		/** @type {[ { start_weekend: string, complete: boolean }[], { player_name: string, joined_at: string, left_at: string | null }[] ]} */
+		const [eventRows, players] = await Promise.all([
+			this.base.verifyQuery(
+				this.supabase.from('events').select('start_weekend, complete').eq('id', eventId).limit(1),
+			),
+			this.base.verifyQuery(
+				this.supabase
+					.from('team_players')
+					.select('player_name, joined_at, left_at')
+					.eq('team_id', teamId),
+			),
+		]);
+		const event = eventRows?.[0] || null;
+		if (!event) {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('Event not found.');
+			err.status = 404;
+			throw err;
+		}
+		if (!event.complete) {
 			throw new Error('This tournament is not complete yet!');
 		}
 
-		/** @type {{ player_name: string, joined_at: string, left_at: string | null }[]} */
-		const players = await this.base.verifyQuery(
-			this.supabase
-				.from('team_players')
-				.select('player_name, joined_at, left_at')
-				.eq('team_id', teamId),
-		);
-
 		const startWeekend = new Date(event.start_weekend).getTime();
-		const filteredPlayers = players.filter((p) => {
+		const filteredPlayers = (players || []).filter((p) => {
 			const joinedAt = new Date(p.joined_at).getTime();
 			const leftAt = p.left_at ? new Date(p.left_at).getTime() : null;
 			return joinedAt < startWeekend && (leftAt === null || leftAt >= startWeekend);
@@ -125,13 +153,13 @@ export class EventService {
 		const scoreHistory = await this.base.verifyQuery(
 			this.supabase
 				.from('score_history')
-				.select('*')
+				.select('player, points, rank')
 				.eq('event', eventId)
 				.in('player', playerNames),
 		);
 
 		const scoreLookup = Object.fromEntries(
-			scoreHistory.map((sh) => [sh.player, { points: sh.points, rank: sh.rank }]),
+			(scoreHistory || []).map((sh) => [sh.player, { points: sh.points, rank: sh.rank }]),
 		);
 
 		return filteredPlayers.map((p) => ({
@@ -153,40 +181,41 @@ export class EventService {
 			throw new Error('You are not part of a league!');
 		}
 
-		/** @type {{ draft_complete?: boolean } | null} */
-		const league = await this.base.verifyQuery(
-			this.supabase.from('leagues').select('draft_complete').eq('league_id', leagueId).single(),
-		);
-
-		if (league?.draft_complete !== true) {
+		if (!(await this._isLeagueDraftComplete(leagueId))) {
 			throw new Error("Your league's draft is not complete yet!");
 		}
 
-		/** @type {{ start_weekend: string, complete: boolean } | null} */
-		const event = await this.base.verifyQuery(
-			this.supabase.from('events').select('start_weekend, complete').eq('id', eventId).single(),
-		);
-
-		if (!event?.complete) {
-			throw new Error('This tournament is not complete yet!');
-		}
-
-		const startWeekend = new Date(event.start_weekend).getTime();
-
-		const rawTeams = await this.base.verifyQuery(
-			this.supabase
-				.from('teams')
-				.select(
-					`
+		const [eventRows, rawTeams] = await Promise.all([
+			this.base.verifyQuery(
+				this.supabase.from('events').select('start_weekend, complete').eq('id', eventId).limit(1),
+			),
+			this.base.verifyQuery(
+				this.supabase
+					.from('teams')
+					.select(
+						`
 					team_id,
 					owner:managers!teams_team_owner_fkey(
 						manager_name,
 						user_id
 					)
 				`,
-				)
-				.eq('league_id', leagueId),
-		);
+					)
+					.eq('league_id', leagueId),
+			),
+		]);
+		const event = eventRows?.[0] || null;
+		if (!event) {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('Event not found.');
+			err.status = 404;
+			throw err;
+		}
+		if (!event.complete) {
+			throw new Error('This tournament is not complete yet!');
+		}
+
+		const startWeekend = new Date(event.start_weekend).getTime();
 		// Many-to-one PostgREST FK joins return a single object at runtime, not an array.
 		const teams =
 			/** @type {{ team_id: string, owner: { manager_name: string, user_id: string } | null }[]} */ (
@@ -207,7 +236,7 @@ export class EventService {
 				.in('team_id', leaguemateIds),
 		);
 
-		const activePlayers = allPlayers.filter((p) => {
+		const activePlayers = (allPlayers || []).filter((p) => {
 			const joinedAt = new Date(p.joined_at).getTime();
 			const leftAt = p.left_at ? new Date(p.left_at).getTime() : null;
 			return joinedAt < startWeekend && (leftAt === null || leftAt >= startWeekend);
@@ -217,18 +246,18 @@ export class EventService {
 			return [];
 		}
 
-		const playerNames = activePlayers.map((p) => p.player_name);
+		const playerNames = [...new Set(activePlayers.map((p) => p.player_name))];
 		/** @type {{ player: string, points: number, rank: number }[]} */
 		const allScores = await this.base.verifyQuery(
 			this.supabase
 				.from('score_history')
-				.select('*')
+				.select('player, points, rank')
 				.eq('event', eventId)
 				.in('player', playerNames),
 		);
 
 		const scoreLookup = Object.fromEntries(
-			allScores.map((sh) => [sh.player, { points: sh.points, rank: sh.rank }]),
+			(allScores || []).map((sh) => [sh.player, { points: sh.points, rank: sh.rank }]),
 		);
 
 		/** @type {import('../types.js').LeagueEventScoreEntry[]} */
@@ -261,23 +290,34 @@ export class EventService {
 	 * @param {string} player
 	 * @param {string | null} [joinedAt]
 	 * @param {string | null} [leftAt]
-	 * @returns {Promise<{ event_name: string, event_date: string, points_gained: number, rank: number, points_after: number }[]>}
+	 * @returns {Promise<{ event_id: string | number | null, event_name: string, event_date: string, points_gained: number, rank: number, points_after: number }[]>}
 	 */
 	async getPlayerPointsTimeline(player, joinedAt = null, leftAt = null) {
+		const cleanPlayer = typeof player === 'string' ? player.trim() : '';
+		if (!cleanPlayer) {
+			throw new Error('Player name must be provided.');
+		}
+		if (joinedAt && Number.isNaN(new Date(joinedAt).getTime())) {
+			throw new Error('Invalid joined_at timestamp.');
+		}
+		if (leftAt && Number.isNaN(new Date(leftAt).getTime())) {
+			throw new Error('Invalid left_at timestamp.');
+		}
+
 		const rawHistory = await this.base.verifyQuery(
 			this.supabase
 				.from('score_history')
 				.select(
 					`
-					events(name, start_weekend),
+					events(id, name, start_weekend),
 					rank,
 					points
 				`,
 				)
-				.eq('player', player),
+				.eq('player', cleanPlayer),
 		);
 		const scoreHistory =
-			/** @type {{ events?: { name: string, start_weekend: string } | null, rank: number, points: number }[]} */ (
+			/** @type {{ events?: { id: string | number, name: string, start_weekend: string } | null, rank: number, points: number }[]} */ (
 				/** @type {unknown} */ (rawHistory)
 			);
 
@@ -285,8 +325,9 @@ export class EventService {
 		if (!joinedAt) {
 			try {
 				const state = await this.base.getSystemState();
-				if (typeof state?.season === 'number') {
-					season = state.season;
+				const parsedSeason = Number(state?.season);
+				if (Number.isInteger(parsedSeason) && parsedSeason > 0) {
+					season = parsedSeason;
 				}
 			} catch {
 				season = SEASON;
@@ -301,6 +342,7 @@ export class EventService {
 			.filter((sh) => {
 				if (!sh.events?.start_weekend) return false;
 				const eventMs = new Date(sh.events.start_weekend).getTime();
+				if (Number.isNaN(eventMs)) return false;
 				const startsInWindow = joinedAt ? joinedMs < eventMs : defaultJoined <= eventMs;
 				return startsInWindow && eventMs <= leftMs;
 			})
@@ -312,11 +354,13 @@ export class EventService {
 
 		let running = 0;
 		return history.map((h) => {
-			running += h.points;
+			const pts = Number(h.points || 0);
+			running += pts;
 			return {
+				event_id: h.events?.id ?? null,
 				event_name: h.events?.name || 'Unknown Event',
 				event_date: h.events?.start_weekend || '',
-				points_gained: h.points,
+				points_gained: pts,
 				rank: h.rank,
 				points_after: running,
 			};

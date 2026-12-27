@@ -780,7 +780,7 @@
 						`Tier ${ev.tier}`,
 						ev.start_weekend,
 						ev.end_date,
-						ev.image,
+						ev.image || '-',
 						ev.complete ? 'Complete' : 'Pending',
 					];
 					for (const text of cells) {
@@ -1043,14 +1043,17 @@
 				let exactCount = 0;
 				let fuzzyCount = 0;
 				let newCount = 0;
+				let unmatchedScoringCount = 0;
 				let dupCount = 0;
 
 				state.previewRows.forEach((row, index) => {
 					const badge = computeRowStatus(row, dupKeys);
 					if (badge.cls === 'exact') exactCount++;
 					else if (badge.cls === 'fuzzy') fuzzyCount++;
-					else if (badge.cls === 'new') newCount++;
-					else if (badge.cls === 'dup') dupCount++;
+					else if (badge.cls === 'new') {
+						newCount++;
+						if (row.points > 0) unmatchedScoringCount++;
+					} else if (badge.cls === 'dup') dupCount++;
 
 					const tr = document.createElement('tr');
 
@@ -1084,6 +1087,10 @@
 					input.value = row.matchedName;
 					input.addEventListener('input', (e) => {
 						row.matchedName = e.target.value;
+						if (state.playerNameSet.has(row.matchedName.trim().toLowerCase())) {
+							row.status = 'exact';
+							row.score = 1;
+						}
 						updateSummaryAndBadges();
 					});
 					tdInput.appendChild(input);
@@ -1098,6 +1105,8 @@
 							chip.textContent = `${sug.name} (${Math.round(sug.score * 100)}%)`;
 							chip.addEventListener('click', () => {
 								row.matchedName = sug.name;
+								row.status = 'exact';
+								row.score = 1;
 								input.value = sug.name;
 								updateSummaryAndBadges();
 							});
@@ -1133,7 +1142,7 @@
 					matchTbody.appendChild(tr);
 				});
 
-				renderSummary(exactCount, fuzzyCount, newCount, dupCount);
+				renderSummary(exactCount, fuzzyCount, newCount, dupCount, unmatchedScoringCount);
 			}
 
 			function updateSummaryAndBadges() {
@@ -1308,6 +1317,11 @@
 						'success',
 						`Inserted ${result.insertedCount} rows${skippedNote} for "${result.eventName}", ran master_update(), and marked event complete.`,
 					);
+					state.previewEvent = null;
+					state.previewRows = [];
+					state.previewTierDist = null;
+					state.previewMaxPlacement = null;
+					state.alreadyScored = false;
 					previewCard.classList.add('hidden');
 					rawStandings.value = '';
 					await loadAllData({ preserveBanner: true });

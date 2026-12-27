@@ -43,15 +43,6 @@ export class BaseService {
 		this._teamPromise = null;
 	}
 
-	async initSession() {
-		if (this.accessToken && this.refreshToken) {
-			await this.supabase.auth.setSession({
-				access_token: this.accessToken,
-				refresh_token: this.refreshToken,
-			});
-		}
-	}
-
 	/**
 	 * Awaits a PostgREST query promise, throwing if Supabase returns an error.
 	 *
@@ -73,6 +64,26 @@ export class BaseService {
 			throw err;
 		}
 		return /** @type {T} */ (data ?? null);
+	}
+
+	/**
+	 * Converts a PostgREST RPC error into an `HttpError`, preserving `code` and mapping JWT expiry/auth errors to 401.
+	 *
+	 * @param {{ message?: string, code?: string }} error
+	 * @param {string} [fallbackMessage]
+	 * @returns {import('../types.js').HttpError & { code?: string }}
+	 */
+	toRpcError(error, fallbackMessage = 'Request failed.') {
+		const msg = error?.message || fallbackMessage;
+		/** @type {import('../types.js').HttpError & { code?: string }} */
+		const err = new Error(msg);
+		if (error?.code) {
+			err.code = error.code;
+		}
+		if (error?.code === 'PGRST301' || /jwt expired/i.test(msg) || msg === 'Unauthorized') {
+			err.status = 401;
+		}
+		return err;
 	}
 
 	/**
@@ -153,30 +164,6 @@ export class BaseService {
 			const msg = e instanceof Error ? e.message : String(e);
 			throw new Error(`Avatar upload failed: ${msg}`);
 		}
-	}
-
-	/**
-	 * @param {string} userId
-	 * @returns {Promise<Buffer | null>}
-	 */
-	async getAvatar(userId) {
-		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-		if (!uuidRegex.test(String(userId))) {
-			throw new Error('User ID is not a valid UUID.');
-		}
-
-		const avatarPath = `${userId}.webp`;
-		const { data } = this.supabase.storage.from(AVATAR_BUCKET).getPublicUrl(avatarPath);
-		const avatarUrl = data?.publicUrl;
-		if (!avatarUrl) {
-			return null;
-		}
-
-		const res = await fetch(avatarUrl, { signal: AbortSignal.timeout(10000) });
-		if (!res.ok) {
-			throw new Error(`Failed to get avatar for user ${userId}: HTTP ${res.status}`);
-		}
-		return Buffer.from(await res.arrayBuffer());
 	}
 
 	/**
@@ -401,37 +388,6 @@ export class BaseService {
 				});
 		}
 		return await this._teamPromise;
-	}
-
-	/**
-	 * @returns {Promise<{ trade_email_opt_in: boolean }>}
-	 */
-	async getPreferences() {
-		/** @type {{ trade_email_opt_in?: boolean } | null} */
-		const data = await this.verifyQuery(
-			this.supabase
-				.from('managers')
-				.select('trade_email_opt_in')
-				.eq('user_id', this.userId)
-				.single(),
-		);
-		return {
-			trade_email_opt_in: data?.trade_email_opt_in !== false,
-		};
-	}
-
-	/**
-	 * @param {boolean} optIn
-	 * @returns {Promise<boolean>}
-	 */
-	async setTradeEmailOptIn(optIn) {
-		const { data, error } = await this.supabase.rpc('set_trade_email_opt_in', {
-			p_opt_in: Boolean(optIn),
-		});
-		if (error) {
-			throw new Error(error.message);
-		}
-		return Boolean(data);
 	}
 
 	/**
