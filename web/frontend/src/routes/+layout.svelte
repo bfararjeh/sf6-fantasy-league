@@ -35,6 +35,19 @@
 	});
 
 	onMount(() => {
+		if (window.location.pathname !== '/reset-password') {
+			const searchParams = new URLSearchParams(window.location.search);
+			const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+			const hashParams = new URLSearchParams(hashRaw);
+			if (
+				(hashParams.get('type') === 'recovery' && hashParams.get('access_token')) ||
+				(searchParams.get('type') === 'recovery' && searchParams.get('token_hash'))
+			) {
+				window.location.replace(`/reset-password${window.location.search}${window.location.hash}`);
+				return;
+			}
+		}
+
 		SoundManager.init();
 		if (data.session) {
 			SoundManager.play('boot');

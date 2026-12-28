@@ -14,14 +14,21 @@ const EFFECT_FILES = {
 
 class _SoundManager {
 	constructor() {
-		/** @type {Record<string, HTMLAudioElement>} */
-		this._effects = {};
+		/** @type {AudioContext | null} */
+		this._ctx = null;
+		/** @type {GainNode | null} */
+		this._sfxGain = null;
+		/** @type {Record<string, AudioBuffer>} */
+		this._buffers = {};
+		/** @type {Record<string, Promise<AudioBuffer | null> | undefined>} */
+		this._loadingEffects = {};
 		/** @type {HTMLAudioElement | null} */
 		this._bgm = null;
 		this._bgmVolume = 0.5;
 		this._effectsVolume = 0.5;
 		this._initialized = false;
 		this._settingsLoaded = false;
+		this._unlockBound = false;
 	}
 
 	/** @returns {boolean} */
@@ -34,6 +41,92 @@ class _SoundManager {
 		);
 	}
 
+	/** @returns {AudioContext | null} */
+	_ensureAudioContext() {
+		if (typeof window === 'undefined') return null;
+		if (this._ctx) return this._ctx;
+		const AudioCtx =
+			window.AudioContext ||
+			/** @type {{ webkitAudioContext?: typeof AudioContext }} */ (window).webkitAudioContext;
+		if (!AudioCtx) return null;
+		try {
+			const ctx = new AudioCtx();
+			const gain = ctx.createGain();
+			gain.gain.value = this._effectsVolume;
+			gain.connect(ctx.destination);
+			this._ctx = ctx;
+			this._sfxGain = gain;
+			return ctx;
+		} catch {
+			return null;
+		}
+	}
+
+	_bindUnlock() {
+		if (this._unlockBound || typeof window === 'undefined') return;
+		this._unlockBound = true;
+		const unlock = () => {
+			const ctx = this._ensureAudioContext();
+			if (!ctx) return;
+			const cleanup = () => {
+				if (ctx.state === 'running') {
+					window.removeEventListener('pointerdown', unlock, true);
+					window.removeEventListener('keydown', unlock, true);
+				}
+			};
+			if (ctx.state === 'suspended') {
+				ctx
+					.resume()
+					.then(cleanup)
+					.catch(() => {});
+			} else {
+				cleanup();
+			}
+		};
+		window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+		window.addEventListener('keydown', unlock, { capture: true, passive: true });
+	}
+
+	/**
+	 * @param {string} name
+	 * @param {string} src
+	 * @returns {Promise<AudioBuffer | null>}
+	 */
+	_loadEffect(name, src) {
+		if (this._buffers[name]) return Promise.resolve(this._buffers[name]);
+		if (this._loadingEffects[name]) return this._loadingEffects[name];
+		const ctx = this._ensureAudioContext();
+		if (!ctx || typeof fetch === 'undefined') return Promise.resolve(null);
+
+		const task = fetch(src)
+			.then((res) => (res.ok ? res.arrayBuffer() : null))
+			.then((buf) => (buf ? ctx.decodeAudioData(buf) : null))
+			.then((decoded) => {
+				if (decoded) this._buffers[name] = decoded;
+				return decoded;
+			})
+			.catch(() => null);
+
+		this._loadingEffects[name] = task;
+		return task;
+	}
+
+	/**
+	 * @param {AudioContext} ctx
+	 * @param {GainNode} gain
+	 * @param {AudioBuffer} buffer
+	 */
+	_startBuffer(ctx, gain, buffer) {
+		try {
+			const source = ctx.createBufferSource();
+			source.buffer = buffer;
+			source.connect(gain);
+			source.start(0);
+		} catch {
+			// ignore audio graph errors
+		}
+	}
+
 	init() {
 		if (typeof window === 'undefined') return;
 		if (!this._settingsLoaded) {
@@ -42,11 +135,10 @@ class _SoundManager {
 		}
 		if (!this._initialized) {
 			this._initialized = true;
+			this._ensureAudioContext();
+			this._bindUnlock();
 			for (const [name, src] of Object.entries(EFFECT_FILES)) {
-				const audio = new Audio(src);
-				audio.preload = 'auto';
-				audio.volume = this._effectsVolume;
-				this._effects[name] = audio;
+				this._loadEffect(name, src);
 			}
 		}
 		if (!this._bgm && !this.isBgmDisabled()) {
@@ -65,26 +157,29 @@ class _SoundManager {
 		if (typeof window === 'undefined') return;
 		if (!this._initialized) this.init();
 		if (this._effectsVolume <= 0) return;
-		const base = this._effects[name];
-		if (!base) return;
+		const src = EFFECT_FILES[name];
+		if (!src) return;
 
-		try {
-			if (base.paused || base.ended) {
-				try {
-					if (base.readyState > 0) base.currentTime = 0;
-				} catch {
-					// ignore seek before metadata load
-				}
-				base.volume = this._effectsVolume;
-				base.play().catch(() => {});
-			} else {
-				const clone = /** @type {HTMLAudioElement} */ (base.cloneNode(true));
-				clone.volume = this._effectsVolume;
-				clone.play().catch(() => {});
-			}
-		} catch {
-			// ignore autoplay blocks
+		const ctx = this._ensureAudioContext();
+		const gain = this._sfxGain;
+		if (!ctx || !gain) return;
+
+		gain.gain.value = this._effectsVolume;
+		if (ctx.state === 'suspended') {
+			ctx.resume().catch(() => {});
 		}
+
+		const buffer = this._buffers[name];
+		if (buffer) {
+			this._startBuffer(ctx, gain, buffer);
+			return;
+		}
+
+		this._loadEffect(name, src).then((decoded) => {
+			if (decoded && this._effectsVolume > 0 && ctx.state === 'running') {
+				this._startBuffer(ctx, gain, decoded);
+			}
+		});
 	}
 
 	/**
@@ -116,8 +211,8 @@ class _SoundManager {
 		const parsed = Number(vol);
 		this._effectsVolume = Math.max(0, Math.min(1, Number.isFinite(parsed) ? parsed : 0.5));
 		if (!this._initialized) this.init();
-		for (const audio of Object.values(this._effects)) {
-			audio.volume = this._effectsVolume;
+		if (this._sfxGain) {
+			this._sfxGain.gain.value = this._effectsVolume;
 		}
 	}
 
@@ -157,6 +252,7 @@ class _SoundManager {
 			if (!raw) {
 				this._bgmVolume = 0.5;
 				this._effectsVolume = 0.5;
+				if (this._sfxGain) this._sfxGain.gain.value = this._effectsVolume;
 				return;
 			}
 			/** @type {{ bgm_volume?: number, effects_volume?: number }} */
@@ -165,6 +261,7 @@ class _SoundManager {
 			const sfxParsed = Number(data.effects_volume);
 			this._bgmVolume = Math.max(0, Math.min(1, Number.isFinite(bgmParsed) ? bgmParsed : 0.5));
 			this._effectsVolume = Math.max(0, Math.min(1, Number.isFinite(sfxParsed) ? sfxParsed : 0.5));
+			if (this._sfxGain) this._sfxGain.gain.value = this._effectsVolume;
 		} catch {
 			// corrupt storage - use defaults
 		}

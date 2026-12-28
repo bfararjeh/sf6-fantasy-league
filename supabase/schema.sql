@@ -73,13 +73,9 @@ CREATE TABLE IF NOT EXISTS public.hall_of_fame (
 
 CREATE TABLE IF NOT EXISTS public.system_state (
 	id uuid NOT NULL DEFAULT gen_random_uuid(),
-	blocking boolean NOT NULL DEFAULT false,
-	warning_message text,
 	banner_message text,
 	updated_at timestamp with time zone NOT NULL DEFAULT (now() AT TIME ZONE 'utc'::text),
-	version text,
 	season bigint NOT NULL DEFAULT '13'::bigint,
-	min_version text NOT NULL DEFAULT '0'::text,
 	CONSTRAINT system_state_pkey PRIMARY KEY (id)
 );
 

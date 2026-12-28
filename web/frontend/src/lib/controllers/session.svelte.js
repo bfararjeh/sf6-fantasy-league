@@ -26,7 +26,6 @@ class SessionStore {
 	systemState = $state({
 		banner_message: null,
 		season: SEASON,
-		version: VERSION,
 		updated_at: null,
 	});
 

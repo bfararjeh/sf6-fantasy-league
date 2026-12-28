@@ -192,7 +192,7 @@ export function fallbackImg(fallback = '/images/uni_placeholder.png') {
  */
 export function getPlayerUrl(name) {
 	if (!name) return '/images/uni_placeholder.png';
-	return `/players/${encodeURIComponent(String(name).toLowerCase())}.jpg`;
+	return `/players/${encodeURIComponent(String(name).toLowerCase())}.webp`;
 }
 
 /**

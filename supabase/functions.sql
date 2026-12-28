@@ -1311,9 +1311,7 @@ CREATE OR REPLACE FUNCTION public.league_events_to_history()
  SET search_path TO ''
 AS $function$
 DECLARE
-  v_season      bigint;
-  v_version     text;
-  v_min_version text;
+  v_season bigint;
 BEGIN
   IF TG_TABLE_SCHEMA = 'public' AND TG_TABLE_NAME = 'events' THEN
     IF TG_OP = 'UPDATE' THEN
@@ -1322,19 +1320,17 @@ BEGIN
           RETURN NEW;
         END IF;
 
-        SELECT s.season, s.version, s.min_version
-        INTO v_season, v_version, v_min_version
+        SELECT s.season
+        INTO v_season
         FROM public.system_state AS s
         ORDER BY s.updated_at DESC, s.id DESC
         LIMIT 1;
 
-        INSERT INTO public.system_state (banner_message, season, updated_at, version, min_version)
+        INSERT INTO public.system_state (banner_message, season, updated_at)
         VALUES (
           format('Scores are now live for %s!', NEW.name),
           COALESCE(v_season, 13),
-          now(),
-          COALESCE(v_version, '2.0.0'),
-          COALESCE(v_min_version, '2.0.0')
+          now()
         );
       END IF;
     END IF;
@@ -2078,12 +2074,10 @@ BEGIN
 
   UPDATE public.players SET cum_points = 0, qualified = false WHERE true;
 
-  INSERT INTO public.system_state (banner_message, season, version, min_version)
+  INSERT INTO public.system_state (banner_message, season)
   VALUES (
     format('Welcome to Season %s!', v_new_season),
-    v_new_season,
-    '2.0.0',
-    '2.0.0'
+    v_new_season
   );
 
   PERFORM public.compute_global_stats();

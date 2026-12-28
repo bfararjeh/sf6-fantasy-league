@@ -64,7 +64,7 @@ function isAllowedApiPath(rawPath) {
  */
 function backendUnreachableResponse() {
 	return json(
-		{ error: 'Backend server is unreachable. Make sure the backend is running on port 3001.' },
+		{ error: 'Service temporarily unavailable. Please try again shortly.' },
 		{ status: 503 },
 	);
 }
@@ -185,6 +185,15 @@ async function handleProxy(event) {
 				}
 			}
 		}
+	}
+	if (
+		normalizedSubpath === 'auth/forgot-password' &&
+		method === 'POST' &&
+		body &&
+		typeof body === 'object' &&
+		!Array.isArray(body)
+	) {
+		body = { ...body, frontend_origin: event.url.origin };
 	}
 
 	/** @type {Response} */

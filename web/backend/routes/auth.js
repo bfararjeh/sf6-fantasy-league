@@ -103,13 +103,28 @@ router.post('/refresh', sessionLimiter, async (req, res, next) => {
 
 router.post('/forgot-password', passwordResetLimiter, async (req, res, next) => {
 	try {
-		const { email } = req.body || {};
-		const frontendOrigin = (
-			(process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
-				.split(',')
-				.map((o) => o.trim())
-				.filter(Boolean)[0] || 'http://localhost:5173'
-		).replace(/\/+$/, '');
+		const { email, frontend_origin: rawFrontendOrigin } = req.body || {};
+		const configuredOrigins = (process.env.FRONTEND_ORIGIN || '')
+			.split(',')
+			.map((o) => o.trim().replace(/\/+$/, ''))
+			.filter(Boolean);
+		let requestedOrigin = '';
+		if (typeof rawFrontendOrigin === 'string' && rawFrontendOrigin.trim()) {
+			try {
+				const parsed = new URL(rawFrontendOrigin.trim());
+				if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+					requestedOrigin = parsed.origin;
+				}
+			} catch {
+				requestedOrigin = '';
+			}
+		}
+		const frontendOrigin =
+			configuredOrigins.length > 0
+				? configuredOrigins.includes(requestedOrigin)
+					? requestedOrigin
+					: configuredOrigins[0]
+				: requestedOrigin || 'http://localhost:5173';
 		const redirectTo = `${frontendOrigin}/reset-password`;
 		await AuthService.requestPasswordReset(email, redirectTo);
 		res.json({ success: true });

@@ -123,7 +123,6 @@ export async function getMe(accessToken, refreshToken) {
  * - `banner_message`: global notice string or `null` (turns amber when starting with `"Scores"`)
  * - `season`: numeric SF6 / CPT season number (e.g. `13`)
  * - `updated_at`: ISO timestamp string or `null`
- * - `version` / `min_version`: optional client version strings
  *
  * @param {string} accessToken
  * @param {string | null} [refreshToken]

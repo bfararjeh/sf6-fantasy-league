@@ -14,7 +14,6 @@
  * @typedef {Object} SystemState
  * @property {string | null} banner_message
  * @property {number} [season]
- * @property {string | null} [version]
  * @property {string | null} updated_at
  */
 

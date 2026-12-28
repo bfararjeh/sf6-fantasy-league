@@ -93,7 +93,7 @@
 				body: { email: trimmed },
 			});
 			SoundManager.play('success');
-			statusText = 'Password reset link sent! Check your email.';
+			statusText = 'An email has been sent to reset your password. Please check your spam too!';
 			statusTone = 'ok';
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : String(err);

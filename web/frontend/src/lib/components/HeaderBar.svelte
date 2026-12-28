@@ -61,7 +61,7 @@
 		title={mobileNavOpen ? 'Close menu' : 'Menu'}
 		onclick={() => {
 			onToggleMobileNav();
-			queueMicrotask(() => SoundManager.play('button'));
+			SoundManager.play('button');
 		}}
 		class="btn-b flex size-9 shrink-0 touch-manipulation items-center justify-center md:hidden"
 	>
@@ -86,7 +86,7 @@
 			title="Notifications"
 			onclick={() => {
 				onToggleMobileNotifications();
-				queueMicrotask(() => SoundManager.play('button'));
+				SoundManager.play('button');
 			}}
 			class="btn-b relative flex size-9 shrink-0 touch-manipulation items-center justify-center lg:hidden"
 		>
