@@ -112,49 +112,73 @@
 <!-- markup -->
 <div class="mb-10 flex flex-col gap-6 p-4 lg:gap-8 lg:p-6">
 	<!-- top row -->
-	<div class="flex flex-col items-center gap-6 lg:flex-row lg:items-stretch lg:gap-10 2xl:gap-14">
-		<div class="flex flex-col items-center gap-4">
-			<img
-				src={getAvatarUrl(sessionStore.userId, sessionStore.avatarVersion)}
-				alt={sessionStore.user || 'User avatar'}
-				onerror={fallbackImg('/images/uni_placeholder.png')}
-				class="size-48 rounded-md border-3 border-white object-cover lg:size-52 2xl:size-64"
-			/>
+	{#if sessionStore.userId}
+		<div class="flex flex-col items-center gap-6 lg:flex-row lg:items-stretch lg:gap-10 2xl:gap-14">
+			<div class="flex flex-col items-center gap-4">
+				<img
+					src={getAvatarUrl(sessionStore.userId, sessionStore.avatarVersion)}
+					alt={sessionStore.user || 'User avatar'}
+					onerror={fallbackImg('/images/uni_placeholder.png')}
+					class="size-48 rounded-md border-3 border-white object-cover lg:size-52 2xl:size-64"
+				/>
 
-			<input
-				bind:this={fileInput}
-				type="file"
-				accept=".png,.jpg,.jpeg,.webp,.bmp"
-				class="hidden"
-				onchange={uploadAvatar}
-			/>
+				<input
+					bind:this={fileInput}
+					type="file"
+					accept=".png,.jpg,.jpeg,.webp,.bmp"
+					class="hidden"
+					onchange={uploadAvatar}
+				/>
 
-			<button
-				type="button"
-				disabled={uploading}
-				class="btn-a px-4"
-				onclick={() => {
-					SoundManager.play('prompt');
-					fileInput?.click();
-				}}
-			>
-				{uploading ? 'Uploading...' : 'Change Avatar'}
-			</button>
-		</div>
+				<button
+					type="button"
+					disabled={uploading}
+					class="btn-a px-4"
+					onclick={() => {
+						SoundManager.play('prompt');
+						fileInput?.click();
+					}}
+				>
+					{uploading ? 'Uploading...' : 'Change Avatar'}
+				</button>
+			</div>
 
-		<div class="flex min-w-0 flex-1 flex-col justify-center gap-2 text-center lg:text-left">
-			<h1 class="text-2xl font-bold wrap-break-word lg:text-4xl 2xl:text-5xl">
-				Welcome back, {sessionStore.user || ''}.
-			</h1>
-			{#if sessionStore.userId}
+			<div class="flex min-w-0 flex-1 flex-col justify-center gap-2 text-center lg:text-left">
+				<h1 class="text-2xl font-bold wrap-break-word lg:text-4xl 2xl:text-5xl">
+					Welcome back, {sessionStore.user || ''}.
+				</h1>
 				<p class="text-xs break-all text-white/70 lg:text-sm">
 					User ID: {sessionStore.userId}
 				</p>
-			{/if}
-		</div>
+			</div>
 
-		<NotificationsPanel variant="desktop" {notifications} />
-	</div>
+			<NotificationsPanel variant="desktop" {notifications} />
+		</div>
+	{:else}
+		<div
+			class="flex flex-col items-center justify-between gap-4 border-b border-white/10 pb-6 text-center sm:flex-row sm:text-left lg:pb-8"
+		>
+			<div class="flex min-w-0 flex-col items-center gap-4 sm:flex-row">
+				<img
+					src="/images/logo.png"
+					alt="Fantasy SF6"
+					class="size-24 shrink-0 object-contain md:hidden"
+				/>
+				<div class="min-w-0">
+					<h1 class="text-2xl font-bold wrap-break-word lg:text-4xl 2xl:text-5xl">Fantasy SF6</h1>
+					<p class="mt-1 text-xs text-white/70 lg:text-sm">
+						Draft players, compete with your friends, and collect the most points before Capcom Cup
+						to win!
+					</p>
+				</div>
+			</div>
+
+			<div class="flex shrink-0 items-center gap-3">
+				<a href="/login" class="btn-a px-5" onclick={() => SoundManager.play('loaded')}>Log In</a>
+				<a href="/signup" class="btn-a px-5" onclick={() => SoundManager.play('loaded')}>Sign Up</a>
+			</div>
+		</div>
+	{/if}
 
 	{#if data.loadError}
 		<p
@@ -261,115 +285,132 @@
 				</div>
 			{/if}
 
-			<a href="/trades" class="btn-a text-center" onclick={() => SoundManager.play('loaded')}>
-				Go to Trades
-			</a>
-		</div>
-
-		<!-- leagues tile -->
-		<div
-			class="flex min-h-64 flex-col gap-6 rounded-xl border border-gray-700 bg-tile-bg p-4 lg:col-span-2 lg:min-h-112 lg:p-6"
-		>
-			<h2 class="py-2 text-center text-3xl font-bold lg:text-5xl 2xl:text-6xl">My Leagues</h2>
-
-			{#if leagues.length > 0}
-				<div class="flex flex-1 flex-col gap-3">
-					{#each leagues as league (league.league_id)}
-						<div
-							class="flex flex-col gap-4 rounded-lg bg-card-bg p-4 lg:grid lg:grid-cols-4 lg:items-center lg:gap-6 lg:p-6"
-						>
-							<div class="flex min-w-0 items-start justify-between gap-4 lg:flex-col lg:gap-2">
-								<div class="min-w-0">
-									<p
-										class="truncate text-lg font-bold lg:text-xl"
-										title={league.team_name || 'No Team Yet'}
-									>
-										{league.team_name || 'No Team Yet'}
-									</p>
-									<p class="truncate text-xs text-white/70 lg:text-sm" title={league.league_name}>
-										{league.league_name}
-									</p>
-								</div>
-
-								<div class="shrink-0 text-right lg:text-left">
-									{#if league.draft_complete && league.rank !== null}
-										<p class="text-lg font-bold lg:text-xl {rankColor(league.rank)}">
-											#{league.rank}
-											<span class="text-xs font-normal text-white/50 lg:text-sm">
-												/ {league.team_count}
-											</span>
-										</p>
-										<p class="text-sm font-bold text-gain lg:text-lg">{league.total_points} pts</p>
-									{:else}
-										<p class="text-xs text-white/70 lg:text-sm">
-											{league.locked ? 'Draft in progress' : 'Unranked'}
-										</p>
-										<p class="text-xs text-white/50 lg:text-sm">
-											{league.member_count}
-											{league.member_count === 1 ? 'member' : 'members'}
-										</p>
-									{/if}
-								</div>
-							</div>
-
-							{#if league.players.length > 0}
-								<div class="@container lg:col-span-2">
-									<div
-										class="mx-auto flex flex-wrap justify-center gap-3 {league.players.length === 5
-											? 'roster-five'
-											: ''}"
-									>
-										{#each league.players as player (player.player_name)}
-											<div class="flex w-20 shrink-0 flex-col items-center gap-1 lg:w-24 2xl:w-32">
-												<img
-													src={getPlayerUrl(player.player_name)}
-													alt={player.player_name}
-													title={player.player_name}
-													onerror={fallbackImg('/images/uni_placeholder.png')}
-													class="size-20 rounded-md border border-white/30 object-cover lg:size-24 2xl:size-32"
-												/>
-												<p
-													class="w-full truncate text-center text-xs font-bold lg:text-sm"
-													title={player.player_name}
-												>
-													{player.player_name}
-												</p>
-											</div>
-										{/each}
-									</div>
-								</div>
-							{:else}
-								<p class="text-center text-xs text-white/50 lg:col-span-2 lg:text-sm">
-									{league.locked ? 'Draft in progress' : 'Waiting for draft'}
-								</p>
-							{/if}
-
-							<div class="flex justify-center lg:justify-end">
-								<a
-									href="/league?league_id={league.league_id}"
-									class="btn-a w-full px-4 text-center lg:w-auto"
-									onclick={() => SoundManager.play('loaded')}
-								>
-									Go to League
-								</a>
-							</div>
-						</div>
-					{/each}
-				</div>
+			{#if sessionStore.userId}
+				<a href="/trades" class="btn-a text-center" onclick={() => SoundManager.play('loaded')}>
+					Go to Trades
+				</a>
 			{:else}
-				<div class="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-					<img src="/images/logo.png" alt="No leagues" class="size-20 object-contain lg:size-24" />
-					<p class="text-lg font-bold lg:text-xl">You Have No Leagues</p>
-					<p class="text-xs text-white/70 lg:text-sm">
-						Create a league or join an existing one to start drafting.
-					</p>
-				</div>
-
-				<a href="/league" class="btn-a text-center" onclick={() => SoundManager.play('loaded')}>
-					Go to Leagues
+				<a href="/login" class="btn-a text-center" onclick={() => SoundManager.play('loaded')}>
+					Log In to Trade
 				</a>
 			{/if}
 		</div>
+
+		{#if sessionStore.userId}
+			<!-- leagues tile -->
+			<div
+				class="flex min-h-64 flex-col gap-6 rounded-xl border border-gray-700 bg-tile-bg p-4 lg:col-span-2 lg:min-h-112 lg:p-6"
+			>
+				<h2 class="py-2 text-center text-3xl font-bold lg:text-5xl 2xl:text-6xl">My Leagues</h2>
+
+				{#if leagues.length > 0}
+					<div class="flex flex-1 flex-col gap-3">
+						{#each leagues as league (league.league_id)}
+							<div
+								class="flex flex-col gap-4 rounded-lg bg-card-bg p-4 lg:grid lg:grid-cols-4 lg:items-center lg:gap-6 lg:p-6"
+							>
+								<div class="flex min-w-0 items-start justify-between gap-4 lg:flex-col lg:gap-2">
+									<div class="min-w-0">
+										<p
+											class="truncate text-lg font-bold lg:text-xl"
+											title={league.team_name || 'No Team Yet'}
+										>
+											{league.team_name || 'No Team Yet'}
+										</p>
+										<p class="truncate text-xs text-white/70 lg:text-sm" title={league.league_name}>
+											{league.league_name}
+										</p>
+									</div>
+
+									<div class="shrink-0 text-right lg:text-left">
+										{#if league.draft_complete && league.rank !== null}
+											<p class="text-lg font-bold lg:text-xl {rankColor(league.rank)}">
+												#{league.rank}
+												<span class="text-xs font-normal text-white/50 lg:text-sm">
+													/ {league.team_count}
+												</span>
+											</p>
+											<p class="text-sm font-bold text-gain lg:text-lg">
+												{league.total_points} pts
+											</p>
+										{:else}
+											<p class="text-xs text-white/70 lg:text-sm">
+												{league.locked ? 'Draft in progress' : 'Unranked'}
+											</p>
+											<p class="text-xs text-white/50 lg:text-sm">
+												{league.member_count}
+												{league.member_count === 1 ? 'member' : 'members'}
+											</p>
+										{/if}
+									</div>
+								</div>
+
+								{#if league.players.length > 0}
+									<div class="@container lg:col-span-2">
+										<div
+											class="mx-auto flex flex-wrap justify-center gap-3 {league.players.length ===
+											5
+												? 'roster-five'
+												: ''}"
+										>
+											{#each league.players as player (player.player_name)}
+												<div
+													class="flex w-20 shrink-0 flex-col items-center gap-1 lg:w-24 2xl:w-32"
+												>
+													<img
+														src={getPlayerUrl(player.player_name)}
+														alt={player.player_name}
+														title={player.player_name}
+														onerror={fallbackImg('/images/uni_placeholder.png')}
+														class="size-20 rounded-md border border-white/30 object-cover lg:size-24 2xl:size-32"
+													/>
+													<p
+														class="w-full truncate text-center text-xs font-bold lg:text-sm"
+														title={player.player_name}
+													>
+														{player.player_name}
+													</p>
+												</div>
+											{/each}
+										</div>
+									</div>
+								{:else}
+									<p class="text-center text-xs text-white/50 lg:col-span-2 lg:text-sm">
+										{league.locked ? 'Draft in progress' : 'Waiting for draft'}
+									</p>
+								{/if}
+
+								<div class="flex justify-center lg:justify-end">
+									<a
+										href="/league?league_id={league.league_id}"
+										class="btn-a w-full px-4 text-center lg:w-auto"
+										onclick={() => SoundManager.play('loaded')}
+									>
+										Go to League
+									</a>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{:else}
+					<div class="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+						<img
+							src="/images/logo.png"
+							alt="No leagues"
+							class="size-20 object-contain lg:size-24"
+						/>
+						<p class="text-lg font-bold lg:text-xl">You Have No Leagues</p>
+						<p class="text-xs text-white/70 lg:text-sm">
+							Create a league or join an existing one to start drafting.
+						</p>
+					</div>
+
+					<a href="/league" class="btn-a text-center" onclick={() => SoundManager.play('loaded')}>
+						Go to Leagues
+					</a>
+				{/if}
+			</div>
+		{/if}
 
 		<!-- last event tile -->
 		<div

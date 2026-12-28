@@ -247,7 +247,9 @@
 					<p class="py-8 text-center text-sm text-white/50">No teams ranked yet.</p>
 				{:else}
 					{#each displayedTeams as row (row.team_id)}
-						{const isMe = $derived(row.user_id === sessionStore.userId)}
+						{const isMe = $derived(
+							Boolean(sessionStore.userId && row.user_id === sessionStore.userId),
+						)}
 						{const diff = $derived(row.total_points - leaderPoints)}
 						<div
 							class="flex items-center gap-3 rounded-md px-3 py-2.5 lg:gap-4 lg:px-4 {isMe

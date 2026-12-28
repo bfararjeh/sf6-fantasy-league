@@ -31,11 +31,25 @@ CREATE POLICY "Authenticated users can read distributions"
 	TO authenticated
 	USING (true);
 
+CREATE POLICY "Public can read distributions"
+	ON public.distributions
+	AS PERMISSIVE
+	FOR SELECT
+	TO anon
+	USING (true);
+
 CREATE POLICY "Authenticated users can read events"
 	ON public.events
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
+	USING (true);
+
+CREATE POLICY "Public can read events"
+	ON public.events
+	AS PERMISSIVE
+	FOR SELECT
+	TO anon
 	USING (true);
 
 CREATE POLICY "Authenticated users can read global_stats"
@@ -45,11 +59,25 @@ CREATE POLICY "Authenticated users can read global_stats"
 	TO authenticated
 	USING (true);
 
+CREATE POLICY "Public can read global_stats"
+	ON public.global_stats
+	AS PERMISSIVE
+	FOR SELECT
+	TO anon
+	USING (true);
+
 CREATE POLICY "Authenticated users can read hall_of_fame"
 	ON public.hall_of_fame
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
+	USING (true);
+
+CREATE POLICY "Public can read hall_of_fame"
+	ON public.hall_of_fame
+	AS PERMISSIVE
+	FOR SELECT
+	TO anon
 	USING (true);
 
 CREATE POLICY "League members can read their league chat"
@@ -101,11 +129,25 @@ CREATE POLICY "Enable read access for all users"
 	TO authenticated
 	USING (true);
 
+CREATE POLICY "Public can read players"
+	ON public.players
+	AS PERMISSIVE
+	FOR SELECT
+	TO anon
+	USING (true);
+
 CREATE POLICY "Authenticated users can read regions"
 	ON public.regions
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
+	USING (true);
+
+CREATE POLICY "Public can read regions"
+	ON public.regions
+	AS PERMISSIVE
+	FOR SELECT
+	TO anon
 	USING (true);
 
 CREATE POLICY "Authenticated users can read score_history"
@@ -115,11 +157,25 @@ CREATE POLICY "Authenticated users can read score_history"
 	TO authenticated
 	USING (true);
 
+CREATE POLICY "Public can read score_history"
+	ON public.score_history
+	AS PERMISSIVE
+	FOR SELECT
+	TO anon
+	USING (true);
+
 CREATE POLICY "Enable read access for all users"
 	ON public.system_state
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
+	USING (true);
+
+CREATE POLICY "Public can read system_state"
+	ON public.system_state
+	AS PERMISSIVE
+	FOR SELECT
+	TO anon
 	USING (true);
 
 CREATE POLICY "League members can read team rosters in their league"
@@ -157,6 +213,13 @@ CREATE POLICY "Authenticated users can read trade_windows"
 	TO authenticated
 	USING (true);
 
+CREATE POLICY "Public can read trade_windows"
+	ON public.trade_windows
+	AS PERMISSIVE
+	FOR SELECT
+	TO anon
+	USING (true);
+
 CREATE POLICY "League members can read their league trades"
 	ON public.trades
 	AS PERMISSIVE
@@ -184,6 +247,13 @@ CREATE POLICY "Authenticated users can read avatars"
 	AS PERMISSIVE
 	FOR SELECT
 	TO authenticated
+	USING ((bucket_id = 'avatars'::text));
+
+CREATE POLICY "Public can read avatars"
+	ON storage.objects
+	AS PERMISSIVE
+	FOR SELECT
+	TO anon
 	USING ((bucket_id = 'avatars'::text));
 
 CREATE POLICY "Users can upload their own avatar"

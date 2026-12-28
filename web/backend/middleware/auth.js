@@ -224,3 +224,21 @@ export async function requireAuth(req, res, next) {
 		return res.status(401).json({ error: message || 'Unauthorized' });
 	}
 }
+
+/**
+ * Attaches an authenticated BaseService when an Authorization header is present,
+ * or falls back to an anonymous BaseService for public guest endpoints.
+ *
+ * @param {import('../types.js').AuthedRequest} req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ * @returns {Promise<void | import('express').Response>}
+ */
+export async function optionalAuth(req, res, next) {
+	const authHeader = req.headers.authorization || '';
+	if (authHeader) {
+		return requireAuth(req, res, next);
+	}
+	req.baseService = new BaseService(getSupabaseClient(), null, null, null, null);
+	next();
+}

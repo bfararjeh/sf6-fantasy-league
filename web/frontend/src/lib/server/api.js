@@ -124,11 +124,11 @@ export async function getMe(accessToken, refreshToken) {
  * - `season`: numeric SF6 / CPT season number (e.g. `13`)
  * - `updated_at`: ISO timestamp string or `null`
  *
- * @param {string} accessToken
+ * @param {string | null} [accessToken]
  * @param {string | null} [refreshToken]
  * @returns {Promise<import('$lib/types.js').SystemState>}
  */
-export async function getSystemState(accessToken, refreshToken) {
+export async function getSystemState(accessToken = null, refreshToken = null) {
 	return backendJson('/api/system/state', { accessToken, refreshToken });
 }
 
@@ -160,11 +160,11 @@ export async function getMyLeagues(accessToken, refreshToken) {
  * - `next_trade_window`: next upcoming `TradeWindow` or `null`
  * - `top_worldwide`: `{ total_teams, top_teams, my_ranks }` (top 3 teams globally)
  *
- * @param {string} accessToken
+ * @param {string | null} [accessToken]
  * @param {string | null} [refreshToken]
  * @returns {Promise<import('$lib/types.js').HomeBundlePayload>}
  */
-export async function getHomeBundle(accessToken, refreshToken) {
+export async function getHomeBundle(accessToken = null, refreshToken = null) {
 	return backendJson('/api/home', { accessToken, refreshToken });
 }
 
@@ -235,12 +235,12 @@ export async function getLeagueStats(accessToken, refreshToken, leagueId = null)
  * - `players`: `{ name, region, cum_points, qualified }[]`
  * - `owners`: `Record<string, string>` mapping `player_name -> manager_name` in the active league
  *
- * @param {string} accessToken
+ * @param {string | null} [accessToken]
  * @param {string | null} [refreshToken]
  * @param {string | null} [leagueId]
  * @returns {Promise<{ players: import('$lib/types.js').PlayerRow[], owners?: Record<string, string> }>}
  */
-export async function getPlayers(accessToken, refreshToken, leagueId = null) {
+export async function getPlayers(accessToken = null, refreshToken = null, leagueId = null) {
 	return backendJson('/api/leaderboard/players', { accessToken, refreshToken, leagueId });
 }
 
@@ -253,11 +253,11 @@ export async function getPlayers(accessToken, refreshToken, leagueId = null) {
  * - `leaderboard`: `{ total_teams, top_teams: { rank, team_id, league_name, user_id, username, teamname, total_points }[], my_ranks: { rank, total_teams, team_id, league_id, league_name, teamname, total_points }[] }`
  * - `hall_of_fame`: `{ id, season, user_id, username, teamname, league_name, total_points, roster_snapshot: { player_name, points, active }[], archived_at }[]`
  *
- * @param {string} accessToken
+ * @param {string | null} [accessToken]
  * @param {string | null} [refreshToken]
  * @returns {Promise<{ global_stats: import('$lib/types.js').GlobalStats[], leaderboard?: import('$lib/types.js').GlobalLeaderboardPayload, hall_of_fame?: import('$lib/types.js').HallOfFameEntry[] }>}
  */
-export async function getGlobalStats(accessToken, refreshToken) {
+export async function getGlobalStats(accessToken = null, refreshToken = null) {
 	return backendJson('/api/leaderboard/global', { accessToken, refreshToken });
 }
 
@@ -268,11 +268,11 @@ export async function getGlobalStats(accessToken, refreshToken) {
  * Returns:
  * - `events`: `{ id, name, start_weekend, end_date, tier, complete, image_url }[]`
  *
- * @param {string} accessToken
+ * @param {string | null} [accessToken]
  * @param {string | null} [refreshToken]
  * @returns {Promise<{ events: import('$lib/types.js').EventRow[] }>}
  */
-export async function getEvents(accessToken, refreshToken) {
+export async function getEvents(accessToken = null, refreshToken = null) {
 	return backendJson('/api/events', { accessToken, refreshToken });
 }
 

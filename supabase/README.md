@@ -28,6 +28,7 @@ Live snapshot of the Supabase database, RLS policies, triggers, storage buckets,
 - `phase5f_redteam_fixes` — Lock `leagues FOR UPDATE` before membership checks in `create_team`/`leave_league`, `teams_league_member_fkey`, `trg_force_league_chat_created_at`, advisory lock + unique pending index on `trade_requests`
 - `phase5g_wipe_events_on_new_season` — Delete all rows from `public.events` inside `start_new_season()`
 - `drop_legacy_system_state_columns` — Drop legacy `.exe` columns (`blocking`, `warning_message`, `version`, `min_version`) from `public.system_state` and update `league_events_to_history()` / `start_new_season()`
+- `enable_public_guest_reads` — Allow `anon` read access on public season tables, `avatars` bucket, and `get_global_leaderboard()`
 
 ## Edge Function Secret Setup
 

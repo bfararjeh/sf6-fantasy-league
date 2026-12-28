@@ -215,6 +215,12 @@
 		lastLeaguesKey = key;
 	});
 
+	$effect(() => {
+		if (!sessionStore.userId && activeTab !== 'all') {
+			activeTab = 'all';
+		}
+	});
+
 	let allStandingsData = $derived(
 		activeTab === 'all' ? detailCache[String(event.id)]?.all : undefined,
 	);
@@ -276,38 +282,40 @@
 		Results will appear here once scores are finalized.
 	</section>
 {:else}
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<div class="flex w-fit rounded-md bg-tile-bg p-1">
-			{#each SCORE_TABS as tab (tab)}
-				<button
-					type="button"
-					aria-pressed={activeTab === tab}
-					onclick={() => selectScoreTab(tab)}
-					class="cursor-pointer rounded px-4 py-1.5 text-xs font-bold transition-colors lg:text-sm {activeTab ===
-					tab
-						? 'bg-btn-primary text-white'
-						: 'text-white/60 hover:text-white'}"
-				>
-					{tab === 'me'
-						? draftedLeagues.length > 1
-							? 'My Teams'
-							: 'My Team'
-						: SCORE_TAB_LABELS[tab]}
-				</button>
-			{/each}
-		</div>
+	{#if sessionStore.userId}
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="flex w-fit rounded-md bg-tile-bg p-1">
+				{#each SCORE_TABS as tab (tab)}
+					<button
+						type="button"
+						aria-pressed={activeTab === tab}
+						onclick={() => selectScoreTab(tab)}
+						class="cursor-pointer rounded px-4 py-1.5 text-xs font-bold transition-colors lg:text-sm {activeTab ===
+						tab
+							? 'bg-btn-primary text-white'
+							: 'text-white/60 hover:text-white'}"
+					>
+						{tab === 'me'
+							? draftedLeagues.length > 1
+								? 'My Teams'
+								: 'My Team'
+							: SCORE_TAB_LABELS[tab]}
+					</button>
+				{/each}
+			</div>
 
-		{#if activeTab === 'league' && draftedLeagues.length > 1}
-			<LeagueDropdown
-				leagues={draftedLeagues}
-				currentLeagueId={resolvedLeagueId}
-				onSelect={(id) => {
-					selectedLeagueId = id;
-					selectScoreTab('league', false, false, id);
-				}}
-			/>
-		{/if}
-	</div>
+			{#if activeTab === 'league' && draftedLeagues.length > 1}
+				<LeagueDropdown
+					leagues={draftedLeagues}
+					currentLeagueId={resolvedLeagueId}
+					onSelect={(id) => {
+						selectedLeagueId = id;
+						selectScoreTab('league', false, false, id);
+					}}
+				/>
+			{/if}
+		</div>
+	{/if}
 
 	{#if tabLoading}
 		<section class="flex h-64 items-center justify-center rounded-lg bg-tile-bg">

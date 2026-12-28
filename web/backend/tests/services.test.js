@@ -18,6 +18,7 @@ import {
 	evictUserTokens,
 	extractRequestedLeagueId,
 	getCachedTokenUserId,
+	optionalAuth,
 } from '../middleware/auth.js';
 
 /**
@@ -1477,4 +1478,81 @@ test('TeamService and LeaderboardService sort active and former rosters chronolo
 		standings[0].players.map((p) => p.player_name),
 		['First', 'Second'],
 	);
+});
+
+test('optionalAuth allows anonymous access while private routes stay protected with 401', async () => {
+	let anonNextCalled = false;
+	const anonReq = /** @type {import('../types.js').AuthedRequest} */ (
+		/** @type {unknown} */ ({ headers: {} })
+	);
+	let anonStatus = 200;
+	const anonRes = /** @type {import('express').Response} */ (
+		/** @type {unknown} */ ({
+			status(/** @type {number} */ code) {
+				anonStatus = code;
+				return this;
+			},
+			json() {
+				return this;
+			},
+		})
+	);
+	await optionalAuth(anonReq, anonRes, () => {
+		anonNextCalled = true;
+	});
+	assert.equal(anonNextCalled, true);
+	assert.equal(anonStatus, 200);
+	assert.equal(anonReq.baseService?.userId, null);
+
+	let badHeaderNextCalled = false;
+	let badHeaderStatus = 0;
+	const badReq = /** @type {import('../types.js').AuthedRequest} */ (
+		/** @type {unknown} */ ({ headers: { authorization: 'Basic invalid' } })
+	);
+	const badRes = /** @type {import('express').Response} */ (
+		/** @type {unknown} */ ({
+			status(/** @type {number} */ code) {
+				badHeaderStatus = code;
+				return this;
+			},
+			json() {
+				return this;
+			},
+		})
+	);
+	await optionalAuth(badReq, badRes, () => {
+		badHeaderNextCalled = true;
+	});
+	assert.equal(badHeaderNextCalled, false);
+	assert.equal(badHeaderStatus, 401);
+
+	const app = createApp();
+	const server = app.listen(0);
+	const address = server.address();
+	const port = typeof address === 'object' && address ? address.port : 0;
+
+	try {
+		const systemRes = await fetch(`http://127.0.0.1:${port}/api/system/state`);
+		assert.equal(systemRes.status, 200);
+
+		const badSystemRes = await fetch(`http://127.0.0.1:${port}/api/system/state`, {
+			headers: { Authorization: 'Basic invalid' },
+		});
+		assert.equal(badSystemRes.status, 401);
+
+		const protectedPaths = [
+			'/api/league',
+			'/api/trades',
+			'/api/leaderboard',
+			'/api/leaderboard/stats',
+			'/api/events/11111111-1111-4111-8111-111111111111/user-scores',
+			'/api/events/11111111-1111-4111-8111-111111111111/league-scores',
+		];
+		for (const p of protectedPaths) {
+			const res = await fetch(`http://127.0.0.1:${port}${p}`);
+			assert.equal(res.status, 401, `Expected 401 for ${p}`);
+		}
+	} finally {
+		server.close();
+	}
 });

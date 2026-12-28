@@ -41,6 +41,7 @@ export async function apiRequest(
 	if (!res.ok) {
 		if (
 			res.status === 401 &&
+			sessionStore.userId &&
 			typeof window !== 'undefined' &&
 			window.location.pathname !== '/login' &&
 			window.location.pathname !== '/signup' &&

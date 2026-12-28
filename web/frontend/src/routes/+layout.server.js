@@ -31,38 +31,41 @@ export async function load({ locals, cookies, url }) {
 	/** @type {string | null} */
 	let activeLeagueId = null;
 
-	if (session?.access_token) {
-		const [stateRes, leaguesRes] = await Promise.allSettled([
-			api.getSystemState(session.access_token, session.refresh_token),
-			api.getMyLeagues(session.access_token, session.refresh_token),
-		]);
-		if (stateRes.status === 'fulfilled') {
-			systemState = stateRes.value;
-		}
-		if (leaguesRes.status === 'fulfilled') {
-			leagues = leaguesRes.value.leagues || [];
-			const rawUrlLid = url.searchParams.get('league_id')?.trim() || '';
-			const validUrlLid =
-				UUID_REGEX.test(rawUrlLid) && leagues.some((l) => l.league_id === rawUrlLid)
-					? rawUrlLid
-					: null;
-			const cookieLid = readActiveLeagueCookie(cookies);
-			const validCookieLid =
-				cookieLid && leagues.some((l) => l.league_id === cookieLid) ? cookieLid : null;
+	const statePromise = api.getSystemState(
+		session?.access_token ?? null,
+		session?.refresh_token ?? null,
+	);
+	const leaguesPromise = session?.access_token
+		? api.getMyLeagues(session.access_token, session.refresh_token)
+		: Promise.resolve(null);
 
-			activeLeagueId = validUrlLid || validCookieLid || leagues[0]?.league_id || null;
-			if (activeLeagueId && activeLeagueId !== cookieLid) {
-				setActiveLeagueCookie(cookies, activeLeagueId, url.protocol === 'https:');
-			} else if (!activeLeagueId && cookieLid) {
-				clearActiveLeagueCookie(cookies);
-			}
-		} else if (leaguesRes.status === 'rejected') {
-			const err = leaguesRes.reason;
-			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
-			if (status === 401) {
-				clearSessionCookies(cookies, url.protocol === 'https:');
-				throw redirect(302, '/login?session_expired=1');
-			}
+	const [stateRes, leaguesRes] = await Promise.allSettled([statePromise, leaguesPromise]);
+	if (stateRes.status === 'fulfilled') {
+		systemState = stateRes.value;
+	}
+	if (leaguesRes.status === 'fulfilled' && leaguesRes.value) {
+		leagues = leaguesRes.value.leagues || [];
+		const rawUrlLid = url.searchParams.get('league_id')?.trim() || '';
+		const validUrlLid =
+			UUID_REGEX.test(rawUrlLid) && leagues.some((l) => l.league_id === rawUrlLid)
+				? rawUrlLid
+				: null;
+		const cookieLid = readActiveLeagueCookie(cookies);
+		const validCookieLid =
+			cookieLid && leagues.some((l) => l.league_id === cookieLid) ? cookieLid : null;
+
+		activeLeagueId = validUrlLid || validCookieLid || leagues[0]?.league_id || null;
+		if (activeLeagueId && activeLeagueId !== cookieLid) {
+			setActiveLeagueCookie(cookies, activeLeagueId, url.protocol === 'https:');
+		} else if (!activeLeagueId && cookieLid) {
+			clearActiveLeagueCookie(cookies);
+		}
+	} else if (leaguesRes.status === 'rejected') {
+		const err = leaguesRes.reason;
+		const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
+		if (status === 401) {
+			clearSessionCookies(cookies, url.protocol === 'https:');
+			throw redirect(302, '/login?session_expired=1');
 		}
 	}
 

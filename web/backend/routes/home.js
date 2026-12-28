@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getBaseService, requireAuth } from '../middleware/auth.js';
+import { getBaseService, optionalAuth } from '../middleware/auth.js';
 import { EventService } from '../services/eventService.js';
 import { LeaderboardService } from '../services/leaderboardService.js';
 import { LeagueService } from '../services/leagueService.js';
@@ -8,21 +8,22 @@ import { globalCache } from '../services/ttlCache.js';
 import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use(optionalAuth);
 
 const LAST_EVENT_STANDINGS_TTL_MS = 5 * 60 * 1000;
 
 router.get('/', async (req, res, next) => {
 	try {
 		const base = getBaseService(req);
+		const isAuthed = Boolean(base.userId);
 		const leagueService = new LeagueService(base);
 		const eventService = new EventService(base);
 		const tradeService = new TradeService(base);
 		const leaderboardService = new LeaderboardService(base);
 
 		const [leagues, active_league_id, events, windows, top_worldwide] = await Promise.all([
-			leagueService.getMyLeaguesOverview(),
-			base.getMyLeague(),
+			isAuthed ? leagueService.getMyLeaguesOverview() : Promise.resolve([]),
+			isAuthed ? base.getMyLeague() : Promise.resolve(null),
 			eventService.getEvents(),
 			tradeService.getTradeWindows(),
 			leaderboardService.getGlobalLeaderboard(3),

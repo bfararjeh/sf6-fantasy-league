@@ -35,12 +35,11 @@ export async function load({ locals, cookies, parent, url }) {
 		notifications: [],
 	};
 
-	if (!session?.access_token) {
-		return { ...fallback, loadError: null };
-	}
-
 	try {
-		const res = await api.getHomeBundle(session.access_token, session.refresh_token);
+		const res = await api.getHomeBundle(
+			session?.access_token ?? null,
+			session?.refresh_token ?? null,
+		);
 		return {
 			leagues: res.leagues || [],
 			active_league_id: res.active_league_id ?? null,
@@ -56,7 +55,7 @@ export async function load({ locals, cookies, parent, url }) {
 		};
 	} catch (err) {
 		const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
-		if (status === 401) {
+		if (status === 401 && session?.access_token) {
 			clearSessionCookies(cookies, url.protocol === 'https:');
 			throw redirect(302, '/login?session_expired=1');
 		}

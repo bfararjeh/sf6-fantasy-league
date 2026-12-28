@@ -1,12 +1,11 @@
 import { Router } from 'express';
-import { getBaseService, requireAuth } from '../middleware/auth.js';
+import { getBaseService, optionalAuth, requireAuth } from '../middleware/auth.js';
 import { LeaderboardService } from '../services/leaderboardService.js';
 import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
-router.use(requireAuth);
 
-router.get('/', async (req, res, next) => {
+router.get('/', requireAuth, async (req, res, next) => {
 	try {
 		const base = getBaseService(req);
 		const myLeagueId = await base.getMyLeague();
@@ -21,12 +20,13 @@ router.get('/', async (req, res, next) => {
 	}
 });
 
-router.get('/players', async (req, res, next) => {
+router.get('/players', optionalAuth, async (req, res, next) => {
 	try {
-		const service = new LeaderboardService(getBaseService(req));
+		const base = getBaseService(req);
+		const service = new LeaderboardService(base);
 		const [players, owners] = await Promise.all([
 			service.getPlayers(),
-			service.getLeaguePlayerOwners(),
+			base.userId ? service.getLeaguePlayerOwners() : Promise.resolve({}),
 		]);
 		res.json({ players, owners });
 	} catch (err) {
@@ -34,7 +34,7 @@ router.get('/players', async (req, res, next) => {
 	}
 });
 
-router.get('/global', async (req, res, next) => {
+router.get('/global', optionalAuth, async (req, res, next) => {
 	try {
 		const service = new LeaderboardService(getBaseService(req));
 		const [global_stats, leaderboard, hall_of_fame] = await Promise.all([
@@ -48,7 +48,7 @@ router.get('/global', async (req, res, next) => {
 	}
 });
 
-router.get('/stats', async (req, res, next) => {
+router.get('/stats', requireAuth, async (req, res, next) => {
 	try {
 		const base = getBaseService(req);
 		const myLeagueId = await base.getMyLeague();

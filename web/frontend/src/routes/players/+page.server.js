@@ -20,21 +20,23 @@ export async function load({ locals, cookies, parent, url }) {
 	/** @type {string | null} */
 	let loadError = null;
 
-	if (session?.access_token) {
-		try {
-			const res = await api.getPlayers(session.access_token, session.refresh_token, leagueId);
-			players = res.players || [];
-			owners = res.owners || {};
-		} catch (err) {
-			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
-			if (status === 401) {
-				clearSessionCookies(cookies, url.protocol === 'https:');
-				throw redirect(302, '/login?session_expired=1');
-			}
-			players = [];
-			owners = {};
-			loadError = err instanceof Error ? err.message : 'Failed to load players.';
+	try {
+		const res = await api.getPlayers(
+			session?.access_token ?? null,
+			session?.refresh_token ?? null,
+			leagueId,
+		);
+		players = res.players || [];
+		owners = res.owners || {};
+	} catch (err) {
+		const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
+		if (status === 401 && session?.access_token) {
+			clearSessionCookies(cookies, url.protocol === 'https:');
+			throw redirect(302, '/login?session_expired=1');
 		}
+		players = [];
+		owners = {};
+		loadError = err instanceof Error ? err.message : 'Failed to load players.';
 	}
 
 	return { players, owners, loadError };

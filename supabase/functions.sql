@@ -1899,10 +1899,6 @@ DECLARE
   v_top_teams   jsonb;
   v_my_ranks    jsonb;
 BEGIN
-  IF v_uid IS NULL THEN
-    RAISE EXCEPTION 'Unauthorized';
-  END IF;
-
   WITH team_totals AS (
     SELECT
       t.team_id,
@@ -1964,7 +1960,7 @@ BEGIN
         ORDER BY r.rank ASC, r.created_at ASC
       )
       FROM ranked r
-      WHERE r.user_id = v_uid
+      WHERE v_uid IS NOT NULL AND r.user_id = v_uid
     ), '[]'::jsonb)
   INTO v_total_teams, v_top_teams, v_my_ranks
   FROM ranked;

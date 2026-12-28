@@ -155,6 +155,14 @@
 
 			<button type="submit" disabled={pending} class="btn-a w-full py-2.5"> Login </button>
 
+			<a
+				href="/home"
+				onclick={() => SoundManager.play('button')}
+				class="text-xs text-white/50 transition-colors hover:text-white hover:underline"
+			>
+				Continue as guest
+			</a>
+
 			<p
 				class="flex min-h-12 w-full items-center justify-center text-center text-xs wrap-break-word {statusTone ===
 				'ok'

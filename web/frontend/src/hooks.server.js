@@ -1,7 +1,15 @@
 import { redirect } from '@sveltejs/kit';
 import { clearSessionCookies, resolveServerSession } from '$lib/server/session.js';
 
-const PUBLIC_PATHS = new Set(['/login', '/signup', '/reset-password']);
+const PUBLIC_PATHS = new Set([
+	'/login',
+	'/signup',
+	'/reset-password',
+	'/home',
+	'/globals',
+	'/players',
+	'/events',
+]);
 const MISSING_ASSET_RE = /^\/(?:players|images|icons|sounds)\/.+\.[a-z0-9]+$/i;
 
 /** @type {import('@sveltejs/kit').Handle} */

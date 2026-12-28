@@ -78,7 +78,7 @@
 		{bannerConfig.text}
 	</div>
 
-	{#if page.url.pathname === '/home'}
+	{#if page.url.pathname === '/home' && sessionStore.userId}
 		<button
 			type="button"
 			aria-label={mobileNotificationsOpen ? 'Close notifications' : 'Open notifications'}

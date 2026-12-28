@@ -1,13 +1,12 @@
 import { Router } from 'express';
-import { getBaseService, requireAuth } from '../middleware/auth.js';
+import { getBaseService, optionalAuth, requireAuth } from '../middleware/auth.js';
 import { EventService } from '../services/eventService.js';
 import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-router.use(requireAuth);
 
-router.get('/', async (req, res, next) => {
+router.get('/', optionalAuth, async (req, res, next) => {
 	try {
 		const service = new EventService(getBaseService(req));
 		const events = await service.getEvents();
@@ -17,10 +16,10 @@ router.get('/', async (req, res, next) => {
 	}
 });
 
-router.get('/player-timeline/:player', async (req, res, next) => {
+router.get('/player-timeline/:player', optionalAuth, async (req, res, next) => {
 	try {
 		const service = new EventService(getBaseService(req));
-		const player = req.params.player;
+		const player = String(req.params.player || '');
 		const joined_at = typeof req.query.joined_at === 'string' ? req.query.joined_at : null;
 		const left_at = typeof req.query.left_at === 'string' ? req.query.left_at : null;
 		const timeline = await service.getPlayerPointsTimeline(player, joined_at, left_at);
@@ -30,7 +29,7 @@ router.get('/player-timeline/:player', async (req, res, next) => {
 	}
 });
 
-router.get('/:eventId/standings', async (req, res, next) => {
+router.get('/:eventId/standings', optionalAuth, async (req, res, next) => {
 	try {
 		const eventId = String(req.params.eventId || '').trim();
 		if (!UUID_REGEX.test(eventId)) {
@@ -44,7 +43,7 @@ router.get('/:eventId/standings', async (req, res, next) => {
 	}
 });
 
-router.get('/:eventId/user-scores', async (req, res, next) => {
+router.get('/:eventId/user-scores', requireAuth, async (req, res, next) => {
 	try {
 		const eventId = String(req.params.eventId || '').trim();
 		if (!UUID_REGEX.test(eventId)) {
@@ -60,7 +59,7 @@ router.get('/:eventId/user-scores', async (req, res, next) => {
 	}
 });
 
-router.get('/:eventId/league-scores', async (req, res, next) => {
+router.get('/:eventId/league-scores', requireAuth, async (req, res, next) => {
 	try {
 		const eventId = String(req.params.eventId || '').trim();
 		if (!UUID_REGEX.test(eventId)) {

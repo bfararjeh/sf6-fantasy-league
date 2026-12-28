@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { getBaseService, requireAuth } from '../middleware/auth.js';
+import { getBaseService, optionalAuth } from '../middleware/auth.js';
 import { toClientError } from '../utils/httpError.js';
 
 const router = Router();
 const CLIENT_VERSION = '3.0.0';
 
-router.get('/state', requireAuth, async (req, res, next) => {
+router.get('/state', optionalAuth, async (req, res, next) => {
 	try {
 		const state = await getBaseService(req).getSystemState();
 		const parsedSeason = Number(state?.season);

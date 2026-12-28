@@ -23,23 +23,24 @@ export async function load({ locals, cookies, parent, url }) {
 	/** @type {string | null} */
 	let loadError = null;
 
-	if (session?.access_token) {
-		try {
-			const res = await api.getGlobalStats(session.access_token, session.refresh_token);
-			globalStats = res.global_stats || [];
-			leaderboard = res.leaderboard || { total_teams: 0, top_teams: [], my_ranks: [] };
-			hallOfFame = res.hall_of_fame || [];
-		} catch (err) {
-			const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
-			if (status === 401) {
-				clearSessionCookies(cookies, url.protocol === 'https:');
-				throw redirect(302, '/login?session_expired=1');
-			}
-			globalStats = [];
-			leaderboard = { total_teams: 0, top_teams: [], my_ranks: [] };
-			hallOfFame = [];
-			loadError = err instanceof Error ? err.message : 'Failed to load global stats.';
+	try {
+		const res = await api.getGlobalStats(
+			session?.access_token ?? null,
+			session?.refresh_token ?? null,
+		);
+		globalStats = res.global_stats || [];
+		leaderboard = res.leaderboard || { total_teams: 0, top_teams: [], my_ranks: [] };
+		hallOfFame = res.hall_of_fame || [];
+	} catch (err) {
+		const status = err && typeof err === 'object' && 'status' in err ? Number(err.status) : 0;
+		if (status === 401 && session?.access_token) {
+			clearSessionCookies(cookies, url.protocol === 'https:');
+			throw redirect(302, '/login?session_expired=1');
 		}
+		globalStats = [];
+		leaderboard = { total_teams: 0, top_teams: [], my_ranks: [] };
+		hallOfFame = [];
+		loadError = err instanceof Error ? err.message : 'Failed to load global stats.';
 	}
 
 	return { globalStats, leaderboard, hallOfFame, loadError };
