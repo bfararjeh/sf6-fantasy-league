@@ -1462,44 +1462,16 @@
 				}
 			});
 
-			async function fileToWebpBase64(file) {
-				let dataUrl;
-				if (file.type === 'image/webp' && file.size <= 5 * 1024 * 1024) {
-					dataUrl = await new Promise((resolve, reject) => {
-						const reader = new FileReader();
-						reader.onload = () => resolve(String(reader.result || ''));
-						reader.onerror = () => reject(new Error('Failed to read selected image file.'));
-						reader.readAsDataURL(file);
-					});
-				} else {
-					const objectUrl = URL.createObjectURL(file);
-					try {
-						const img = await new Promise((resolve, reject) => {
-							const el = new Image();
-							el.onload = () => resolve(el);
-							el.onerror = () =>
-								reject(new Error('Selected file could not be decoded as an image.'));
-							el.src = objectUrl;
-						});
-						const maxDim = 1600;
-						const largest = Math.max(img.width, img.height);
-						const scale = largest > maxDim ? maxDim / largest : 1;
-						const canvas = document.createElement('canvas');
-						canvas.width = Math.max(1, Math.round(img.width * scale));
-						canvas.height = Math.max(1, Math.round(img.height * scale));
-						const ctx = canvas.getContext('2d');
-						if (!ctx) throw new Error('Canvas 2D context is unavailable.');
-						ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-						dataUrl = canvas.toDataURL('image/webp', 0.9);
-					} finally {
-						URL.revokeObjectURL(objectUrl);
-					}
+			async function fileToBase64(file) {
+				if (file.size > 10 * 1024 * 1024) {
+					throw new Error('Image must be 10 MB or smaller.');
 				}
-
-				if (!dataUrl.startsWith('data:image/webp;base64,')) {
-					throw new Error('Could not convert image to WebP in this browser.');
-				}
-				return dataUrl.slice('data:image/webp;base64,'.length);
+				return await new Promise((resolve, reject) => {
+					const reader = new FileReader();
+					reader.onload = () => resolve(String(reader.result || ''));
+					reader.onerror = () => reject(new Error('Failed to read selected image file.'));
+					reader.readAsDataURL(file);
+				});
 			}
 
 			addEventForm.addEventListener('submit', async (e) => {
@@ -1511,7 +1483,7 @@
 				try {
 					const imageInput = document.getElementById('event-image');
 					const file = imageInput?.files?.[0] || null;
-					const imageBase64 = file ? await fileToWebpBase64(file) : undefined;
+					const imageBase64 = file ? await fileToBase64(file) : undefined;
 					const { event } = await api('/api/events', {
 						method: 'POST',
 						body: JSON.stringify({

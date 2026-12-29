@@ -1,3 +1,5 @@
+import sharp from 'sharp';
+
 /**
  * @param {string} dateStr
  * @returns {{ yyyy: string, mm: string, dd: string }}
@@ -128,37 +130,64 @@ export async function listDistributions(client) {
 	return data ?? [];
 }
 
+const MAX_INPUT_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_EVENT_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_EVENT_IMAGE_FORMATS = new Set([
+	'jpeg',
+	'png',
+	'webp',
+	'gif',
+	'tiff',
+	'avif',
+	'bmp',
+	'svg',
+]);
 
 /**
- * Decodes a base64 WebP payload and validates RIFF/WEBP magic bytes and size.
+ * Decodes any base64-encoded image upload and converts it to a resized WebP buffer via sharp.
  *
  * @param {string} imageBase64
- * @returns {Buffer}
+ * @returns {Promise<Buffer>}
  */
-function decodeWebpBase64(imageBase64) {
+async function convertImageToWebp(imageBase64) {
 	const raw = String(imageBase64)
-		.replace(/^data:image\/webp;base64,/i, '')
+		.replace(/^data:image\/[a-z0-9.+-]+;base64,/i, '')
 		.replace(/\s+/g, '');
 	const buf = Buffer.from(raw, 'base64');
 	if (buf.length === 0) {
 		throw new Error('Uploaded image is empty.');
 	}
-	if (buf.length > MAX_EVENT_IMAGE_BYTES) {
-		throw new Error('Image must be 5 MB or smaller.');
+	if (buf.length > MAX_INPUT_IMAGE_BYTES) {
+		throw new Error('Image must be 10 MB or smaller.');
+	}
+
+	const metadata = await sharp(buf, { limitInputPixels: 40_000_000 }).metadata();
+	if (!metadata.format || !ALLOWED_EVENT_IMAGE_FORMATS.has(metadata.format)) {
+		throw new Error('Unsupported event image format.');
+	}
+
+	const converted = await sharp(buf, { limitInputPixels: 40_000_000 })
+		.rotate()
+		.resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+		.webp({ quality: 88 })
+		.toBuffer();
+
+	if (converted.length > MAX_EVENT_IMAGE_BYTES) {
+		throw new Error('Converted WebP image must be 5 MB or smaller.');
 	}
 	if (
-		buf.length < 12 ||
-		buf.subarray(0, 4).toString('ascii') !== 'RIFF' ||
-		buf.subarray(8, 12).toString('ascii') !== 'WEBP'
+		converted.length < 12 ||
+		converted.subarray(0, 4).toString('ascii') !== 'RIFF' ||
+		converted.subarray(8, 12).toString('ascii') !== 'WEBP'
 	) {
-		throw new Error('Event image must be a valid WebP file.');
+		throw new Error('Failed to produce a valid WebP image.');
 	}
-	return buf;
+	return converted;
 }
 
 /**
- * Validates event fields, checks the distribution tier exists, and inserts a new event row.
+ * Validates event fields, checks the distribution tier exists, converts any uploaded image to WebP,
+ * renames it from the event name, and inserts a new event row.
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
  * @param {{ name?: string, tier?: number | string, startDate?: string, endDate?: string, utcOffset?: string, imageBase64?: string }} params
@@ -174,8 +203,8 @@ export async function appendEvent(
 	}
 
 	const numericTier = Number(tier);
-	if (!Number.isInteger(numericTier) || numericTier <= 0) {
-		throw new Error('Tier must be a positive integer.');
+	if (!Number.isInteger(numericTier) || numericTier < 0) {
+		throw new Error('Tier must be a non-negative integer.');
 	}
 
 	const { data: distRow, error: distErr } = await client
@@ -196,7 +225,7 @@ export async function appendEvent(
 	);
 
 	const rawImage = typeof imageBase64 === 'string' ? imageBase64.trim() : '';
-	const imageBuf = rawImage ? decodeWebpBase64(rawImage) : null;
+	const imageBuf = rawImage ? await convertImageToWebp(rawImage) : null;
 
 	const safeSlug = trimmedName.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'event';
 	const image = imageBuf ? `${safeSlug}.webp` : null;

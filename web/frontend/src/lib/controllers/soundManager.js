@@ -24,6 +24,7 @@ class _SoundManager {
 		this._loadingEffects = {};
 		/** @type {HTMLAudioElement | null} */
 		this._bgm = null;
+		this._bgmEnabled = true;
 		this._bgmVolume = 0.5;
 		this._effectsVolume = 0.5;
 		this._initialized = false;
@@ -62,26 +63,48 @@ class _SoundManager {
 		}
 	}
 
+	/** @returns {Promise<void>} */
+	async _tryStartBgm() {
+		if (
+			this.isBgmDisabled() ||
+			!this._bgm ||
+			!this._bgmEnabled ||
+			this._bgmVolume <= 0 ||
+			!this._bgm.paused
+		) {
+			return;
+		}
+		this._bgm.volume = this._bgmVolume;
+		try {
+			await this._bgm.play();
+		} catch {
+			// ignore autoplay blocks until next user gesture
+		}
+	}
+
 	_bindUnlock() {
 		if (this._unlockBound || typeof window === 'undefined') return;
 		this._unlockBound = true;
 		const unlock = () => {
 			const ctx = this._ensureAudioContext();
-			if (!ctx) return;
-			const cleanup = () => {
-				if (ctx.state === 'running') {
+			const tasks = /** @type {Promise<unknown>[]} */ ([]);
+			if (ctx && ctx.state === 'suspended') {
+				tasks.push(ctx.resume().catch(() => {}));
+			}
+			tasks.push(this._tryStartBgm());
+			Promise.all(tasks).then(() => {
+				const ctxReady = !this._ctx || this._ctx.state === 'running';
+				const bgmDone =
+					this.isBgmDisabled() ||
+					!this._bgm ||
+					!this._bgmEnabled ||
+					this._bgmVolume <= 0 ||
+					!this._bgm.paused;
+				if (ctxReady && bgmDone) {
 					window.removeEventListener('pointerdown', unlock, true);
 					window.removeEventListener('keydown', unlock, true);
 				}
-			};
-			if (ctx.state === 'suspended') {
-				ctx
-					.resume()
-					.then(cleanup)
-					.catch(() => {});
-			} else {
-				cleanup();
-			}
+			});
 		};
 		window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
 		window.addEventListener('keydown', unlock, { capture: true, passive: true });
@@ -143,11 +166,12 @@ class _SoundManager {
 		}
 		if (!this._bgm && !this.isBgmDisabled()) {
 			const bgm = new Audio('/sounds/bgm.mp3');
-			bgm.preload = 'none';
+			bgm.preload = 'metadata';
 			bgm.loop = true;
 			bgm.volume = this._bgmVolume;
 			this._bgm = bgm;
 		}
+		this._tryStartBgm();
 	}
 
 	/**
@@ -197,8 +221,10 @@ class _SoundManager {
 		if (this._bgm) {
 			this._bgm.volume = this._bgmVolume;
 			if (this._bgmVolume === 0) {
+				this._bgmEnabled = false;
 				this._bgm.pause();
 			} else if (startIfPaused && this._bgm.paused) {
+				this._bgmEnabled = true;
 				this._bgm.play().catch(() => {});
 			}
 		}
@@ -226,9 +252,11 @@ class _SoundManager {
 		if (!this._initialized || !this._bgm) this.init();
 		if (!this._bgm) return false;
 		if (!this._bgm.paused) {
+			this._bgmEnabled = false;
 			this._bgm.pause();
 			return false;
 		}
+		this._bgmEnabled = true;
 		if (this._bgmVolume <= 0) {
 			this._bgmVolume = 0.5;
 		}
@@ -250,17 +278,20 @@ class _SoundManager {
 		try {
 			const raw = localStorage.getItem(SETTINGS_KEY);
 			if (!raw) {
+				this._bgmEnabled = true;
 				this._bgmVolume = 0.5;
 				this._effectsVolume = 0.5;
 				if (this._sfxGain) this._sfxGain.gain.value = this._effectsVolume;
 				return;
 			}
-			/** @type {{ bgm_volume?: number, effects_volume?: number }} */
+			/** @type {{ bgm_enabled?: boolean, bgm_volume?: number, effects_volume?: number }} */
 			const data = JSON.parse(raw);
 			const bgmParsed = Number(data.bgm_volume);
 			const sfxParsed = Number(data.effects_volume);
 			this._bgmVolume = Math.max(0, Math.min(1, Number.isFinite(bgmParsed) ? bgmParsed : 0.5));
 			this._effectsVolume = Math.max(0, Math.min(1, Number.isFinite(sfxParsed) ? sfxParsed : 0.5));
+			this._bgmEnabled =
+				typeof data.bgm_enabled === 'boolean' ? data.bgm_enabled : this._bgmVolume > 0;
 			if (this._sfxGain) this._sfxGain.gain.value = this._effectsVolume;
 		} catch {
 			// corrupt storage - use defaults
@@ -273,6 +304,7 @@ class _SoundManager {
 			localStorage.setItem(
 				SETTINGS_KEY,
 				JSON.stringify({
+					bgm_enabled: this._bgmEnabled,
 					bgm_volume: this._bgmVolume,
 					effects_volume: this._effectsVolume,
 				}),

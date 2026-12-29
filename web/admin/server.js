@@ -93,7 +93,7 @@ export function createAdminApp(clientProvider = getAdminClient) {
 		return next();
 	});
 
-	app.use(express.json({ limit: '8mb' }));
+	app.use(express.json({ limit: '15mb' }));
 
 	app.get('/api/health', (_req, res) => {
 		try {
