@@ -8,6 +8,7 @@ import {
 	createPlayer,
 	createTradeWindow,
 	deleteTradeWindow,
+	enterPostSeason,
 	getLatestSystemState,
 	listRegions,
 	listTradeWindows,
@@ -276,6 +277,17 @@ export function createAdminApp(clientProvider = getAdminClient) {
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
 			return res.status(500).json({ error: message });
+		}
+	});
+
+	app.post('/api/maintenance/post-season', async (req, res) => {
+		try {
+			const summary = await enterPostSeason(clientProvider(), req.body ?? {});
+			return res.json({ success: true, summary });
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			const status = message.includes('Confirmation') ? 400 : 500;
+			return res.status(status).json({ error: message });
 		}
 	});
 

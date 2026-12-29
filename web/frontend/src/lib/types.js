@@ -14,6 +14,10 @@
  * @typedef {Object} SystemState
  * @property {string | null} banner_message
  * @property {number} [season]
+ * @property {'active' | 'post_season'} [phase]
+ * @property {string | null} [season_end_at]
+ * @property {string | null} [next_season_at]
+ * @property {number[]} [available_seasons]
  * @property {string | null} updated_at
  */
 
@@ -153,9 +157,10 @@
 
 /**
  * @typedef {Object} EventRow
- * @property {number} id
+ * @property {number | string} id
  * @property {string} name
  * @property {number} tier
+ * @property {number} [season]
  * @property {string} start_weekend
  * @property {string} end_date
  * @property {string | null} image
@@ -179,7 +184,7 @@
 
 /**
  * @typedef {Object} TimelineEntry
- * @property {number | null} [event_id]
+ * @property {number | string | null} [event_id]
  * @property {string} event_name
  * @property {string} event_date
  * @property {number} points_gained

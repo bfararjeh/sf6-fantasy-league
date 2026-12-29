@@ -8,9 +8,11 @@
 	import {
 		applyRanks,
 		fallbackImg,
+		formatEventTier,
 		formatUtcTimestamp,
 		getAvatarUrl,
 		getPlayerUrl,
+		isCapcomCupTier,
 	} from '$lib/utils/misc.js';
 	import EventStandings from './EventStandings.svelte';
 
@@ -37,11 +39,18 @@
 	 * @type {{
 	 *   event: import('$lib/types.js').EventRow,
 	 *   leagues?: import('$lib/types.js').LeagueSummary[],
+	 *   isArchivedSeason?: boolean,
 	 *   detailCache?: EventDetailCache,
 	 *   onClose: () => void,
 	 * }}
 	 */
-	let { event, leagues = [], detailCache = $bindable({}), onClose } = $props();
+	let {
+		event,
+		leagues = [],
+		isArchivedSeason = false,
+		detailCache = $bindable({}),
+		onClose,
+	} = $props();
 
 	let draftedLeagues = $derived(leagues.filter((l) => l.draft_complete));
 	let selectedLeagueId = $state(/** @type {string | null} */ (null));
@@ -216,7 +225,7 @@
 	});
 
 	$effect(() => {
-		if (!sessionStore.userId && activeTab !== 'all') {
+		if ((!sessionStore.userId || isArchivedSeason) && activeTab !== 'all') {
 			activeTab = 'all';
 		}
 	});
@@ -259,7 +268,9 @@
 			<p class="mt-1 text-xs text-white/60 lg:text-sm">
 				{formatUtcTimestamp(event.start_weekend, 'monthDayYear')} -
 				{formatUtcTimestamp(event.end_date, 'monthDayYear')} -
-				{event.tier > 0 ? `Tier ${event.tier}` : 'Non-standard Tier'}
+				<span class={isCapcomCupTier(event.tier) ? 'font-bold text-rank-gold' : ''}>
+					{formatEventTier(event.tier)}
+				</span>
 			</p>
 		</div>
 	</div>
@@ -282,7 +293,7 @@
 		Results will appear here once scores are finalized.
 	</section>
 {:else}
-	{#if sessionStore.userId}
+	{#if sessionStore.userId && !isArchivedSeason}
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<div class="flex w-fit rounded-md bg-tile-bg p-1">
 				{#each SCORE_TABS as tab (tab)}

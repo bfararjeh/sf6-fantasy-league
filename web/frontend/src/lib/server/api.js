@@ -229,19 +229,23 @@ export async function getLeagueStats(accessToken, refreshToken, leagueId = null)
 
 /**
  * `GET /api/leaderboard/players`
- * Fetches the global pro player pool and a map of which manager owns each drafted player in the active league.
- *
- * Returns:
- * - `players`: `{ name, region, cum_points, qualified }[]`
- * - `owners`: `Record<string, string>` mapping `player_name -> manager_name` in the active league
+ * Fetches the pro player pool for a season and a map of claimed players in the active league.
  *
  * @param {string | null} [accessToken]
  * @param {string | null} [refreshToken]
  * @param {string | null} [leagueId]
- * @returns {Promise<{ players: import('$lib/types.js').PlayerRow[], owners?: Record<string, string> }>}
+ * @param {number | null} [season]
+ * @returns {Promise<{ players: import('$lib/types.js').PlayerRow[], owners?: Record<string, string>, season?: number, available_seasons?: number[] }>}
  */
-export async function getPlayers(accessToken = null, refreshToken = null, leagueId = null) {
-	return backendJson('/api/leaderboard/players', { accessToken, refreshToken, leagueId });
+export async function getPlayers(
+	accessToken = null,
+	refreshToken = null,
+	leagueId = null,
+	season = null,
+) {
+	const qs =
+		typeof season === 'number' && Number.isInteger(season) && season > 0 ? `?season=${season}` : '';
+	return backendJson(`/api/leaderboard/players${qs}`, { accessToken, refreshToken, leagueId });
 }
 
 /**
@@ -263,17 +267,17 @@ export async function getGlobalStats(accessToken = null, refreshToken = null) {
 
 /**
  * `GET /api/events`
- * Fetches the full CPT season tournament schedule with resolved CDN logo URLs.
- *
- * Returns:
- * - `events`: `{ id, name, start_weekend, end_date, tier, complete, image_url }[]`
+ * Fetches the CPT season tournament schedule with resolved CDN logo URLs.
  *
  * @param {string | null} [accessToken]
  * @param {string | null} [refreshToken]
- * @returns {Promise<{ events: import('$lib/types.js').EventRow[] }>}
+ * @param {number | null} [season]
+ * @returns {Promise<{ events: import('$lib/types.js').EventRow[], season?: number, available_seasons?: number[] }>}
  */
-export async function getEvents(accessToken = null, refreshToken = null) {
-	return backendJson('/api/events', { accessToken, refreshToken });
+export async function getEvents(accessToken = null, refreshToken = null, season = null) {
+	const qs =
+		typeof season === 'number' && Number.isInteger(season) && season > 0 ? `?season=${season}` : '';
+	return backendJson(`/api/events${qs}`, { accessToken, refreshToken });
 }
 
 /**

@@ -1,5 +1,10 @@
 <script>
-	import { fallbackImg, formatUtcTimestamp } from '$lib/utils/misc.js';
+	import {
+		fallbackImg,
+		formatEventTier,
+		formatUtcTimestamp,
+		isCapcomCupTier,
+	} from '$lib/utils/misc.js';
 
 	/**
 	 * @type {{
@@ -81,8 +86,8 @@
 			{formatUtcTimestamp(ev.start_weekend, 'monthDayYear')}
 		</p>
 		<div class="flex flex-wrap items-center gap-x-2 text-xs">
-			<span class="text-white/50">
-				{ev.tier > 0 ? `Tier ${ev.tier}` : 'Non-standard Tier'}
+			<span class={isCapcomCupTier(ev.tier) ? 'font-bold text-rank-gold' : 'text-white/50'}>
+				{formatEventTier(ev.tier)}
 			</span>
 			{#if status}
 				<span class="font-bold {status.cls}">{status.label}</span>
@@ -132,8 +137,14 @@
 						{formatUtcTimestamp(featuredEvent.start_weekend, 'monthDayYear')} -
 						{formatUtcTimestamp(featuredEvent.end_date, 'monthDayYear')}
 					</p>
-					<p class="text-xs text-white/50 lg:text-sm">
-						{featuredEvent.tier > 0 ? `Tier ${featuredEvent.tier}` : 'Non-standard Tier'}
+					<p class="text-xs lg:text-sm">
+						<span
+							class={isCapcomCupTier(featuredEvent.tier)
+								? 'font-bold text-rank-gold'
+								: 'text-white/50'}
+						>
+							{formatEventTier(featuredEvent.tier)}
+						</span>
 					</p>
 				</div>
 			</div>

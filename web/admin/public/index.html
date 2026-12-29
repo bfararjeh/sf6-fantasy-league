@@ -435,6 +435,10 @@
 								<select id="event-tier" required></select>
 							</div>
 							<div>
+								<label for="event-season">Season</label>
+								<input id="event-season" type="number" min="1" step="1" required />
+							</div>
+							<div>
 								<label for="event-start">Start Date</label>
 								<input id="event-start" type="date" required />
 							</div>
@@ -465,6 +469,7 @@
 								<tr>
 									<th>ID</th>
 									<th>Name</th>
+									<th>Season</th>
 									<th>Tier</th>
 									<th>Start Weekend</th>
 									<th>End Date</th>
@@ -601,12 +606,27 @@
 								<input
 									id="system-banner-input"
 									type="text"
-									placeholder="Scores are now live for EVO 2026!"
+									placeholder="Scores are now live for EVO!"
 								/>
 							</div>
 							<div>
 								<label for="system-season-input">Active Season Number</label>
 								<input id="system-season-input" type="number" min="1" step="1" required />
+							</div>
+							<div>
+								<label for="system-phase-select">Season Phase</label>
+								<select id="system-phase-select">
+									<option value="active">Active</option>
+									<option value="post_season">Post-Season</option>
+								</select>
+							</div>
+							<div>
+								<label for="system-season-end-input">Season End (UTC)</label>
+								<input id="system-season-end-input" type="datetime-local" />
+							</div>
+							<div>
+								<label for="system-next-season-input">Next Season Start (UTC)</label>
+								<input id="system-next-season-input" type="datetime-local" />
 							</div>
 						</div>
 						<div class="actions">
@@ -630,14 +650,58 @@
 					</div>
 				</div>
 
+				<div class="card" style="border-color: rgba(245, 158, 11, 0.5)">
+					<h2 style="color: #fde68a">Enter Post-Season</h2>
+					<p class="muted" style="margin-top: 0">
+						Deletes unfinished leagues (where <code>draft_complete = false</code>), archives the #1
+						global team into <code>hall_of_fame</code>, locks new league creation/joining, and sets
+						<code>phase = post_season</code>.
+					</p>
+					<div class="grid-2" style="margin-top: 10px">
+						<div>
+							<label for="post-season-next-input">Next Season Date (optional, UTC)</label>
+							<input id="post-season-next-input" type="datetime-local" />
+						</div>
+						<div>
+							<label for="post-season-banner-input">Banner Message (optional)</label>
+							<input
+								id="post-season-banner-input"
+								type="text"
+								placeholder="Season 14 is complete! Welcome to the post-season."
+							/>
+						</div>
+						<div>
+							<label for="post-season-confirm-input">
+								Type <code>POST SEASON</code> to confirm
+							</label>
+							<input
+								id="post-season-confirm-input"
+								type="text"
+								placeholder="Type POST SEASON to confirm"
+								autocomplete="off"
+							/>
+						</div>
+					</div>
+					<div class="actions">
+						<button type="button" id="enter-post-season-btn" class="btn danger" disabled>
+							Finalize Season &amp; Enter Post-Season
+						</button>
+					</div>
+				</div>
+
 				<div class="card" style="border-color: rgba(255, 102, 102, 0.5)">
 					<h2 style="color: #fecaca">Start New Season (Season Rollover)</h2>
 					<p class="muted" style="margin-top: 0">
-						Archives the #1 global team into <code>hall_of_fame</code>, deletes all active leagues,
-						teams, trades, chat, <code>score_history</code>, and <code>events</code>, resets player
-						points/qualifications, and bumps the active season number.
+						Archives the #1 global team into <code>hall_of_fame</code> (if teams exist), clears all
+						current leagues, teams, trades, and chat while preserving <code>events</code> and
+						<code>score_history</code>, resets player points/qualifications, bumps
+						<code>season</code>, and sets <code>phase = active</code>.
 					</p>
 					<div class="grid-2" style="margin-top: 10px">
+						<div>
+							<label for="new-season-end-input">New Season End Date (optional, UTC)</label>
+							<input id="new-season-end-input" type="datetime-local" />
+						</div>
 						<div>
 							<label for="new-season-confirm-input">
 								Type <code>NEW SEASON</code> to confirm rollover
@@ -652,7 +716,7 @@
 					</div>
 					<div class="actions">
 						<button type="button" id="start-new-season-btn" class="btn danger" disabled>
-							Archive Champion &amp; Start New Season
+							Start New Season
 						</button>
 					</div>
 				</div>
@@ -692,6 +756,7 @@
 			const submitHint = document.getElementById('submit-hint');
 			const eventsTbody = document.getElementById('events-tbody');
 			const eventTierSelect = document.getElementById('event-tier');
+			const eventSeasonInput = document.getElementById('event-season');
 			const addEventForm = document.getElementById('add-event-form');
 			const datalistEl = document.getElementById('db-players-list');
 
@@ -708,10 +773,32 @@
 			const systemStateForm = document.getElementById('system-state-form');
 			const systemBannerInput = document.getElementById('system-banner-input');
 			const systemSeasonInput = document.getElementById('system-season-input');
+			const systemPhaseSelect = document.getElementById('system-phase-select');
+			const systemSeasonEndInput = document.getElementById('system-season-end-input');
+			const systemNextSeasonInput = document.getElementById('system-next-season-input');
 			const runMasterUpdateBtn = document.getElementById('run-master-update-btn');
 			const runGlobalStatsBtn = document.getElementById('run-global-stats-btn');
+			const postSeasonNextInput = document.getElementById('post-season-next-input');
+			const postSeasonBannerInput = document.getElementById('post-season-banner-input');
+			const postSeasonConfirmInput = document.getElementById('post-season-confirm-input');
+			const enterPostSeasonBtn = document.getElementById('enter-post-season-btn');
+			const newSeasonEndInput = document.getElementById('new-season-end-input');
 			const newSeasonConfirmInput = document.getElementById('new-season-confirm-input');
 			const startNewSeasonBtn = document.getElementById('start-new-season-btn');
+
+			function formatTierLabel(tier) {
+				const t = Number(tier);
+				if (t === 4) return 'Capcom Cup (Tier 4)';
+				if (t === 0) return 'Exhibition (Tier 0)';
+				return `Tier ${t}`;
+			}
+
+			function toUtcDatetimeLocal(iso) {
+				if (!iso) return '';
+				const d = new Date(iso);
+				if (Number.isNaN(d.getTime())) return '';
+				return d.toISOString().slice(0, 16);
+			}
 
 			function showBanner(type, message) {
 				if (!message) {
@@ -762,7 +849,7 @@
 						const opt = document.createElement('option');
 						opt.value = String(ev.id);
 						const tag = ev.complete ? '[Complete]' : '[Pending]';
-						opt.textContent = `${tag} #${ev.id} — ${ev.name} (Tier ${ev.tier})`;
+						opt.textContent = `${tag} S${ev.season ?? '?'} — ${ev.name} (${formatTierLabel(ev.tier)})`;
 						eventSelect.appendChild(opt);
 					}
 					if (prevSelected && sorted.some((ev) => String(ev.id) === prevSelected)) {
@@ -777,7 +864,8 @@
 					const cells = [
 						`#${ev.id}`,
 						ev.name,
-						`Tier ${ev.tier}`,
+						`S${ev.season ?? '?'}`,
+						formatTierLabel(ev.tier),
 						ev.start_weekend,
 						ev.end_date,
 						ev.image || '-',
@@ -799,7 +887,7 @@
 					eventMeta.textContent = '';
 					return;
 				}
-				eventMeta.textContent = `Tier ${ev.tier} • ${ev.start_weekend} → ${ev.end_date} • Status: ${
+				eventMeta.textContent = `Season ${ev.season ?? '?'} • ${formatTierLabel(ev.tier)} • ${ev.start_weekend} → ${ev.end_date} • Status: ${
 					ev.complete ? 'Complete' : 'Pending'
 				}`;
 			}
@@ -823,7 +911,7 @@
 				for (const d of state.distributions) {
 					const opt = document.createElement('option');
 					opt.value = String(d.tier);
-					opt.textContent = `Tier ${d.tier} (1st: ${d.dist?.['1'] ?? d.dist?.[1] ?? '?'} pts)`;
+					opt.textContent = `${formatTierLabel(d.tier)} (1st: ${d.dist?.['1'] ?? d.dist?.[1] ?? '?'} pts)`;
 					eventTierSelect.appendChild(opt);
 				}
 			}
@@ -973,12 +1061,22 @@
 				const s = state.systemState;
 				if (!s) {
 					systemStateCurrent.textContent = 'No system_state row found.';
-					systemSeasonInput.value = '13';
+					systemSeasonInput.value = '14';
+					eventSeasonInput.value = '14';
 					return;
 				}
-				systemStateCurrent.textContent = `Current: Season ${s.season} • Banner: "${s.banner_message || '(none)'}" • Updated ${s.updated_at}`;
+				const phase = s.phase || 'active';
+				const endText = s.season_end_at ? ` • End: ${s.season_end_at}` : '';
+				const nextText = s.next_season_at ? ` • Next: ${s.next_season_at}` : '';
+				systemStateCurrent.textContent = `Current: Season ${s.season} (${phase})${endText}${nextText} • Banner: "${s.banner_message || '(none)'}" • Updated ${s.updated_at}`;
 				systemBannerInput.value = s.banner_message || '';
-				systemSeasonInput.value = String(s.season ?? 13);
+				systemSeasonInput.value = String(s.season ?? 14);
+				systemPhaseSelect.value = phase;
+				systemSeasonEndInput.value = toUtcDatetimeLocal(s.season_end_at);
+				systemNextSeasonInput.value = toUtcDatetimeLocal(s.next_season_at);
+				if (!eventSeasonInput.value) {
+					eventSeasonInput.value = String(s.season ?? 14);
+				}
 			}
 
 			function getDuplicateNames() {
@@ -1386,9 +1484,12 @@
 						body: JSON.stringify({
 							bannerMessage: systemBannerInput.value,
 							season: Number(systemSeasonInput.value),
+							phase: systemPhaseSelect.value,
+							seasonEndAt: systemSeasonEndInput.value || null,
+							nextSeasonAt: systemNextSeasonInput.value || null,
 						}),
 					});
-					showBanner('success', `Published system_state (Season ${s.season}).`);
+					showBanner('success', `Published system_state (Season ${s.season}, ${s.phase}).`);
 					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);
@@ -1426,6 +1527,46 @@
 				}
 			});
 
+			postSeasonConfirmInput.addEventListener('input', () => {
+				enterPostSeasonBtn.disabled = postSeasonConfirmInput.value.trim() !== 'POST SEASON';
+			});
+
+			enterPostSeasonBtn.addEventListener('click', async () => {
+				if (postSeasonConfirmInput.value.trim() !== 'POST SEASON') return;
+				if (
+					!window.confirm(
+						'This deletes incomplete leagues, archives the #1 champion into Hall of Fame, and locks new leagues for the post-season. Proceed?',
+					)
+				) {
+					return;
+				}
+				enterPostSeasonBtn.disabled = true;
+				showBanner('', '');
+				try {
+					const { summary } = await api('/api/maintenance/post-season', {
+						method: 'POST',
+						body: JSON.stringify({
+							confirmation: postSeasonConfirmInput.value.trim(),
+							nextSeasonAt: postSeasonNextInput.value || null,
+							bannerMessage: postSeasonBannerInput.value.trim() || null,
+						}),
+					});
+					postSeasonConfirmInput.value = '';
+					const champ = summary?.champion;
+					const champMsg = champ
+						? `Champion: #1 ${champ.username} (${champ.teamname}, ${champ.total_points} pts). `
+						: 'No drafted teams to archive. ';
+					showBanner(
+						'success',
+						`Entered Season ${summary.season} Post-Season! Deleted ${summary.deleted_incomplete_leagues} incomplete leagues. ${champMsg}`,
+					);
+					await loadAllData({ preserveBanner: true });
+				} catch (err) {
+					showBanner('error', err.message);
+					enterPostSeasonBtn.disabled = postSeasonConfirmInput.value.trim() !== 'POST SEASON';
+				}
+			});
+
 			newSeasonConfirmInput.addEventListener('input', () => {
 				startNewSeasonBtn.disabled = newSeasonConfirmInput.value.trim() !== 'NEW SEASON';
 			});
@@ -1434,7 +1575,7 @@
 				if (newSeasonConfirmInput.value.trim() !== 'NEW SEASON') return;
 				if (
 					!window.confirm(
-						'This permanently clears all current leagues, teams, trades, score_history, and events while archiving the #1 champion to Hall of Fame. Proceed?',
+						'This permanently clears all current leagues, teams, trades, and chat (while keeping events and score_history for the archive) and starts the next season. Proceed?',
 					)
 				) {
 					return;
@@ -1444,13 +1585,16 @@
 				try {
 					const { summary } = await api('/api/maintenance/new-season', {
 						method: 'POST',
-						body: JSON.stringify({ confirmation: newSeasonConfirmInput.value.trim() }),
+						body: JSON.stringify({
+							confirmation: newSeasonConfirmInput.value.trim(),
+							seasonEndAt: newSeasonEndInput.value || null,
+						}),
 					});
 					newSeasonConfirmInput.value = '';
 					const champ = summary?.champion;
 					const champMsg = champ
 						? `Champion: #1 ${champ.username} (${champ.teamname}, ${champ.total_points} pts). `
-						: 'No teams to archive. ';
+						: '';
 					showBanner(
 						'success',
 						`Season ${summary.archived_season} archived! ${champMsg}Welcome to Season ${summary.new_season}.`,
@@ -1489,6 +1633,7 @@
 						body: JSON.stringify({
 							name: document.getElementById('event-name').value,
 							tier: Number(document.getElementById('event-tier').value),
+							season: Number(eventSeasonInput.value),
 							startDate: document.getElementById('event-start').value,
 							endDate: document.getElementById('event-end').value,
 							utcOffset: document.getElementById('event-offset').value,
@@ -1498,11 +1643,12 @@
 					showBanner(
 						'success',
 						file
-							? `Created event "${event.name}" (Tier ${event.tier}) and uploaded ${event.image}.`
-							: `Created event "${event.name}" (Tier ${event.tier}).`,
+							? `Created event "${event.name}" (Season ${event.season}, ${formatTierLabel(event.tier)}) and uploaded ${event.image}.`
+							: `Created event "${event.name}" (Season ${event.season}, ${formatTierLabel(event.tier)}).`,
 					);
 					addEventForm.reset();
 					document.getElementById('event-offset').value = '+00:00';
+					eventSeasonInput.value = String(state.systemState?.season ?? 14);
 					await loadAllData({ preserveBanner: true });
 				} catch (err) {
 					showBanner('error', err.message);

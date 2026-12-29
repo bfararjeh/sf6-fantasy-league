@@ -8,9 +8,11 @@
 	import {
 		fallbackImg,
 		formatCountdown,
+		formatEventTier,
 		formatUtcTimestamp,
 		getAvatarUrl,
 		getPlayerUrl,
+		isCapcomCupTier,
 	} from '$lib/utils/misc.js';
 
 	/** @type {{ data: import('./$types').PageData }} */
@@ -40,15 +42,39 @@
 		return 'text-white/70';
 	}
 
+	const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
+
+	let isPostSeason = $derived(sessionStore.isPostSeason);
+	let seasonEndAt = $derived(sessionStore.systemState?.season_end_at || null);
+	let nextSeasonAt = $derived(sessionStore.systemState?.next_season_at || null);
+	let seasonCountdownTarget = $derived(isPostSeason ? nextSeasonAt : seasonEndAt);
+
 	let nowMs = $state(Date.now());
 	/** @type {string | null} */
 	let refreshedTradeTarget = null;
 	$effect(() => {
-		if (!activeTradeWindow && !nextTradeWindow) return;
+		if (!activeTradeWindow && !nextTradeWindow && !seasonCountdownTarget && !isPostSeason) return;
 		const id = setInterval(() => {
 			nowMs = Date.now();
 		}, 1000);
 		return () => clearInterval(id);
+	});
+
+	let seasonEndRemainingMs = $derived(seasonEndAt ? new Date(seasonEndAt).getTime() - nowMs : null);
+	let nextSeasonRemainingMs = $derived(
+		nextSeasonAt ? new Date(nextSeasonAt).getTime() - nowMs : null,
+	);
+	let showSeasonClosingTile = $derived(
+		!isPostSeason &&
+			seasonEndRemainingMs !== null &&
+			Number.isFinite(seasonEndRemainingMs) &&
+			seasonEndRemainingMs > 0 &&
+			seasonEndRemainingMs <= SIXTY_DAYS_MS,
+	);
+	let seasonCountdown = $derived.by(() => {
+		const target = isPostSeason ? nextSeasonAt : seasonEndAt;
+		if (!target) return '';
+		return formatCountdown(Math.floor((new Date(target).getTime() - nowMs) / 1000));
 	});
 
 	let tradeCountdownTarget = $derived(
@@ -190,6 +216,79 @@
 
 	<!-- tiles -->
 	<div class="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
+		{#if isPostSeason}
+			<div
+				class="flex flex-col items-center gap-4 rounded-xl border border-rank-gold/50 bg-tile-bg p-5 text-center lg:col-span-2 lg:p-6"
+			>
+				<h2 class="text-2xl font-bold text-highlight lg:text-3xl 2xl:text-4xl">
+					Season {sessionStore.season} Complete
+				</h2>
+				<p class="max-w-2xl text-xs text-white/75 lg:text-sm">
+					The results are in! Check your final rankings within your league before Season {sessionStore.season +
+						1} begins.
+				</p>
+
+				{#if nextSeasonRemainingMs !== null && nextSeasonRemainingMs > 0 && nextSeasonAt}
+					<div class="flex flex-col items-center gap-1.5">
+						<p
+							class="rounded-lg bg-btn-primary px-4 py-1.5 text-xl font-bold text-white tabular-nums lg:text-2xl 2xl:text-3xl"
+						>
+							{seasonCountdown}
+						</p>
+						<p class="text-xs text-white/60 lg:text-sm">
+							Season {sessionStore.season + 1} begins {formatUtcTimestamp(
+								nextSeasonAt,
+								'longMonthDayTime',
+							)}
+						</p>
+					</div>
+				{/if}
+
+				<div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+					{#if sessionStore.userId && leagues.length > 0}
+						<a
+							href="/league"
+							class="btn-a px-5 text-center"
+							onclick={() => SoundManager.play('loaded')}
+						>
+							Go to My Leagues
+						</a>
+					{/if}
+					<a
+						href="/globals"
+						class="btn-a px-5 text-center"
+						onclick={() => SoundManager.play('loaded')}
+					>
+						View Global Leaderboards
+					</a>
+				</div>
+			</div>
+		{:else if showSeasonClosingTile && seasonEndAt}
+			<div
+				class="flex flex-col items-center gap-4 rounded-xl border border-badge-red/60 bg-tile-bg p-5 text-center lg:col-span-2 lg:p-6"
+			>
+				<h2 class="text-2xl font-bold lg:text-3xl 2xl:text-4xl">
+					Season {sessionStore.season} Ends Soon
+				</h2>
+				<p
+					class="rounded-lg bg-badge-red px-4 py-1.5 text-xl font-bold text-white tabular-nums lg:text-2xl 2xl:text-3xl"
+				>
+					{seasonCountdown}
+				</p>
+				<p class="text-xs text-white/70 lg:text-sm">
+					Season {sessionStore.season} ends on {formatUtcTimestamp(seasonEndAt, 'monthDayYear')}
+					with Capcom Cup!
+				</p>
+				<a
+					href="/events"
+					class="btn-a px-5 text-center"
+					onclick={() => SoundManager.play('loaded')}
+				>
+					View Remaining Events
+				</a>
+			</div>
+		{/if}
+
 		<!-- event tile -->
 		<div
 			class="flex min-h-64 flex-col gap-4 rounded-xl border border-gray-700 bg-tile-bg p-4 lg:min-h-80 lg:p-6"
@@ -218,8 +317,12 @@
 							{formatUtcTimestamp(nextEvent.start_weekend, 'monthDayYear')} -
 							{formatUtcTimestamp(nextEvent.end_date, 'monthDayYear')}
 						</p>
-						<p class="text-xs text-white/50 lg:text-sm">
-							{nextEvent.tier > 0 ? `Tier ${nextEvent.tier}` : 'Non-standard Tier'}
+						<p
+							class="text-xs lg:text-sm {isCapcomCupTier(nextEvent.tier)
+								? 'font-bold text-rank-gold'
+								: 'text-white/50'}"
+						>
+							{formatEventTier(nextEvent.tier)}
 						</p>
 					</div>
 				</div>
@@ -440,8 +543,12 @@
 									{formatUtcTimestamp(lastEvent.event.start_weekend, 'monthDayYear')} -
 									{formatUtcTimestamp(lastEvent.event.end_date, 'monthDayYear')}
 								</p>
-								<p class="text-xs text-white/50 lg:text-sm">
-									{lastEvent.event.tier > 0 ? `Tier ${lastEvent.event.tier}` : 'Non-standard Tier'}
+								<p
+									class="text-xs lg:text-sm {isCapcomCupTier(lastEvent.event.tier)
+										? 'font-bold text-rank-gold'
+										: 'text-white/50'}"
+								>
+									{formatEventTier(lastEvent.event.tier)}
 								</p>
 							</div>
 						</div>

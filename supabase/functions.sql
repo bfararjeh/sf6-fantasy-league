@@ -603,11 +603,21 @@ CREATE OR REPLACE FUNCTION public.create_league(p_league_name text)
 AS $function$
 DECLARE
   v_uid       uuid := (SELECT auth.uid());
+  v_phase     text;
   v_league_id uuid;
   v_name      text := trim(COALESCE(p_league_name, ''));
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
+  SELECT COALESCE(ss.phase, 'active') INTO v_phase
+  FROM public.system_state ss
+  ORDER BY ss.updated_at DESC
+  LIMIT 1;
+
+  IF COALESCE(v_phase, 'active') = 'post_season' THEN
+    RAISE EXCEPTION 'You cannot create a league during the post-season.';
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM public.managers m WHERE m.user_id = v_uid) THEN
@@ -1150,12 +1160,22 @@ CREATE OR REPLACE FUNCTION public.join_league(p_league_id uuid)
 AS $function$
 DECLARE
   v_uid          uuid := (SELECT auth.uid());
+  v_phase        text;
   v_locked       boolean;
   v_draft_order  jsonb;
   v_member_count int;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Unauthorized';
+  END IF;
+
+  SELECT COALESCE(ss.phase, 'active') INTO v_phase
+  FROM public.system_state ss
+  ORDER BY ss.updated_at DESC
+  LIMIT 1;
+
+  IF COALESCE(v_phase, 'active') = 'post_season' THEN
+    RAISE EXCEPTION 'You cannot join a league during the post-season.';
   END IF;
 
   IF p_league_id IS NULL THEN
@@ -1311,7 +1331,10 @@ CREATE OR REPLACE FUNCTION public.league_events_to_history()
  SET search_path TO ''
 AS $function$
 DECLARE
-  v_season bigint;
+  v_season         bigint;
+  v_phase          text;
+  v_season_end_at  timestamptz;
+  v_next_season_at timestamptz;
 BEGIN
   IF TG_TABLE_SCHEMA = 'public' AND TG_TABLE_NAME = 'events' THEN
     IF TG_OP = 'UPDATE' THEN
@@ -1320,16 +1343,19 @@ BEGIN
           RETURN NEW;
         END IF;
 
-        SELECT s.season
-        INTO v_season
+        SELECT s.season, s.phase, s.season_end_at, s.next_season_at
+        INTO v_season, v_phase, v_season_end_at, v_next_season_at
         FROM public.system_state AS s
         ORDER BY s.updated_at DESC, s.id DESC
         LIMIT 1;
 
-        INSERT INTO public.system_state (banner_message, season, updated_at)
+        INSERT INTO public.system_state (banner_message, season, phase, season_end_at, next_season_at, updated_at)
         VALUES (
           format('Scores are now live for %s!', NEW.name),
-          COALESCE(v_season, 13),
+          COALESCE(v_season, 14),
+          COALESCE(v_phase, 'active'),
+          v_season_end_at,
+          v_next_season_at,
           now()
         );
       END IF;
@@ -1973,7 +1999,122 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.start_new_season()
+CREATE OR REPLACE FUNCTION public.enter_post_season(
+  p_next_season_at timestamptz DEFAULT NULL,
+  p_banner_message text DEFAULT NULL
+)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_current_season     integer;
+  v_season_end_at      timestamptz;
+  v_deleted_incomplete integer := 0;
+  v_champion           jsonb := NULL;
+  v_winner             record;
+  v_banner             text;
+BEGIN
+  PERFORM pg_advisory_xact_lock(2);
+  PERFORM set_config('app.skip_leave_history', 'true', true);
+
+  SELECT COALESCE(ss.season, 13)::integer, ss.season_end_at
+  INTO v_current_season, v_season_end_at
+  FROM public.system_state ss
+  ORDER BY ss.updated_at DESC
+  LIMIT 1;
+
+  v_current_season := COALESCE(v_current_season, 13);
+
+  DELETE FROM public.leagues WHERE draft_complete IS NOT TRUE;
+  GET DIAGNOSTICS v_deleted_incomplete = ROW_COUNT;
+  DELETE FROM public.trade_requests WHERE true;
+
+  SELECT
+    t.team_id,
+    t.team_owner AS user_id,
+    COALESCE(m.manager_name, 'Unknown') AS username,
+    t.team_name AS teamname,
+    l.league_name,
+    COALESCE(SUM(tp.points), 0)::bigint AS total_points,
+    COALESCE((
+      SELECT jsonb_agg(
+        jsonb_build_object(
+          'player_name', tp2.player_name,
+          'points', tp2.points,
+          'active', (tp2.left_at IS NULL)
+        )
+        ORDER BY (tp2.left_at IS NOT NULL) ASC, tp2.points DESC, tp2.player_name ASC
+      )
+      FROM public.team_players tp2
+      WHERE tp2.team_id = t.team_id
+    ), '[]'::jsonb) AS roster_snapshot
+  INTO v_winner
+  FROM public.teams t
+  JOIN public.leagues l ON l.league_id = t.league_id
+  LEFT JOIN public.managers m ON m.user_id = t.team_owner
+  LEFT JOIN public.team_players tp ON tp.team_id = t.team_id
+  WHERE l.draft_complete IS TRUE
+  GROUP BY t.team_id, t.team_owner, m.manager_name, t.team_name, l.league_name, t.created_at
+  ORDER BY total_points DESC, t.created_at ASC
+  LIMIT 1;
+
+  IF FOUND THEN
+    INSERT INTO public.hall_of_fame (
+      season, user_id, username, teamname, league_name, total_points, roster_snapshot
+    )
+    VALUES (
+      v_current_season,
+      v_winner.user_id,
+      v_winner.username,
+      v_winner.teamname,
+      v_winner.league_name,
+      v_winner.total_points,
+      v_winner.roster_snapshot
+    )
+    ON CONFLICT (season) DO UPDATE
+    SET
+      user_id = EXCLUDED.user_id,
+      username = EXCLUDED.username,
+      teamname = EXCLUDED.teamname,
+      league_name = EXCLUDED.league_name,
+      total_points = EXCLUDED.total_points,
+      roster_snapshot = EXCLUDED.roster_snapshot,
+      archived_at = now();
+
+    v_champion := jsonb_build_object(
+      'season', v_current_season,
+      'user_id', v_winner.user_id,
+      'username', v_winner.username,
+      'teamname', v_winner.teamname,
+      'league_name', v_winner.league_name,
+      'total_points', v_winner.total_points
+    );
+  END IF;
+
+  v_season_end_at := COALESCE(v_season_end_at, now());
+  v_banner := COALESCE(
+    NULLIF(trim(COALESCE(p_banner_message, '')), ''),
+    format('Season %s is complete! Welcome to the post-season.', v_current_season)
+  );
+
+  INSERT INTO public.system_state (banner_message, season, phase, season_end_at, next_season_at)
+  VALUES (v_banner, v_current_season, 'post_season', v_season_end_at, p_next_season_at);
+
+  PERFORM public.compute_global_stats();
+
+  RETURN jsonb_build_object(
+    'season', v_current_season,
+    'phase', 'post_season',
+    'deleted_incomplete_leagues', v_deleted_incomplete,
+    'champion', v_champion,
+    'next_season_at', p_next_season_at
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.start_new_season(p_season_end_at timestamptz DEFAULT NULL)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -2017,9 +2158,10 @@ BEGIN
     ), '[]'::jsonb) AS roster_snapshot
   INTO v_winner
   FROM public.teams t
-  LEFT JOIN public.leagues l ON l.league_id = t.league_id
+  JOIN public.leagues l ON l.league_id = t.league_id
   LEFT JOIN public.managers m ON m.user_id = t.team_owner
   LEFT JOIN public.team_players tp ON tp.team_id = t.team_id
+  WHERE l.draft_complete IS TRUE
   GROUP BY t.team_id, t.team_owner, m.manager_name, t.team_name, l.league_name, t.created_at
   ORDER BY total_points DESC, t.created_at ASC
   LIMIT 1;
@@ -2059,21 +2201,23 @@ BEGIN
 
   DELETE FROM public.trade_requests WHERE true;
   DELETE FROM public.trades WHERE true;
+  DELETE FROM public.trade_windows WHERE true;
   DELETE FROM public.league_chat WHERE true;
   DELETE FROM public.league_history WHERE true;
   DELETE FROM public.team_players WHERE true;
   DELETE FROM public.teams WHERE true;
   DELETE FROM public.league_members WHERE true;
   DELETE FROM public.leagues WHERE true;
-  DELETE FROM public.score_history WHERE true;
-  DELETE FROM public.events WHERE true;
 
   UPDATE public.players SET cum_points = 0, qualified = false WHERE true;
 
-  INSERT INTO public.system_state (banner_message, season)
+  INSERT INTO public.system_state (banner_message, season, phase, season_end_at, next_season_at)
   VALUES (
     format('Welcome to Season %s!', v_new_season),
-    v_new_season
+    v_new_season,
+    'active',
+    p_season_end_at,
+    NULL
   );
 
   PERFORM public.compute_global_stats();
@@ -2081,7 +2225,8 @@ BEGIN
   RETURN jsonb_build_object(
     'archived_season', v_current_season,
     'new_season', v_new_season,
-    'champion', v_champion
+    'champion', v_champion,
+    'season_end_at', p_season_end_at
   );
 END;
 $function$;
@@ -2206,19 +2351,16 @@ CREATE OR REPLACE FUNCTION public.update_cum_points()
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  cutoff_year integer;
-  cutoff_date date;
+  v_current_season integer;
 BEGIN
-  SELECT (2013 + ss.season) INTO cutoff_year
+  SELECT ss.season::integer INTO v_current_season
   FROM public.system_state ss
   ORDER BY ss.updated_at DESC
   LIMIT 1;
 
-  IF cutoff_year IS NULL THEN
+  IF v_current_season IS NULL THEN
     RAISE EXCEPTION 'system_state.season is NULL or system_state has no rows';
   END IF;
-
-  cutoff_date := make_date(cutoff_year, 3, 1);
 
   UPDATE public.players p
   SET cum_points = COALESCE(s.total_points, 0)
@@ -2226,7 +2368,7 @@ BEGIN
     SELECT sh.player, SUM(sh.points) AS total_points
     FROM public.score_history sh
     JOIN public.events e ON e.id = sh.event
-    WHERE e.start_weekend >= cutoff_date
+    WHERE e.season = v_current_season
     GROUP BY sh.player
   ) s
   WHERE s.player = p.name;
@@ -2238,7 +2380,7 @@ BEGIN
     FROM public.score_history sh
     JOIN public.events e ON e.id = sh.event
     WHERE sh.player = p.name
-      AND e.start_weekend >= cutoff_date
+      AND e.season = v_current_season
   );
 END;
 $function$;
@@ -2248,13 +2390,25 @@ CREATE OR REPLACE FUNCTION public.update_team_points()
  LANGUAGE plpgsql
  SET search_path TO 'public', 'pg_temp'
 AS $function$
+DECLARE
+  v_current_season integer;
 BEGIN
-  -- Aggregate points only for score_history rows whose event.start_weekend
+  SELECT ss.season::integer INTO v_current_season
+  FROM public.system_state ss
+  ORDER BY ss.updated_at DESC
+  LIMIT 1;
+
+  IF v_current_season IS NULL THEN
+    RAISE EXCEPTION 'system_state.season is NULL or system_state has no rows';
+  END IF;
+
+  -- Aggregate points only for current-season score_history rows whose event.start_weekend
   -- falls strictly after tp.joined_at and (tp.left_at IS NULL OR <= tp.left_at)
   WITH sh_events AS (
     SELECT sh.id AS sh_id, sh.player AS player_name, sh.points, e.start_weekend
     FROM public.score_history sh
     JOIN public.events e ON e.id = sh.event
+    WHERE e.season = v_current_season
   ),
   player_totals AS (
     SELECT
@@ -2287,8 +2441,11 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.start_new_season() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.start_new_season() TO service_role;
+REVOKE ALL ON FUNCTION public.enter_post_season(timestamptz, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.enter_post_season(timestamptz, text) TO service_role;
+
+REVOKE ALL ON FUNCTION public.start_new_season(timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.start_new_season(timestamptz) TO service_role;
 
 REVOKE ALL ON FUNCTION public.submit_event_scores(uuid, jsonb, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_event_scores(uuid, jsonb, boolean) TO service_role;

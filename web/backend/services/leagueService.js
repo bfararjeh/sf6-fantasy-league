@@ -142,6 +142,14 @@ export class LeagueService {
 	 * @returns {Promise<string | null>}
 	 */
 	async createThenJoinLeague(leagueName) {
+		const state = await this.base.getSystemState().catch(() => null);
+		if (state?.phase === 'post_season') {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('You cannot create a league during the post-season.');
+			err.status = 403;
+			throw err;
+		}
+
 		const trimmed = typeof leagueName === 'string' ? leagueName.trim() : '';
 		if (!trimmed || trimmed.length < 4 || trimmed.length > 24) {
 			throw new Error('League name must be between 4 and 24 characters.');
@@ -172,6 +180,14 @@ export class LeagueService {
 	 * @returns {Promise<boolean>}
 	 */
 	async joinLeague(leagueId) {
+		const state = await this.base.getSystemState().catch(() => null);
+		if (state?.phase === 'post_season') {
+			/** @type {import('../types.js').HttpError} */
+			const err = new Error('You cannot join a league during the post-season.');
+			err.status = 403;
+			throw err;
+		}
+
 		const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 		const trimmedId = typeof leagueId === 'string' ? leagueId.trim() : '';
 		if (!uuidRegex.test(trimmedId)) {

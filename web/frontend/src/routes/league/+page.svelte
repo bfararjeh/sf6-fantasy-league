@@ -201,13 +201,25 @@
 	{:else if !league}
 		<section class="flex flex-col items-center gap-4 rounded-lg bg-tile-bg px-6 py-14 text-center">
 			<img src="/images/logo.png" alt="No leagues" class="size-20 object-contain lg:size-24" />
-			<h1 class="text-xl font-bold lg:text-3xl">No Leagues Yet</h1>
-			<p class="text-xs text-white/60 lg:text-sm">
-				Create a league with friends or join an existing one with a league ID.
-			</p>
-			<a href="/league/new" class="btn-a px-6" onclick={() => SoundManager.play('button')}>
-				Create or Join a League
-			</a>
+			{#if sessionStore.isPostSeason}
+				<h1 class="text-xl font-bold text-highlight lg:text-3xl">
+					Season {sessionStore.season} Post-Season
+				</h1>
+				<p class="text-xs text-white/70 lg:text-sm">
+					Creating and joining leagues is closed until Season {sessionStore.season + 1} begins.
+				</p>
+				<a href="/globals" class="btn-a px-6" onclick={() => SoundManager.play('button')}>
+					View Global Leaderboards
+				</a>
+			{:else}
+				<h1 class="text-xl font-bold lg:text-3xl">No Leagues Yet</h1>
+				<p class="text-xs text-white/60 lg:text-sm">
+					Create a league with friends or join an existing one with a league ID.
+				</p>
+				<a href="/league/new" class="btn-a px-6" onclick={() => SoundManager.play('button')}>
+					Create or Join a League
+				</a>
+			{/if}
 		</section>
 	{:else}
 		{#if !isLocked && !isDraftComplete}

@@ -93,6 +93,15 @@
 		{/if}
 	</header>
 
+	{#if sessionStore.isPostSeason}
+		<p
+			class="rounded-lg border border-highlight/40 bg-tile-bg px-4 py-3 text-center text-xs font-bold text-highlight lg:text-sm"
+		>
+			Season {sessionStore.season} is in the post-season. Creating or joining leagues will reopen in Season
+			{sessionStore.season + 1}.
+		</p>
+	{/if}
+
 	<div class="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
 		<form
 			onsubmit={createLeague}

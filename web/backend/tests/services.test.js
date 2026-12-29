@@ -678,7 +678,7 @@ test('LeaderboardService.getLeaguePlayerOwners maps claimed league players and r
 	assert.deepEqual(await lb.getLeaguePlayerOwners(), { Tokido: 'Alice' });
 });
 
-test('EventService.getPlayerPointsTimeline reads active season from system_state when joinedAt is omitted', async () => {
+test('EventService.getPlayerPointsTimeline scopes by events.season without date cutoffs', async () => {
 	globalCache.delete('system_state');
 	const base = makeMockBase({
 		tables: {
@@ -688,13 +688,23 @@ test('EventService.getPlayerPointsTimeline reads active season from system_state
 					player: 'Tokido',
 					rank: 1,
 					points: 100,
-					events: { name: 'Old Season Event', start_weekend: '2026-06-01T00:00:00Z' },
+					events: {
+						id: 'e-s13',
+						name: 'Season 13 Finale',
+						start_weekend: '2027-03-14T00:00:00Z',
+						season: 13,
+					},
 				},
 				{
 					player: 'Tokido',
 					rank: 2,
 					points: 80,
-					events: { name: 'Season 14 Opener', start_weekend: '2027-03-01T00:00:00Z' },
+					events: {
+						id: 'e-s14',
+						name: 'Season 14 Opener',
+						start_weekend: '2027-02-20T00:00:00Z',
+						season: 14,
+					},
 				},
 			],
 		},
@@ -702,22 +712,49 @@ test('EventService.getPlayerPointsTimeline reads active season from system_state
 
 	try {
 		const es = new EventService(base);
-		const timeline = await es.getPlayerPointsTimeline('Tokido');
-		assert.equal(timeline.length, 1);
-		assert.equal(timeline[0].event_name, 'Season 14 Opener');
-		assert.equal(timeline[0].points_after, 80);
+		const currentTimeline = await es.getPlayerPointsTimeline('Tokido');
+		assert.equal(currentTimeline.length, 1);
+		assert.equal(currentTimeline[0].event_name, 'Season 14 Opener');
+		assert.equal(currentTimeline[0].points_after, 80);
+
+		const archivedTimeline = await es.getPlayerPointsTimeline('Tokido', null, null, 13);
+		assert.equal(archivedTimeline.length, 1);
+		assert.equal(archivedTimeline[0].event_name, 'Season 13 Finale');
+		assert.equal(archivedTimeline[0].points_after, 100);
 	} finally {
 		globalCache.delete('system_state');
 	}
 });
 
-test('EventService.getEvents builds direct Supabase Storage CDN URLs for valid .webp logos', async () => {
-	globalCache.delete('events');
+test('EventService.getEvents scopes by season and builds direct Supabase Storage CDN URLs for valid .webp logos', async () => {
+	globalCache.delete('system_state');
+	globalCache.delete('events:s13');
+	globalCache.delete('events:s14');
 	const base = makeMockBase({
 		tables: {
+			system_state: [{ season: 14 }],
 			events: [
-				{ id: 'e1', name: 'EVO', start_weekend: '2026-08-01T00:00:00Z', image: 'evo.webp' },
-				{ id: 'e2', name: 'Missing', start_weekend: '2026-07-01T00:00:00Z', image: null },
+				{
+					id: 'e0',
+					name: 'Capcom Cup XIII',
+					season: 13,
+					start_weekend: '2027-03-10T00:00:00Z',
+					image: 'cc13.webp',
+				},
+				{
+					id: 'e1',
+					name: 'EVO',
+					season: 14,
+					start_weekend: '2027-08-01T00:00:00Z',
+					image: 'evo.webp',
+				},
+				{
+					id: 'e2',
+					name: 'Missing',
+					season: 14,
+					start_weekend: '2027-07-01T00:00:00Z',
+					image: null,
+				},
 			],
 		},
 	});
@@ -737,13 +774,20 @@ test('EventService.getEvents builds direct Supabase Storage CDN URLs for valid .
 	try {
 		const es = new EventService(base);
 		const events = await es.getEvents();
+		assert.equal(events.length, 2);
 		assert.equal(events[0].image_url, '/images/event_placeholder.png');
 		assert.equal(
 			events[1].image_url,
 			'https://example.supabase.co/storage/v1/object/public/events/evo.webp',
 		);
+
+		const s13 = await es.getEvents(13);
+		assert.equal(s13.length, 1);
+		assert.equal(s13[0].name, 'Capcom Cup XIII');
 	} finally {
-		globalCache.delete('events');
+		globalCache.delete('system_state');
+		globalCache.delete('events:s13');
+		globalCache.delete('events:s14');
 	}
 });
 
@@ -810,13 +854,29 @@ test('BaseService.getMyTeam scopes team lookup by active league_id and supports 
 });
 
 test('LeaderboardService.getLeagueAnalytics computes league race, event MVPs, and team MVPs', async () => {
-	globalCache.delete('events');
+	globalCache.delete('system_state');
+	globalCache.delete('events:s14');
 	const base = makeMockBase({
 		leagueId: 'l1',
 		tables: {
+			system_state: [{ season: 14 }],
 			events: [
-				{ id: 'e1', name: 'EVO', start_weekend: '2026-05-01T00:00:00Z', tier: 1, complete: true },
-				{ id: 'e2', name: 'CEO', start_weekend: '2026-06-01T00:00:00Z', tier: 2, complete: true },
+				{
+					id: 'e1',
+					name: 'EVO',
+					season: 14,
+					start_weekend: '2026-05-01T00:00:00Z',
+					tier: 1,
+					complete: true,
+				},
+				{
+					id: 'e2',
+					name: 'CEO',
+					season: 14,
+					start_weekend: '2026-06-01T00:00:00Z',
+					tier: 2,
+					complete: true,
+				},
 			],
 			teams: [
 				{
@@ -879,7 +939,8 @@ test('LeaderboardService.getLeagueAnalytics computes league race, event MVPs, an
 		assert.equal(analytics.team_mvps.find((t) => t.user_id === 'u1')?.mvp_player, 'Tokido');
 		assert.equal(analytics.trade_value[0].receiver_name, 'Pool');
 	} finally {
-		globalCache.delete('events');
+		globalCache.delete('system_state');
+		globalCache.delete('events:s14');
 	}
 });
 
@@ -931,12 +992,21 @@ test('BaseService.requireMyLeague enforces membership with 403 and rejects empty
 });
 
 test('LeaderboardService.getLeagueAnalytics scopes score_history to roster players and aggregates multi-stint MVPs', async () => {
-	globalCache.delete('events');
+	globalCache.delete('system_state');
+	globalCache.delete('events:s14');
 	const base = makeMockBase({
 		leagueId: 'l1',
 		tables: {
+			system_state: [{ season: 14 }],
 			events: [
-				{ id: 'e1', name: 'EVO', start_weekend: '2026-05-01T00:00:00Z', tier: 1, complete: true },
+				{
+					id: 'e1',
+					name: 'EVO',
+					season: 14,
+					start_weekend: '2026-05-01T00:00:00Z',
+					tier: 1,
+					complete: true,
+				},
 			],
 			teams: [
 				{
@@ -999,7 +1069,8 @@ test('LeaderboardService.getLeagueAnalytics scopes score_history to roster playe
 		assert.equal(zeroedMvp?.mvp_points, 0);
 		assert.equal(analytics.event_mvps[0].mvp_manager_name, 'Alice');
 	} finally {
-		globalCache.delete('events');
+		globalCache.delete('system_state');
+		globalCache.delete('events:s14');
 	}
 });
 
@@ -1355,13 +1426,16 @@ test('LeagueService chat rate limit returns 429, rejects non-strings, and overvi
 });
 
 test('EventService returns 404 for missing events, rejects invalid timeline dates, and validates event image names', async () => {
-	globalCache.delete('events');
+	globalCache.delete('system_state');
+	globalCache.delete('events:s14');
 	const base = makeMockBase({
 		tables: {
+			system_state: [{ season: 14 }],
 			events: [
 				{
 					id: 'e-bad-img',
 					name: 'Bad Img',
+					season: 14,
 					start_weekend: '2026-07-01T00:00:00Z',
 					image: '../secret.webp',
 				},
@@ -1393,7 +1467,8 @@ test('EventService returns 404 for missing events, rejects invalid timeline date
 		const events = await es.getEvents();
 		assert.equal(events[0].image_url, '/images/event_placeholder.png');
 	} finally {
-		globalCache.delete('events');
+		globalCache.delete('system_state');
+		globalCache.delete('events:s14');
 	}
 });
 
@@ -1554,5 +1629,82 @@ test('optionalAuth allows anonymous access while private routes stay protected w
 		}
 	} finally {
 		server.close();
+	}
+});
+
+test('LeagueService rejects createThenJoinLeague and joinLeague with 403 during post_season', async () => {
+	globalCache.delete('system_state');
+	const base = makeMockBase({
+		leagueId: null,
+		teamId: null,
+		tables: {
+			system_state: [{ season: 14, phase: 'post_season' }],
+		},
+	});
+	const ls = new LeagueService(base);
+
+	try {
+		await assert.rejects(
+			() => ls.createThenJoinLeague('Valid League'),
+			(/** @type {unknown} */ err) => {
+				const httpErr = /** @type {Error & { status?: number }} */ (err);
+				assert.equal(httpErr.status, 403);
+				assert.match(httpErr.message, /cannot create a league during the post-season/i);
+				return true;
+			},
+		);
+		await assert.rejects(
+			() => ls.joinLeague('11111111-1111-1111-1111-111111111111'),
+			(/** @type {unknown} */ err) => {
+				const httpErr = /** @type {Error & { status?: number }} */ (err);
+				assert.equal(httpErr.status, 403);
+				assert.match(httpErr.message, /cannot join a league during the post-season/i);
+				return true;
+			},
+		);
+	} finally {
+		globalCache.delete('system_state');
+	}
+});
+
+test('LeaderboardService.getPlayers aggregates archived season points from score_history without mutating live players cache', async () => {
+	globalCache.delete('system_state');
+	globalCache.delete('players');
+	globalCache.delete('players:s13');
+	const base = makeMockBase({
+		tables: {
+			system_state: [{ season: 14, phase: 'active' }],
+			players: [
+				{ name: 'Tokido', region: 'Japan', cum_points: 10, qualified: true },
+				{ name: 'Punk', region: 'United States', cum_points: 0, qualified: false },
+			],
+			events: [
+				{ id: 's13-1', season: 13 },
+				{ id: 's13-2', season: 13 },
+				{ id: 's14-1', season: 14 },
+			],
+			score_history: [
+				{ event: 's13-1', player: 'Tokido', points: 125 },
+				{ event: 's13-2', player: 'Tokido', points: 175 },
+				{ event: 's13-2', player: 'RetiredLegend', points: 80 },
+				{ event: 's14-1', player: 'Tokido', points: 10 },
+			],
+		},
+	});
+
+	try {
+		const lb = new LeaderboardService(base);
+		const live = await lb.getPlayers();
+		assert.equal(live.find((p) => p.name === 'Tokido')?.cum_points, 10);
+
+		const s13 = await lb.getPlayers(13);
+		assert.equal(s13.find((p) => p.name === 'Tokido')?.cum_points, 300);
+		assert.equal(s13.find((p) => p.name === 'Tokido')?.qualified, false);
+		assert.equal(s13.find((p) => p.name === 'Punk')?.cum_points, 0);
+		assert.equal(s13.find((p) => p.name === 'RetiredLegend')?.cum_points, 80);
+	} finally {
+		globalCache.delete('system_state');
+		globalCache.delete('players');
+		globalCache.delete('players:s13');
 	}
 });

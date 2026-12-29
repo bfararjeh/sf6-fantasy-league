@@ -10,6 +10,7 @@ export const TIER_MAX_PLACEMENT = {
 	1: 64,
 	2: 32,
 	3: 8,
+	4: 48,
 };
 
 /**

@@ -1,6 +1,6 @@
 import { globalCache } from './ttlCache.js';
 
-const SEASON = 13;
+const DEFAULT_SEASON = 14;
 const EVENTS_TTL_MS = 5 * 60 * 1000; // 5 minutes: tournament schedule & completion flags rarely change minute-to-minute
 
 export class EventService {
@@ -14,15 +14,42 @@ export class EventService {
 	}
 
 	/**
-	 * Returns all tournaments sorted chronologically with proxy image URLs.
+	 * Resolves `season` override or falls back to the current active `system_state.season`.
 	 *
+	 * @param {number | null} [season]
+	 * @returns {Promise<number>}
+	 */
+	async _resolveSeason(season = null) {
+		const parsed = Number(season);
+		if (Number.isInteger(parsed) && parsed > 0) {
+			return parsed;
+		}
+		try {
+			const state = await this.base.getSystemState();
+			const parsedSys = Number(state?.season);
+			if (Number.isInteger(parsedSys) && parsedSys > 0) {
+				return parsedSys;
+			}
+		} catch {
+			// ignore lookup failure and fall back
+		}
+		return DEFAULT_SEASON;
+	}
+
+	/**
+	 * Returns all tournaments for a season sorted chronologically with proxy image URLs.
+	 *
+	 * @param {number | null} [season]
 	 * @returns {Promise<import('../types.js').EventRow[]>}
 	 */
-	async getEvents() {
-		// Shared across all users, so cache the sorted/formatted events list for 5 minutes.
-		return await globalCache.getOrFetch('events', EVENTS_TTL_MS, async () => {
+	async getEvents(season = null) {
+		const targetSeason = await this._resolveSeason(season);
+		// Shared across all users, so cache each season's sorted/formatted events list for 5 minutes.
+		return await globalCache.getOrFetch(`events:s${targetSeason}`, EVENTS_TTL_MS, async () => {
 			/** @type {import('../types.js').EventRow[]} */
-			const events = await this.base.verifyQuery(this.supabase.from('events').select('*'));
+			const events = await this.base.verifyQuery(
+				this.supabase.from('events').select('*').eq('season', targetSeason),
+			);
 
 			const formatted = (events || []).map((event) => {
 				const imageName = event.image;
@@ -285,14 +312,15 @@ export class EventService {
 	}
 
 	/**
-	 * Builds a chronological cumulative-points timeline for a pro player within a tenure window.
+	 * Builds a chronological cumulative-points timeline for a pro player within a season or tenure window.
 	 *
 	 * @param {string} player
 	 * @param {string | null} [joinedAt]
 	 * @param {string | null} [leftAt]
+	 * @param {number | null} [season]
 	 * @returns {Promise<{ event_id: string | number | null, event_name: string, event_date: string, points_gained: number, rank: number, points_after: number }[]>}
 	 */
-	async getPlayerPointsTimeline(player, joinedAt = null, leftAt = null) {
+	async getPlayerPointsTimeline(player, joinedAt = null, leftAt = null, season = null) {
 		const cleanPlayer = typeof player === 'string' ? player.trim() : '';
 		if (!cleanPlayer) {
 			throw new Error('Player name must be provided.');
@@ -304,47 +332,44 @@ export class EventService {
 			throw new Error('Invalid left_at timestamp.');
 		}
 
-		const rawHistory = await this.base.verifyQuery(
-			this.supabase
-				.from('score_history')
-				.select(
-					`
-					events(id, name, start_weekend),
+		const [rawHistory, targetSeason] = await Promise.all([
+			this.base.verifyQuery(
+				this.supabase
+					.from('score_history')
+					.select(
+						`
+					events(id, name, start_weekend, season),
 					rank,
 					points
 				`,
-				)
-				.eq('player', cleanPlayer),
-		);
+					)
+					.eq('player', cleanPlayer),
+			),
+			this._resolveSeason(season),
+		]);
 		const scoreHistory =
-			/** @type {{ events?: { id: string | number, name: string, start_weekend: string } | null, rank: number, points: number }[]} */ (
+			/** @type {{ events?: { id: string | number, name: string, start_weekend: string, season?: number | null } | null, rank: number, points: number }[]} */ (
 				/** @type {unknown} */ (rawHistory)
 			);
 
-		let season = SEASON;
-		if (!joinedAt) {
-			try {
-				const state = await this.base.getSystemState();
-				const parsedSeason = Number(state?.season);
-				if (Number.isInteger(parsedSeason) && parsedSeason > 0) {
-					season = parsedSeason;
-				}
-			} catch {
-				season = SEASON;
-			}
-		}
-
-		const defaultJoined = Date.UTC(2013 + season, 2, 1); // March 1 UTC
-		const joinedMs = joinedAt ? new Date(joinedAt).getTime() : defaultJoined;
+		const joinedMs = joinedAt ? new Date(joinedAt).getTime() : null;
 		const leftMs = leftAt ? new Date(leftAt).getTime() : Number.MAX_SAFE_INTEGER;
 
 		const history = (scoreHistory || [])
 			.filter((sh) => {
 				if (!sh.events?.start_weekend) return false;
+				const eventSeason = Number(sh.events.season);
+				if (Number.isInteger(eventSeason) && eventSeason > 0) {
+					if (eventSeason !== targetSeason) return false;
+				} else if (joinedMs === null) {
+					return false;
+				}
 				const eventMs = new Date(sh.events.start_weekend).getTime();
 				if (Number.isNaN(eventMs)) return false;
-				const startsInWindow = joinedAt ? joinedMs < eventMs : defaultJoined <= eventMs;
-				return startsInWindow && eventMs <= leftMs;
+				if (joinedMs !== null) {
+					return joinedMs < eventMs && eventMs <= leftMs;
+				}
+				return eventMs <= leftMs;
 			})
 			.sort(
 				(a, b) =>

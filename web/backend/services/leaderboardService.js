@@ -104,13 +104,72 @@ export class LeaderboardService {
 	}
 
 	/**
+	 * Returns pro players with their points for the requested season (defaults to current season).
+	 *
+	 * @param {number | null} [season]
 	 * @returns {Promise<import('../types.js').PlayerRow[]>}
 	 */
-	async getPlayers() {
-		// Cache in globalCache because every user sees the exact same list of pro players.
-		return globalCache.getOrFetch('players', PLAYERS_TTL_MS, async () => {
-			const players = await this.base.verifyQuery(this.supabase.from('players').select('*'));
-			return players || [];
+	async getPlayers(season = null) {
+		const state = await this.base.getSystemState().catch(() => null);
+		const parsedCurrent = Number(state?.season);
+		const currentSeason = Number.isInteger(parsedCurrent) && parsedCurrent > 0 ? parsedCurrent : 14;
+		const parsedReq = Number(season);
+		const targetSeason = Number.isInteger(parsedReq) && parsedReq > 0 ? parsedReq : currentSeason;
+
+		if (targetSeason === currentSeason) {
+			// Cache in globalCache because every user sees the exact same live season roster.
+			return globalCache.getOrFetch('players', PLAYERS_TTL_MS, async () => {
+				const players = await this.base.verifyQuery(this.supabase.from('players').select('*'));
+				return players || [];
+			});
+		}
+
+		return globalCache.getOrFetch(`players:s${targetSeason}`, PLAYERS_TTL_MS, async () => {
+			const [basePlayersRaw, seasonEventsRaw] = await Promise.all([
+				this.base.verifyQuery(this.supabase.from('players').select('name, region')),
+				this.base.verifyQuery(this.supabase.from('events').select('id').eq('season', targetSeason)),
+			]);
+			const basePlayers = /** @type {{ name: string, region: string }[]} */ (basePlayersRaw || []);
+			const seasonEvents = /** @type {{ id: string | number }[]} */ (seasonEventsRaw || []);
+			const eventIds = seasonEvents.map((e) => e.id);
+
+			/** @type {Map<string, number>} */
+			const totals = new Map();
+			// Chunk event IDs so each PostgREST query stays well under the 1,000-row cap.
+			for (let i = 0; i < eventIds.length; i += 10) {
+				const chunk = eventIds.slice(i, i + 10);
+				const scoreRows =
+					/** @type {{ player: string, points: number }[]} */ (
+						await this.base.verifyQuery(
+							this.supabase.from('score_history').select('player, points').in('event', chunk),
+						)
+					) || [];
+				for (const row of scoreRows) {
+					totals.set(row.player, (totals.get(row.player) || 0) + Number(row.points || 0));
+				}
+			}
+
+			/** @type {import('../types.js').PlayerRow[]} */
+			const result = basePlayers.map((p) => ({
+				name: p.name,
+				region: p.region,
+				cum_points: totals.get(p.name) || 0,
+				qualified: false,
+			}));
+
+			const seen = new Set(basePlayers.map((p) => p.name));
+			for (const [playerName, pts] of totals.entries()) {
+				if (!seen.has(playerName)) {
+					result.push({
+						name: playerName,
+						region: 'Unknown',
+						cum_points: pts,
+						qualified: false,
+					});
+				}
+			}
+
+			return result;
 		});
 	}
 

@@ -21,6 +21,7 @@ import { clearSessionCookies } from '$lib/server/session.js';
 export async function load({ locals, cookies, parent, url }) {
 	await parent();
 	const session = locals.session;
+
 	/** @type {import('$lib/types.js').HomeBundlePayload} */
 	const fallback = {
 		leagues: [],

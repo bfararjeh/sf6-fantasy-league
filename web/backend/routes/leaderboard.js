@@ -24,11 +24,22 @@ router.get('/players', optionalAuth, async (req, res, next) => {
 	try {
 		const base = getBaseService(req);
 		const service = new LeaderboardService(base);
-		const [players, owners] = await Promise.all([
-			service.getPlayers(),
-			base.userId ? service.getLeaguePlayerOwners() : Promise.resolve({}),
+		const rawSeason = typeof req.query.season === 'string' ? Number(req.query.season) : NaN;
+		const requestedSeason = Number.isInteger(rawSeason) && rawSeason > 0 ? rawSeason : null;
+		const [state, available_seasons] = await Promise.all([
+			base.getSystemState().catch(() => null),
+			base.getAvailableSeasons().catch(() => [14]),
 		]);
-		res.json({ players, owners });
+		const parsedCurrent = Number(state?.season);
+		const currentSeason = Number.isInteger(parsedCurrent) && parsedCurrent > 0 ? parsedCurrent : 14;
+		const resolvedSeason = requestedSeason ?? currentSeason;
+		const isCurrentSeason = resolvedSeason === currentSeason;
+
+		const [players, owners] = await Promise.all([
+			service.getPlayers(resolvedSeason),
+			base.userId && isCurrentSeason ? service.getLeaguePlayerOwners() : Promise.resolve({}),
+		]);
+		res.json({ players, owners, season: resolvedSeason, available_seasons });
 	} catch (err) {
 		next(toClientError(err, 500));
 	}

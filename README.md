@@ -18,9 +18,9 @@ During the draft, users will pick players in a snake draft order, that is:
 
 - A -> B -> C -> C -> B -> A -> A -> B -> ...
 
-Player picks are exclusive, and the draft format has been selected with this in mind. Even if you go last, you'll get two picks in a row. Once each team has 5 players, the draft is complete and the league begins! From the moment of your draft completion, every scoring event will add points to the players within your league, and by the end of the season, whichever team has the most points wins! Keep in mind that to begin updating scores your league must all fill out their teams. Should you keep teams empty, it'll effectively act as if you haven't started the league at all.
+Player picks are exclusive, and the draft format has been selected with this in mind. Even if you go last, you'll get two picks in a row. Once each team has 5 players, the draft is complete and the league begins! From the moment of your draft completion, every scoring event will add points to the players within your league, and by the end of the season, whichever team has the most points wins! Keep in mind that to begin updating scores your league must all fill out their teams. Should you keep teams empty, it'll effectively act as if you haven't started the league at all. If you start a league after a couple of events, nothing will be missed. The only caveat being that those past events will not be counted towards you or any of your leaguemates scores.
 
-If you start a league after a couple of events, nothing will be missed. The only caveat being that those past events will not be counted towards you or any of your leaguemates scores.
+Scores will be updated until the season ends with Capcom Cup. At that point, the app will transition into a post-season mode, where only scores can be viewed with no new leagues able to be created. The post season will last until the next season starts, reopening league creation and starting the cycle anew.
 
 ## **How does scoring work?**
 
@@ -46,6 +46,8 @@ You can take a look at the distribution tables below:
 | 49 (tied) | 1      |        |        |
 
 Once event standings are live and updated, all players in your team will score based on how they placed. If your lineup ends up all in the top 8 of Evo for example, you'll be raking in the big bucks. Often, lesser known players make these top cuts. These players will be visible but not draftable, for simplicity's sake. So if you want to see your face in the app, you better get to winning!
+
+Capcom Cup is the only non standard event. It scores as a tier 1 event does, with an additional 50 points awarded to every player that qualified.
 
 ## **How does trading work?**
 

@@ -1,7 +1,8 @@
 <script>
 	import { untrack } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
+	import SeasonDropdown from '$lib/components/SeasonDropdown.svelte';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
 	import { toRoman } from '$lib/utils/misc.js';
@@ -28,9 +29,39 @@
 	let detailCache = $state({});
 
 	let events = $derived(data.events || []);
+	let selectedSeason = $derived(data.selectedSeason || sessionStore.season);
+	let availableSeasons = $derived(
+		data.availableSeasons?.length ? data.availableSeasons : sessionStore.availableSeasons,
+	);
+	let isArchivedSeason = $derived(selectedSeason !== sessionStore.season);
 	let detailLeagues = $derived(
 		sessionStore.leagues?.length ? sessionStore.leagues : data.leagues || [],
 	);
+
+	/** @param {number} season */
+	async function switchSeason(season) {
+		if (season === selectedSeason) return;
+		SoundManager.play('loaded');
+		detailEvent = null;
+		detailCache = {};
+		const target = season === sessionStore.season ? '/events' : `/events?season=${season}`;
+		await goto(target, { invalidateAll: true });
+	}
+
+	/** @type {number | undefined} */
+	let prevSeason = undefined;
+	$effect(() => {
+		const s = selectedSeason;
+		if (prevSeason !== undefined && prevSeason !== s) {
+			untrack(() => {
+				if (!page.url.searchParams.get('event_id')) {
+					detailEvent = null;
+				}
+				detailCache = {};
+			});
+		}
+		prevSeason = s;
+	});
 
 	/** @type {string | null} */
 	let lastEventIdParam = null;
@@ -56,14 +87,23 @@
 <div class="mb-10 flex flex-col gap-6 p-4 lg:gap-8 lg:p-6">
 	{#if !detailEvent}
 		<header
-			class="flex flex-col gap-4 border-b border-white/10 pb-6 lg:flex-row lg:items-center lg:justify-between lg:pb-8"
+			class="flex flex-col gap-4 border-b border-white/10 pb-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:pb-8"
 		>
 			<h1 class="min-w-0 text-2xl font-bold wrap-break-word lg:text-4xl 2xl:text-5xl">
-				CPT Season {toRoman(sessionStore.season)}
+				CPT Season {toRoman(selectedSeason)}
 			</h1>
 
-			{#if !data.loadError && events.length > 0}
-				<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+			<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+				{#if availableSeasons.length > 0}
+					<SeasonDropdown
+						seasons={availableSeasons}
+						{selectedSeason}
+						currentSeason={sessionStore.season}
+						onSelect={switchSeason}
+					/>
+				{/if}
+
+				{#if !data.loadError && events.length > 0}
 					<input
 						type="text"
 						placeholder="Search events..."
@@ -89,8 +129,8 @@
 							</button>
 						{/each}
 					</div>
-				</div>
-			{/if}
+				{/if}
+			</div>
 		</header>
 
 		{#if data.loadError}
@@ -131,6 +171,7 @@
 		<EventDetail
 			event={detailEvent}
 			leagues={detailLeagues}
+			{isArchivedSeason}
 			bind:detailCache
 			onClose={() => (detailEvent = null)}
 		/>

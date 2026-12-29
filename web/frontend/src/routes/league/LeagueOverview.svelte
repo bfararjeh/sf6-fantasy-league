@@ -20,6 +20,7 @@
 		return applyRanks(sorted);
 	});
 	let leaderPoints = $derived(rankedStandings[0]?.total_points ?? 0);
+	let isPostSeason = $derived(sessionStore.isPostSeason);
 
 	/**
 	 * @param {number | null | undefined} rank
@@ -143,13 +144,15 @@
 	{#if rankedStandings.length > 0}
 		<div class="flex flex-col gap-3 border-b border-white/10 pb-6 lg:pb-8">
 			<div class="flex items-center justify-between gap-4">
-				<h2 class="text-xl font-bold lg:text-2xl">Standings</h2>
+				<h2 class="text-xl font-bold lg:text-2xl">
+					{isPostSeason ? 'Final Standings' : 'Standings'}
+				</h2>
 				<a
 					href="/league/leaderboards/{league.league_id}"
 					onclick={() => SoundManager.play('loaded')}
 					class="flex items-center gap-1.5 text-xs font-bold text-white/70 transition-colors hover:text-white lg:text-sm"
 				>
-					<span>Full Leaderboards</span>
+					<span>{isPostSeason ? 'Final Podium & Leaderboards' : 'Full Leaderboards'}</span>
 					<img src="/icons/chevron_right.svg" alt="" class="size-4 opacity-70" />
 				</a>
 			</div>
@@ -171,6 +174,9 @@
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-sm font-bold lg:text-lg" title={row.team_name}>
 								{row.team_name}
+								{#if isPostSeason && row.rank === 1}
+									<span class="ml-2 text-xs font-bold text-rank-gold lg:text-sm">Champion</span>
+								{/if}
 							</p>
 							<p class="truncate text-xs text-white/60" title={row.user_name}>
 								{row.user_name}

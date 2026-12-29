@@ -1,7 +1,7 @@
 import { SoundManager } from '$lib/controllers/soundManager.js';
 
 const VERSION = '3.0.0';
-const SEASON = 13;
+const SEASON = 14;
 
 /** @type {ReturnType<typeof setTimeout> | null} */
 let statusTimer = null;
@@ -26,8 +26,24 @@ class SessionStore {
 	systemState = $state({
 		banner_message: null,
 		season: SEASON,
+		phase: 'active',
+		season_end_at: null,
+		next_season_at: null,
+		available_seasons: [SEASON],
 		updated_at: null,
 	});
+
+	get isPostSeason() {
+		return this.systemState?.phase === 'post_season';
+	}
+
+	get availableSeasons() {
+		const raw = this.systemState?.available_seasons;
+		if (Array.isArray(raw) && raw.length > 0) {
+			return raw;
+		}
+		return [this.season];
+	}
 
 	avatarVersion = $state(0);
 

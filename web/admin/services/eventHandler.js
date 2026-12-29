@@ -109,7 +109,8 @@ export function buildEventTimestamps(startDateStr, endDateStr, utcOffset = '+00:
 export async function listEvents(client) {
 	const { data, error } = await client
 		.from('events')
-		.select('id, name, tier, start_weekend, end_date, image, complete')
+		.select('id, name, tier, season, start_weekend, end_date, image, complete')
+		.order('season', { ascending: false })
 		.order('start_weekend', { ascending: true });
 
 	if (error) throw new Error(error.message);
@@ -190,12 +191,12 @@ async function convertImageToWebp(imageBase64) {
  * renames it from the event name, and inserts a new event row.
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
- * @param {{ name?: string, tier?: number | string, startDate?: string, endDate?: string, utcOffset?: string, imageBase64?: string }} params
+ * @param {{ name?: string, tier?: number | string, season?: number | string, startDate?: string, endDate?: string, utcOffset?: string, imageBase64?: string }} params
  * @returns {Promise<Record<string, unknown>>}
  */
 export async function appendEvent(
 	client,
-	{ name, tier, startDate, endDate, utcOffset, imageBase64 },
+	{ name, tier, season, startDate, endDate, utcOffset, imageBase64 },
 ) {
 	const trimmedName = String(name ?? '').trim();
 	if (!trimmedName) {
@@ -205,6 +206,25 @@ export async function appendEvent(
 	const numericTier = Number(tier);
 	if (!Number.isInteger(numericTier) || numericTier < 0) {
 		throw new Error('Tier must be a non-negative integer.');
+	}
+
+	let numericSeason = season !== undefined && season !== '' ? Number(season) : NaN;
+	if (
+		season !== undefined &&
+		season !== '' &&
+		(!Number.isInteger(numericSeason) || numericSeason <= 0)
+	) {
+		throw new Error('Season must be a positive integer.');
+	}
+	if (!Number.isInteger(numericSeason) || numericSeason <= 0) {
+		const { data: stateRow, error: stateErr } = await client
+			.from('system_state')
+			.select('season')
+			.order('updated_at', { ascending: false })
+			.limit(1)
+			.maybeSingle();
+		if (stateErr) throw new Error(stateErr.message);
+		numericSeason = Number(stateRow?.season) || 14;
 	}
 
 	const { data: distRow, error: distErr } = await client
@@ -245,12 +265,13 @@ export async function appendEvent(
 		.insert({
 			name: trimmedName,
 			tier: numericTier,
+			season: numericSeason,
 			start_weekend: startWeekend,
 			end_date: parsedEndDate,
 			image,
 			complete: false,
 		})
-		.select('id, name, tier, start_weekend, end_date, image, complete')
+		.select('id, name, tier, season, start_weekend, end_date, image, complete')
 		.single();
 
 	if (error) throw new Error(error.message);

@@ -17,6 +17,7 @@ export async function load({ locals, cookies, params, parent, url }) {
 	const session = locals.session;
 	const leagueId = params.leagueId;
 	const { leagues, activeLeagueId } = await parent();
+
 	/** @type {import('$lib/types.js').StandingEntry[]} */
 	let standings = [];
 	/** @type {import('$lib/types.js').LeagueAnalyticsPayload | null} */

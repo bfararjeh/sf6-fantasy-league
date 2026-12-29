@@ -22,6 +22,7 @@
 	 *   loading?: boolean,
 	 *   timeline?: import('$lib/types.js').TimelineEntry[],
 	 *   showEventList?: boolean,
+	 *   eventSeason?: number | null,
 	 * }}
 	 */
 	let {
@@ -40,6 +41,7 @@
 		loading = false,
 		timeline = [],
 		showEventList = false,
+		eventSeason = null,
 	} = $props();
 
 	/**
@@ -228,10 +230,16 @@
 				</h4>
 				<div class="flex flex-1 flex-col gap-1 overflow-y-auto pt-2 pr-1">
 					{#each timeline as entry, i (entry.event_id ?? `${entry.event_name}-${entry.event_date}-${i}`)}
+						{const seasonSuffix = $derived(eventSeason ? `season=${eventSeason}` : '')}
+						{const eventHref = $derived(
+							entry.event_id !== null && entry.event_id !== undefined
+								? `/events?event_id=${entry.event_id}${seasonSuffix ? `&${seasonSuffix}` : ''}`
+								: seasonSuffix
+									? `/events?${seasonSuffix}`
+									: '/events',
+						)}
 						<a
-							href={entry.event_id !== null && entry.event_id !== undefined
-								? `/events?event_id=${entry.event_id}`
-								: '/events'}
+							href={eventHref}
 							onclick={() => SoundManager.play('loaded')}
 							onmouseenter={() => (hoveredIndex = i)}
 							onmouseleave={() => {

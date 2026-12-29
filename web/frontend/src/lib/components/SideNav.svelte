@@ -3,10 +3,33 @@
 	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
-	import { fallbackImg, getAvatarUrl } from '$lib/utils/misc.js';
+	import { fallbackImg, getAvatarUrl, toRoman } from '$lib/utils/misc.js';
 
 	/** @type {{ variant?: 'desktop' | 'mobile', open?: boolean, onNavigate?: () => void }} */
 	let { variant = 'desktop', open = false, onNavigate = () => {} } = $props();
+
+	let nowMs = $state(Date.now());
+	$effect(() => {
+		const id = setInterval(() => {
+			nowMs = Date.now();
+		}, 60_000);
+		return () => clearInterval(id);
+	});
+
+	let seasonTimerText = $derived.by(() => {
+		const isPost = sessionStore.isPostSeason;
+		const target = isPost
+			? sessionStore.systemState?.next_season_at
+			: sessionStore.systemState?.season_end_at;
+		if (!target) return isPost ? 'Post-Season' : null;
+		const diffMs = new Date(target).getTime() - nowMs;
+		if (!Number.isFinite(diffMs) || diffMs <= 0) {
+			return isPost ? 'Post-Season' : 'Ending soon';
+		}
+		const days = Math.floor(diffMs / 86_400_000);
+		const label = days > 0 ? `${days}d` : '<1d';
+		return isPost ? `Next in ${label}` : `Ends in ${label}`;
+	});
 
 	const NAV_ITEMS = [
 		{ label: 'Home', href: '/home', requiresAuth: false },
@@ -65,6 +88,19 @@
 			</a>
 		{/if}
 	{/each}
+{/snippet}
+
+{#snippet navSeason()}
+	<div class="flex items-center justify-between gap-2 px-1 text-xs">
+		<span class="font-bold text-white/75">Season {toRoman(sessionStore.season)}</span>
+		{#if sessionStore.isPostSeason}
+			<span class="font-bold text-highlight tabular-nums">
+				{seasonTimerText === 'Post-Season' ? 'Post-Season' : seasonTimerText}
+			</span>
+		{:else if seasonTimerText}
+			<span class="text-white/50 tabular-nums">{seasonTimerText}</span>
+		{/if}
+	</div>
 {/snippet}
 
 {#snippet navUser()}
@@ -158,6 +194,7 @@
 		</div>
 
 		<div class="flex flex-col gap-3">
+			{@render navSeason()}
 			{@render navUser()}
 			{@render navActions()}
 		</div>
@@ -182,6 +219,7 @@
 			</div>
 
 			<div class="flex flex-col gap-3 px-2">
+				{@render navSeason()}
 				{@render navUser()}
 				{@render navActions()}
 			</div>

@@ -332,6 +332,30 @@ export function toRoman(num) {
 }
 
 /**
+ * Formats an event distribution tier number into a user-facing label.
+ *
+ * @param {number | null | undefined} tier
+ * @returns {string}
+ */
+export function formatEventTier(tier) {
+	const t = Number(tier);
+	if (t === 4) return 'Capcom Cup';
+	if (t === 0) return 'Special Event';
+	if (Number.isFinite(t) && t > 0) return `Tier ${t}`;
+	return 'Special Event';
+}
+
+/**
+ * Returns true when an event uses the dedicated Capcom Cup scoring tier (`tier === 4`).
+ *
+ * @param {number | null | undefined} tier
+ * @returns {boolean}
+ */
+export function isCapcomCupTier(tier) {
+	return Number(tier) === 4;
+}
+
+/**
  * Copies text to the clipboard using the async Clipboard API when available,
  * falling back to an off-screen textarea for non-HTTPS LAN/mobile contexts.
  *

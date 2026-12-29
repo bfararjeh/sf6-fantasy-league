@@ -20,10 +20,15 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  */
 export async function load({ locals, cookies, url }) {
 	const session = locals.session;
+
 	/** @type {import('$lib/types.js').SystemState} */
 	let systemState = {
 		banner_message: null,
-		season: 13,
+		season: 14,
+		phase: 'active',
+		season_end_at: null,
+		next_season_at: null,
+		available_seasons: [14],
 		updated_at: null,
 	};
 	/** @type {import('$lib/types.js').LeagueSummary[]} */

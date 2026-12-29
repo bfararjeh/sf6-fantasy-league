@@ -166,13 +166,34 @@ export async function deleteTradeWindow(client, windowId) {
 }
 
 /**
+ * Parses an optional ISO/datetime-local string into a canonical UTC ISO timestamp or `null`.
+ *
+ * @param {string | null | undefined} raw
+ * @param {string} fieldLabel
+ * @returns {string | null}
+ */
+function parseOptionalUtcTimestamp(raw, fieldLabel) {
+	const trimmed = String(raw ?? '').trim();
+	if (!trimmed) return null;
+	// Interpret bare HTML datetime-local values ("YYYY-MM-DDTHH:mm" or "...:ss") as UTC.
+	const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(trimmed)
+		? `${trimmed}Z`
+		: trimmed;
+	const ms = Date.parse(normalized);
+	if (Number.isNaN(ms)) {
+		throw new Error(`${fieldLabel} must be a valid ISO timestamp.`);
+	}
+	return new Date(ms).toISOString();
+}
+
+/**
  * @param {import('@supabase/supabase-js').SupabaseClient} client
- * @returns {Promise<{ banner_message: string | null, season: number, updated_at: string } | null>}
+ * @returns {Promise<{ banner_message: string | null, season: number, phase: string, season_end_at: string | null, next_season_at: string | null, updated_at: string } | null>}
  */
 export async function getLatestSystemState(client) {
 	const { data, error } = await client
 		.from('system_state')
-		.select('banner_message, season, updated_at')
+		.select('banner_message, season, phase, season_end_at, next_season_at, updated_at')
 		.order('updated_at', { ascending: false })
 		.limit(1)
 		.maybeSingle();
@@ -182,26 +203,48 @@ export async function getLatestSystemState(client) {
 }
 
 /**
- * Appends a new `system_state` row updating the global top banner and/or active season.
+ * Appends a new `system_state` row updating the global top banner, season, phase, and target dates.
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
- * @param {{ bannerMessage?: string | null, season?: number | string }} params
- * @returns {Promise<{ banner_message: string | null, season: number, updated_at: string }>}
+ * @param {{ bannerMessage?: string | null, season?: number | string, phase?: string, seasonEndAt?: string | null, nextSeasonAt?: string | null }} params
+ * @returns {Promise<{ banner_message: string | null, season: number, phase: string, season_end_at: string | null, next_season_at: string | null, updated_at: string }>}
  */
-export async function publishSystemState(client, { bannerMessage, season }) {
+export async function publishSystemState(
+	client,
+	{ bannerMessage, season, phase, seasonEndAt, nextSeasonAt },
+) {
 	const numericSeason = Number(season);
 	if (!Number.isInteger(numericSeason) || numericSeason <= 0) {
 		throw new Error('Season must be a positive integer.');
 	}
 	const trimmedBanner = String(bannerMessage ?? '').trim() || null;
 
+	const current = await getLatestSystemState(client);
+	const resolvedPhase =
+		phase !== undefined ? String(phase).trim() : String(current?.phase || 'active');
+	if (resolvedPhase !== 'active' && resolvedPhase !== 'post_season') {
+		throw new Error('Phase must be "active" or "post_season".');
+	}
+
+	const resolvedSeasonEndAt =
+		seasonEndAt !== undefined
+			? parseOptionalUtcTimestamp(seasonEndAt, 'Season End')
+			: (current?.season_end_at ?? null);
+	const resolvedNextSeasonAt =
+		nextSeasonAt !== undefined
+			? parseOptionalUtcTimestamp(nextSeasonAt, 'Next Season')
+			: (current?.next_season_at ?? null);
+
 	const { data, error } = await client
 		.from('system_state')
 		.insert({
 			banner_message: trimmedBanner,
 			season: numericSeason,
+			phase: resolvedPhase,
+			season_end_at: resolvedSeasonEndAt,
+			next_season_at: resolvedNextSeasonAt,
 		})
-		.select('banner_message, season, updated_at')
+		.select('banner_message, season, phase, season_end_at, next_season_at, updated_at')
 		.single();
 
 	if (error) throw new Error(error.message);
@@ -231,21 +274,51 @@ export async function runComputeGlobalStats(client) {
 }
 
 /**
- * Archives the #1 global champion into `hall_of_fame`, clears completed season leagues/scores/events,
- * resets player points, and increments `system_state.season`.
+ * Transitions the active season to `post_season`, deletes unfinished leagues,
+ * archives the #1 champion into `hall_of_fame`, and sets an optional countdown to next season.
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} client
- * @param {{ confirmation?: string }} [params]
- * @returns {Promise<{ archived_season: number, new_season: number, champion: Record<string, unknown> | null }>}
+ * @param {{ confirmation?: string, nextSeasonAt?: string | null, bannerMessage?: string | null }} [params]
+ * @returns {Promise<{ season: number, phase: string, deleted_incomplete_leagues: number, champion: Record<string, unknown> | null, next_season_at: string | null }>}
  */
-export async function startNewSeason(client, { confirmation } = {}) {
+export async function enterPostSeason(client, { confirmation, nextSeasonAt, bannerMessage } = {}) {
+	if (String(confirmation ?? '').trim() !== 'POST SEASON') {
+		throw new Error('Confirmation text must match "POST SEASON" exactly.');
+	}
+
+	const parsedNext = parseOptionalUtcTimestamp(nextSeasonAt, 'Next Season');
+	const trimmedBanner = String(bannerMessage ?? '').trim() || null;
+
+	const { data, error } = await client.rpc('enter_post_season', {
+		p_next_season_at: parsedNext,
+		p_banner_message: trimmedBanner,
+	});
+	if (error) throw new Error(`enter_post_season failed: ${error.message}`);
+	return /** @type {{ season: number, phase: string, deleted_incomplete_leagues: number, champion: Record<string, unknown> | null, next_season_at: string | null }} */ (
+		data
+	);
+}
+
+/**
+ * Archives the #1 global champion into `hall_of_fame`, clears completed season leagues and trades
+ * while preserving `events` and `score_history`, resets player points/qualifications,
+ * and increments `system_state.season`.
+ *
+ * @param {import('@supabase/supabase-js').SupabaseClient} client
+ * @param {{ confirmation?: string, seasonEndAt?: string | null }} [params]
+ * @returns {Promise<{ archived_season: number, new_season: number, champion: Record<string, unknown> | null, season_end_at: string | null }>}
+ */
+export async function startNewSeason(client, { confirmation, seasonEndAt } = {}) {
 	if (String(confirmation ?? '').trim() !== 'NEW SEASON') {
 		throw new Error('Confirmation text must match "NEW SEASON" exactly.');
 	}
 
-	const { data, error } = await client.rpc('start_new_season');
+	const parsedEnd = parseOptionalUtcTimestamp(seasonEndAt, 'Season End');
+	const { data, error } = await client.rpc('start_new_season', {
+		p_season_end_at: parsedEnd,
+	});
 	if (error) throw new Error(`start_new_season failed: ${error.message}`);
-	return /** @type {{ archived_season: number, new_season: number, champion: Record<string, unknown> | null }} */ (
+	return /** @type {{ archived_season: number, new_season: number, champion: Record<string, unknown> | null, season_end_at: string | null }} */ (
 		data
 	);
 }

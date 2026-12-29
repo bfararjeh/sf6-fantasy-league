@@ -55,6 +55,15 @@
 		Boolean(hasRace || scoredEventMvps.length || activeTeamMvps.length || trades.length),
 	);
 
+	let isPostSeason = $derived(sessionStore.isPostSeason);
+	let podiumTeams = $derived.by(() => {
+		const top = rankedTeams.slice(0, 3);
+		// Desktop podium ordering: #2 on left, #1 centered higher, #3 on right
+		if (top.length === 3) return [top[1], top[0], top[2]];
+		if (top.length === 2) return [top[1], top[0]];
+		return top;
+	});
+
 	/**
 	 * @param {number | null | undefined} rank
 	 * @returns {string}
@@ -81,9 +90,16 @@
 	<header
 		class="flex flex-col gap-4 border-b border-white/10 pb-6 lg:flex-row lg:items-center lg:justify-between lg:pb-8"
 	>
-		<h1 class="min-w-0 text-2xl font-bold wrap-break-word lg:text-4xl 2xl:text-5xl">
-			{rankedTeams[0]?.league_name || 'League Leaderboards'}
-		</h1>
+		<div class="min-w-0">
+			<h1 class="text-2xl font-bold wrap-break-word lg:text-4xl 2xl:text-5xl">
+				{rankedTeams[0]?.league_name || 'League Leaderboards'}
+			</h1>
+			{#if isPostSeason}
+				<p class="mt-1 text-xs font-bold text-highlight lg:text-sm">
+					Final Standings - Season {sessionStore.season}
+				</p>
+			{/if}
+		</div>
 
 		<a
 			href="/league?league_id={encodeURIComponent(leagueId)}"
@@ -115,6 +131,54 @@
 			<p class="text-sm text-white/60 lg:text-lg">No standings yet.</p>
 		</section>
 	{:else}
+		{#if isPostSeason && podiumTeams.length > 0}
+			<section class="flex flex-col gap-5 rounded-lg bg-tile-bg p-5 lg:p-8">
+				<h2 class="text-center text-xl font-bold text-highlight lg:text-3xl">Final Podium</h2>
+
+				<div class="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:items-end lg:gap-6">
+					{#each podiumTeams as team (team.user_id || team.team_name)}
+						{const isFirst = $derived(team.rank === 1)}
+						{const isSecond = $derived(team.rank === 2)}
+						<div
+							class="flex flex-col items-center gap-3 rounded-lg bg-card-bg p-5 text-center {isFirst
+								? 'order-1 border-2 border-rank-gold lg:order-0 lg:py-8'
+								: isSecond
+									? 'order-2 border border-rank-silver/40 lg:order-0 lg:py-6'
+									: 'order-3 border border-rank-bronze/40 lg:order-0 lg:py-4'}"
+						>
+							<span
+								class="text-sm font-bold uppercase tabular-nums lg:text-base {rankColor(team.rank)}"
+							>
+								{isFirst ? '#1 Champion' : `#${team.rank}`}
+							</span>
+							<img
+								src={getAvatarUrl(
+									team.user_id,
+									team.user_id === sessionStore.userId ? sessionStore.avatarVersion : 0,
+								)}
+								alt={team.user_name}
+								onerror={fallbackImg('/images/uni_placeholder.png')}
+								class="rounded-md border-2 object-cover {isFirst
+									? 'glow-rank-gold size-20 border-rank-gold lg:size-24'
+									: 'size-16 border-white/30 lg:size-20'}"
+							/>
+							<div class="w-full min-w-0">
+								<p class="truncate font-bold text-base lg:text-xl" title={team.team_name}>
+									{team.team_name}
+								</p>
+								<p class="truncate text-xs text-white/60 lg:text-sm" title={team.user_name}>
+									{team.user_name}
+								</p>
+							</div>
+							<p class="text-lg font-bold text-gain tabular-nums lg:text-2xl">
+								{team.total_points} pts
+							</p>
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
 		<div class="flex flex-col gap-4 lg:gap-6">
 			{#each rankedTeams as team (team.user_id || team.team_name)}
 				{const players = $derived(team.players || [])}

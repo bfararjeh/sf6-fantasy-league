@@ -1,6 +1,8 @@
 <script>
-	import { invalidateAll } from '$app/navigation';
+	import { untrack } from 'svelte';
+	import { goto, invalidateAll } from '$app/navigation';
 	import PlayerStatCard from '$lib/components/PlayerStatCard.svelte';
+	import SeasonDropdown from '$lib/components/SeasonDropdown.svelte';
 	import { apiRequest } from '$lib/controllers/apiClient.js';
 	import { sessionStore } from '$lib/controllers/session.svelte.js';
 	import { SoundManager } from '$lib/controllers/soundManager.js';
@@ -29,6 +31,36 @@
 
 	let owners = $derived(data.owners || {});
 	let hasLeagueOwners = $derived(Object.keys(owners).length > 0);
+	let selectedSeason = $derived(data.selectedSeason || sessionStore.season);
+	let availableSeasons = $derived(
+		data.availableSeasons?.length ? data.availableSeasons : sessionStore.availableSeasons,
+	);
+	let isArchivedSeason = $derived(selectedSeason !== sessionStore.season);
+
+	/** @param {number} season */
+	async function switchSeason(season) {
+		if (season === selectedSeason) return;
+		SoundManager.play('loaded');
+		selectedPlayer = null;
+		timelineCache = {};
+		qualifiedOnly = false;
+		const target = season === sessionStore.season ? '/players' : `/players?season=${season}`;
+		await goto(target, { invalidateAll: true });
+	}
+
+	/** @type {number | undefined} */
+	let prevSeason = undefined;
+	$effect(() => {
+		const s = selectedSeason;
+		if (prevSeason !== undefined && prevSeason !== s) {
+			untrack(() => {
+				selectedPlayer = null;
+				timelineCache = {};
+				qualifiedOnly = false;
+			});
+		}
+		prevSeason = s;
+	});
 
 	let visiblePlayers = $derived.by(() => {
 		const list = [...(data.players || [])];
@@ -59,11 +91,13 @@
 	 */
 	async function openPlayerDetail(player) {
 		const seq = ++playerDetailSeq;
+		const seasonForDetail = selectedSeason;
 		selectedPlayer = player;
 		detailError = '';
 		const name = player.name;
+		const cacheKey = `${seasonForDetail}:${name}`;
 
-		if (name in timelineCache) {
+		if (cacheKey in timelineCache) {
 			detailLoading = false;
 			SoundManager.play('button');
 			return;
@@ -72,11 +106,13 @@
 		detailLoading = true;
 		try {
 			/** @type {{ timeline?: import('$lib/types.js').TimelineEntry[] }} */
-			const res = await apiRequest(`/api/events/player-timeline/${encodeURIComponent(name)}`);
+			const res = await apiRequest(
+				`/api/events/player-timeline/${encodeURIComponent(name)}?season=${seasonForDetail}`,
+			);
 			if (seq !== playerDetailSeq) return;
 			timelineCache = {
 				...timelineCache,
-				[name]: res.timeline || [],
+				[cacheKey]: res.timeline || [],
 			};
 			SoundManager.play('button');
 		} catch (err) {
@@ -89,6 +125,11 @@
 			}
 		}
 	}
+
+	let selectedTimeline = $derived.by(() => {
+		const p = selectedPlayer;
+		return p ? timelineCache[`${selectedSeason}:${p.name}`] || [] : [];
+	});
 
 	let selectedRanks = $derived.by(() => {
 		if (!selectedPlayer) {
@@ -105,7 +146,9 @@
 		};
 	});
 
-	let defaultJoined = $derived(`${2013 + (sessionStore.season || 13)}-03-01T00:00:00+00:00`);
+	let defaultJoined = $derived(
+		selectedTimeline[0]?.event_date || `${2013 + selectedSeason}-03-01T00:00:00+00:00`,
+	);
 </script>
 
 <svelte:window
@@ -137,7 +180,16 @@
 				<span>Back to Players</span>
 			</button>
 		{:else if !data.loadError}
-			<div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+			<div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+				{#if availableSeasons.length > 0}
+					<SeasonDropdown
+						seasons={availableSeasons}
+						{selectedSeason}
+						currentSeason={sessionStore.season}
+						onSelect={switchSeason}
+					/>
+				{/if}
+
 				<input
 					type="text"
 					placeholder="Search players or region..."
@@ -165,19 +217,21 @@
 						{/each}
 					</div>
 
-					<button
-						type="button"
-						aria-pressed={qualifiedOnly}
-						onclick={() => {
-							qualifiedOnly = !qualifiedOnly;
-							SoundManager.play('button');
-						}}
-						class="cursor-pointer rounded-md px-3 py-2 text-xs font-bold transition-colors lg:text-sm {qualifiedOnly
-							? 'bg-btn-primary text-white'
-							: 'bg-card-bg text-white/60 hover:text-white'}"
-					>
-						Qualified
-					</button>
+					{#if !isArchivedSeason}
+						<button
+							type="button"
+							aria-pressed={qualifiedOnly}
+							onclick={() => {
+								qualifiedOnly = !qualifiedOnly;
+								SoundManager.play('button');
+							}}
+							class="cursor-pointer rounded-md px-3 py-2 text-xs font-bold transition-colors lg:text-sm {qualifiedOnly
+								? 'bg-btn-primary text-white'
+								: 'bg-card-bg text-white/60 hover:text-white'}"
+						>
+							Qualified
+						</button>
+					{/if}
 				</div>
 			</div>
 		{/if}
@@ -223,8 +277,9 @@
 					showTenure={false}
 					showPortrait={true}
 					loading={detailLoading}
-					timeline={timelineCache[selectedPlayer.name] || []}
+					timeline={selectedTimeline}
 					showEventList={true}
+					eventSeason={isArchivedSeason ? selectedSeason : null}
 				/>
 			{/if}
 		</section>

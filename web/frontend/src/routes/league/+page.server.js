@@ -18,6 +18,7 @@ import { clearSessionCookies } from '$lib/server/session.js';
 export async function load({ locals, cookies, parent, url }) {
 	const session = locals.session;
 	const { activeLeagueId: leagueId } = await parent();
+
 	/** @type {{ league: import('$lib/types.js').LeagueInfo | null, team: import('$lib/types.js').TeamInfo | null, history: import('$lib/types.js').FeedEntry[], chat: import('$lib/types.js').FeedEntry[], taken_players: string[], draft_board?: import('$lib/types.js').DraftBoardEntry[], standings?: import('$lib/types.js').StandingEntry[], leagues?: import('$lib/types.js').LeagueSummary[], players?: import('$lib/types.js').PlayerRow[] }} */
 	let leagueBundle = {
 		league: null,

@@ -391,7 +391,7 @@ export class BaseService {
 	}
 
 	/**
-	 * @returns {Promise<Record<string, unknown> | null>}
+	 * @returns {Promise<import('../types.js').SystemState | null>}
 	 */
 	async getSystemState() {
 		// Global banner & season status are shared by everyone — cache for 60s.
@@ -399,11 +399,39 @@ export class BaseService {
 			const data = await this.verifyQuery(
 				this.supabase
 					.from('system_state')
-					.select('banner_message, season, updated_at')
+					.select('banner_message, season, phase, season_end_at, next_season_at, updated_at')
 					.order('updated_at', { ascending: false })
 					.limit(1),
 			);
-			return data && data.length > 0 ? data[0] : null;
+			return data && data.length > 0
+				? /** @type {import('../types.js').SystemState} */ (data[0])
+				: null;
 		});
+	}
+
+	/**
+	 * Returns all seasons that have events or match the active season, sorted newest first.
+	 *
+	 * @returns {Promise<number[]>}
+	 */
+	async getAvailableSeasons() {
+		const [state, eventRows] = await Promise.all([
+			this.getSystemState().catch(() => null),
+			globalCache.getOrFetch('available_event_seasons', 5 * 60 * 1000, async () => {
+				const rows = await this.verifyQuery(this.supabase.from('events').select('season'));
+				return rows || [];
+			}),
+		]);
+		const parsedCurrent = Number(state?.season);
+		const currentSeason = Number.isInteger(parsedCurrent) && parsedCurrent > 0 ? parsedCurrent : 14;
+		/** @type {Set<number>} */
+		const set = new Set([currentSeason]);
+		for (const row of /** @type {{ season?: number }[]} */ (eventRows || [])) {
+			const s = Number(row?.season);
+			if (Number.isInteger(s) && s > 0) {
+				set.add(s);
+			}
+		}
+		return [...set].sort((a, b) => b - a);
 	}
 }

@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS public.events (
 	image text,
 	tier bigint NOT NULL DEFAULT '0'::bigint,
 	end_date timestamp with time zone NOT NULL,
+	season integer NOT NULL DEFAULT 14,
 	CONSTRAINT events_pkey PRIMARY KEY (id),
 	CONSTRAINT events_tier_fkey FOREIGN KEY (tier) REFERENCES public.distributions (tier) ON UPDATE CASCADE ON DELETE SET DEFAULT
 );
@@ -76,7 +77,11 @@ CREATE TABLE IF NOT EXISTS public.system_state (
 	banner_message text,
 	updated_at timestamp with time zone NOT NULL DEFAULT (now() AT TIME ZONE 'utc'::text),
 	season bigint NOT NULL DEFAULT '13'::bigint,
-	CONSTRAINT system_state_pkey PRIMARY KEY (id)
+	phase text NOT NULL DEFAULT 'active',
+	season_end_at timestamp with time zone,
+	next_season_at timestamp with time zone,
+	CONSTRAINT system_state_pkey PRIMARY KEY (id),
+	CONSTRAINT system_state_phase_chk CHECK (phase IN ('active', 'post_season'))
 );
 
 CREATE TABLE IF NOT EXISTS public.trade_windows (
@@ -222,6 +227,7 @@ CREATE TABLE IF NOT EXISTS public.trades (
 -- Indexes
 -- ---------------------------------------------------------------------------
 
+CREATE INDEX IF NOT EXISTS idx_events_season_start_weekend ON public.events USING btree (season, start_weekend);
 CREATE INDEX IF NOT EXISTS idx_events_start_weekend ON public.events USING btree (start_weekend);
 CREATE INDEX IF NOT EXISTS idx_events_tier ON public.events USING btree (tier);
 CREATE INDEX IF NOT EXISTS league_chat_league_id_created_at_idx ON public.league_chat USING btree (league_id, created_at DESC);
