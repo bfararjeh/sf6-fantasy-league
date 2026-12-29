@@ -165,7 +165,7 @@
 					class="size-24 shrink-0 object-contain md:hidden"
 				/>
 				<div class="min-w-0">
-					<h1 class="text-2xl font-bold wrap-break-word lg:text-4xl 2xl:text-5xl">Fantasy SF6</h1>
+					<h1 class="text-4xl font-bold wrap-break-word lg:text-5xl 2xl:text-6xl">Fantasy SF6</h1>
 					<p class="mt-1 text-xs text-white/70 lg:text-sm">
 						Draft players, compete with your friends, and collect the most points before Capcom Cup
 						to win!
